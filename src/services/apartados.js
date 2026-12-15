@@ -311,9 +311,20 @@ export async function marcarEntregado(apartadoId) {
 
   // 3. Registrar como Venta Facturada en sales_orders si aún no está registrada
   try {
+    const { data: lastInvRow } = await supabase
+      .from('sales_orders')
+      .select('invoice_number')
+      .not('invoice_number', 'is', null)
+      .order('invoice_number', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    const nextInvoiceNumber = Number(lastInvRow?.invoice_number || 0) + 1
+
     const { data: saleOrder, error: saleErr } = await supabase
       .from('sales_orders')
       .insert({
+        invoice_number: nextInvoiceNumber,
         customer_id: apt.customer_id || null,
         customer_name: `${apt.customer_name} (Apartado ${apt.codigo_apartado || 'AP'})`,
         status: 'paid',

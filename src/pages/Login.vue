@@ -10,11 +10,13 @@
         aria-hidden="true"
       ></div>
       <div class="relative flex flex-col gap-3.5">
-        <img :src="glIcon" alt="GL Solutions" class="w-14 h-12 object-contain block" />
+        <div class="w-14 h-14 rounded-[16px] bg-white p-1.5 flex items-center justify-center">
+          <img src="/logo.png" alt="Carnicería María Félix" class="w-full h-full object-contain block" />
+        </div>
         <div class="flex flex-col gap-1">
-          <span class="text-[26px] font-extrabold tracking-[-0.02em] leading-tight">GL Solutions</span>
+          <span class="text-[24px] font-extrabold tracking-[-0.02em] leading-tight">Carnicería María Félix</span>
           <span class="text-[11px] font-bold uppercase tracking-[0.16em] text-[#7FD8BE]">
-            Protección y productividad
+            Sistema de gestión
           </span>
         </div>
       </div>
@@ -29,20 +31,22 @@
 
       <div class="relative flex flex-col gap-10 max-w-[520px]">
         <div class="flex items-center gap-3.5">
-          <img :src="glIcon" alt="GL Solutions" class="w-14 h-12 object-contain block" />
-          <span class="text-[26px] font-extrabold tracking-[-0.02em]">GL Solutions</span>
+          <div class="w-14 h-14 rounded-[16px] bg-white p-1.5 flex items-center justify-center shrink-0">
+            <img src="/logo.png" alt="Carnicería María Félix" class="w-full h-full object-contain block" />
+          </div>
+          <span class="text-[24px] font-extrabold tracking-[-0.02em] leading-tight">Carnicería María Félix</span>
         </div>
 
         <div class="flex flex-col gap-4">
           <span class="text-[13px] font-bold uppercase tracking-[0.16em] text-[#7FD8BE]">
-            Protección y productividad
+            Sistema de gestión integral
           </span>
           <h2 class="m-0 text-[42px] leading-[1.1] font-extrabold tracking-[-0.03em] text-white">
             Ventas, inventario y compras de tu negocio en un solo lugar.
           </h2>
         </div>
 
-        <!-- Tarjetas de arquitectura visual GL Solutions -->
+        <!-- Tarjetas de arquitectura visual Noche y Menta -->
         <div class="flex flex-col gap-3.5 max-w-[460px]">
           <div class="bg-white text-[#14153A] rounded-[24px] px-6 py-5 flex items-center justify-between gap-4 shadow-2xl">
             <div class="flex flex-col gap-0.5 min-w-0">
@@ -56,7 +60,7 @@
 
           <div class="bg-white/10 border border-white/15 rounded-[22px] px-5 py-4 flex items-center gap-3.5 ml-8">
             <div class="w-10 h-10 rounded-full bg-[#B8E0C8] text-[#0F4A30] flex items-center justify-center font-extrabold text-[13px] shrink-0">
-              GL
+              MF
             </div>
             <span class="text-[14.5px] leading-snug text-white">
               Facturación, apartados, etiquetas e inventario sincronizados desde cualquier dispositivo.
@@ -66,7 +70,7 @@
       </div>
 
       <span class="relative text-[13px] text-[#C9CCEB]">
-        © {{ new Date().getFullYear() }} GL Solutions
+        © {{ new Date().getFullYear() }} Carnicería María Félix · GL Solutions
       </span>
     </section>
 
@@ -272,7 +276,7 @@
                 <MessageSquare class="w-5 h-5 text-[#23235B]" aria-hidden="true" />
               </div>
               <span class="text-[14px] leading-snug text-[#43476B]">
-                Habla con tu asesor de <strong class="text-[#14153A]">GL Solutions</strong> para activar tu negocio.
+                Habla con el administrador o tu asesor de <strong class="text-[#14153A]">Carnicería María Félix</strong> para activar tu acceso.
               </span>
             </div>
           </template>
@@ -298,7 +302,6 @@ import {
   MessageSquare,
   Check
 } from 'lucide-vue-next'
-import glIcon from '../../design/logo/gl-icon.png'
 
 const router = useRouter()
 const route = useRoute()

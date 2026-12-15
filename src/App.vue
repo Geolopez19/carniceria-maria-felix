@@ -11,14 +11,14 @@
           class="absolute inset-0 rounded-full border-[3.5px] border-[#E1E4F0] border-t-[#23235B] border-r-[#7FD8BE] animate-spin"
           aria-hidden="true"
         ></div>
-        <div class="w-[60px] h-[60px] rounded-full bg-[#23235B] flex items-center justify-center p-2.5">
-          <img :src="glIcon" alt="GL Solutions" class="w-8 h-8 object-contain block" />
+        <div class="w-[60px] h-[60px] rounded-full bg-white flex items-center justify-center p-2 border border-[#E1E4F0]">
+          <img src="/logo.png" alt="Carnicería María Félix" class="w-10 h-10 object-contain block" />
         </div>
       </div>
 
       <div class="flex flex-col gap-1">
         <span class="text-[20px] font-extrabold tracking-[-0.02em] text-[#14153A]">
-          GL Solutions
+          Carnicería María Félix
         </span>
         <span class="text-[13.5px] font-semibold text-[#54587A]">
           Preparando tu espacio de trabajo...
@@ -37,7 +37,6 @@ import { useToastStore } from './stores/toastStore'
 import { useCompanyStore } from './stores/companyStore'
 import { useToast } from 'primevue/usetoast'
 import Toast from 'primevue/toast'
-import glIcon from '../design/logo/gl-icon.png'
 
 const router = useRouter()
 const loading = ref(true)

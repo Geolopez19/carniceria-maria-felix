@@ -357,7 +357,7 @@ BEGIN
             INSERT INTO public.inventario_movimientos (
                 producto_id, producto_nombre, tipo, cantidad, stock_anterior, stock_nuevo, motivo
             ) VALUES (
-                v_pkg.producto_id, v_prod.nombre, 'salida', v_pkg.peso, v_stock_anterior, v_stock_nuevo, 'Venta - Paquete ' || v_pkg.sub_codigo || ' - Factura #' || p_order_id
+                v_pkg.producto_id, v_prod.nombre, 'salida', v_pkg.peso, v_stock_anterior, v_stock_nuevo, 'Venta - Paquete ' || v_pkg.sub_codigo || ' - Factura #' || COALESCE(v_order.invoice_number::text, p_order_id::text)
             );
 
         ELSIF v_item.product_id IS NOT NULL THEN
@@ -384,7 +384,7 @@ BEGIN
             INSERT INTO public.inventario_movimientos (
                 producto_id, producto_nombre, tipo, cantidad, stock_anterior, stock_nuevo, motivo
             ) VALUES (
-                v_item.product_id, v_prod.nombre, 'salida', v_item.qty, v_stock_anterior, v_stock_nuevo, 'Venta - Factura #' || p_order_id
+                v_item.product_id, v_prod.nombre, 'salida', v_item.qty, v_stock_anterior, v_stock_nuevo, 'Venta - Factura #' || COALESCE(v_order.invoice_number::text, p_order_id::text)
             );
         END IF;
     END LOOP;
@@ -441,7 +441,7 @@ BEGIN
                 INSERT INTO public.inventario_movimientos (
                     producto_id, producto_nombre, tipo, cantidad, stock_anterior, stock_nuevo, motivo
                 ) VALUES (
-                    v_pkg.producto_id, v_prod.nombre, 'entrada', v_pkg.peso, v_stock_anterior, v_stock_nuevo, 'Cancelación de Venta - Paquete ' || v_pkg.sub_codigo || ' - Factura #' || p_order_id
+                    v_pkg.producto_id, v_prod.nombre, 'entrada', v_pkg.peso, v_stock_anterior, v_stock_nuevo, 'Cancelación de Venta - Paquete ' || v_pkg.sub_codigo || ' - Factura #' || COALESCE(v_order.invoice_number::text, p_order_id::text)
                 );
             END IF;
         ELSIF v_item.product_id IS NOT NULL THEN
@@ -459,7 +459,7 @@ BEGIN
                 INSERT INTO public.inventario_movimientos (
                     producto_id, producto_nombre, tipo, cantidad, stock_anterior, stock_nuevo, motivo
                 ) VALUES (
-                    v_item.product_id, v_prod.nombre, 'entrada', v_item.qty, v_stock_anterior, v_stock_nuevo, 'Cancelación de Venta - Factura #' || p_order_id
+                    v_item.product_id, v_prod.nombre, 'entrada', v_item.qty, v_stock_anterior, v_stock_nuevo, 'Cancelación de Venta - Factura #' || COALESCE(v_order.invoice_number::text, p_order_id::text)
                 );
             END IF;
         END IF;
@@ -484,6 +484,8 @@ DECLARE
     v_stock_nuevo NUMERIC;
     v_purchase public.purchase_orders;
 BEGIN
+    SELECT * INTO v_purchase FROM public.purchase_orders WHERE id = p_purchase_id;
+
     FOR v_item IN SELECT * FROM public.purchase_order_items WHERE purchase_id = p_purchase_id LOOP
         IF v_item.product_id IS NOT NULL AND v_item.qty > 0 THEN
             SELECT stock_granel INTO v_stock_actual FROM public.productos WHERE id = v_item.product_id FOR UPDATE;
@@ -502,7 +504,7 @@ BEGIN
                 INSERT INTO public.inventario_movimientos (
                     producto_id, producto_nombre, tipo, cantidad, stock_anterior, stock_nuevo, motivo
                 ) VALUES (
-                    v_item.product_id, v_item.product_name, 'entrada', v_item.qty, v_stock_actual, v_stock_nuevo, 'Compra - Orden #' || p_purchase_id
+                    v_item.product_id, v_item.product_name, 'entrada', v_item.qty, v_stock_actual, v_stock_nuevo, 'Compra - Orden #' || COALESCE(v_purchase.number::text, p_purchase_id::text)
                 );
             END IF;
         END IF;
