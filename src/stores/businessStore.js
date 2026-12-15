@@ -66,7 +66,12 @@ export const useBusinessStore = defineStore('business', () => {
       if (error) throw error
 
       if (data) {
-        settings.value = { ...getDefaultSettings(), ...mapFromDb(data) }
+        const defaults = getDefaultSettings()
+        const mapped = mapFromDb(data)
+        const cleanDb = Object.fromEntries(
+          Object.entries(mapped).filter(([, value]) => value !== null && value !== undefined)
+        )
+        settings.value = { ...defaults, ...cleanDb }
       } else {
         settings.value = getDefaultSettings()
       }

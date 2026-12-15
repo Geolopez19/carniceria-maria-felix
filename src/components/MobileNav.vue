@@ -97,6 +97,7 @@ import { useRoute } from 'vue-router'
 import { supabase } from '../lib/supabaseClient'
 import { useCompanyStore } from '../stores/companyStore'
 import {
+  Home,
   Package,
   ShoppingCart,
   Truck,
@@ -131,6 +132,7 @@ const navigation = computed(() => {
     {
       title: null,
       items: [
+        { name: 'Inicio', path: '/inicio', icon: Home },
         { name: 'Inventario', path: '/inventario', icon: Package },
         { name: 'Compras', path: '/compras', icon: Truck },
       ]
@@ -150,8 +152,9 @@ const navigation = computed(() => {
 // Accesos directos de la barra inferior (en MotoTech se incluye Apartados)
 const mainItems = computed(() => {
   const items = [
-    { short: 'Inventario', path: '/inventario', icon: Package },
+    { short: 'Inicio', path: '/inicio', icon: Home },
     { short: 'Ofertas', path: '/ventas/ofertas', icon: ShoppingCart },
+    { short: 'Inventario', path: '/inventario', icon: Package },
   ]
   if (companyStore.isMotoTech) {
     items.push({ short: 'Apartados', path: '/apartados', icon: BookmarkCheck })
@@ -187,41 +190,40 @@ const handleLogout = async () => {
 </script>
 
 <style scoped>
-.mn { font: 13px/1.4 "Barlow", system-ui, sans-serif; color: #181818; }
+.mn { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #14153A; }
 
-.mn-sheet { background: #fff; border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgba(0, 0, 0, .18); overflow: hidden; }
-.mn-handle { width: 40px; height: 5px; border-radius: 3px; background: #C9C9C9; }
-.mn-sheet-head { padding: 6px 12px 12px 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #E5E5E5; }
-.mn-logo { width: 40px; height: 40px; flex: none; border-radius: 8px; background: #0B6BCB; color: #fff; display: flex; align-items: center; justify-content: center; }
-.mn-close { margin-left: auto; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: #F3F3F3; color: #3E3E3C; }
-.mn-close:active { background: #E5E5E5; }
+.mn-sheet { background: #FFFFFF; border-radius: 22px 22px 0 0; box-shadow: 0 -6px 24px rgba(20, 21, 58, .14); overflow: hidden; }
+.mn-handle { width: 40px; height: 5px; border-radius: 3px; background: #E1E4F0; }
+.mn-sheet-head { padding: 6px 12px 12px 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EAECF5; }
+.mn-logo { width: 40px; height: 40px; flex: none; border-radius: 12px; background: #23235B; color: #7FD8BE; display: flex; align-items: center; justify-content: center; }
+.mn-close { margin-left: auto; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: #F3F5FA; color: #43476B; }
+.mn-close:active { background: #E1E4F0; }
 .mn-scroll { max-height: 62vh; overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); }
 
-.mn-group { display: block; padding: 0 2px 8px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #706E6B; }
+.mn-group { display: block; padding: 0 2px 8px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #54587A; }
 .mn-tile {
   min-height: 84px; padding: 12px 6px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-  border: 1px solid #E5E5E5; border-radius: 10px; background: #fff; color: #3E3E3C; text-decoration: none; text-align: center;
+  border: 1px solid #E1E4F0; border-radius: 18px; background: #FFFFFF; color: #43476B; text-decoration: none; text-align: center;
   -webkit-tap-highlight-color: transparent; transition: transform .1s, background .1s;
 }
-.mn-tile:active { transform: scale(.96); background: #F3F3F3; }
-.mn-tile-ic { width: 42px; height: 42px; border-radius: 10px; background: #F3F3F3; color: #5C5C5C; display: flex; align-items: center; justify-content: center; }
-.mn-tile-lbl { font-size: 12.5px; font-weight: 600; line-height: 1.2; }
-.mn-tile-active { border-color: #0B6BCB; background: #F3F8FD; color: #0B6BCB; }
-.mn-tile-active .mn-tile-ic { background: #0B6BCB; color: #fff; }
+.mn-tile:active { transform: scale(.96); background: #F3F5FA; }
+.mn-tile-ic { width: 42px; height: 42px; border-radius: 12px; background: #F3F5FA; color: #54587A; display: flex; align-items: center; justify-content: center; }
+.mn-tile-lbl { font-size: 12.5px; font-weight: 700; line-height: 1.2; }
+.mn-tile-active { border-color: #23235B; background: #E8EAF8; color: #23235B; }
+.mn-tile-active .mn-tile-ic { background: #23235B; color: #7FD8BE; }
 
 .mn-logout {
   width: 100%; height: 48px; margin-top: 2px; display: flex; align-items: center; justify-content: center; gap: 10px;
-  border: 1px solid #F3C2C2; border-radius: 10px; background: #fff; color: #BA0517; font: 600 14px "Barlow", system-ui, sans-serif; cursor: pointer;
+  border: 1px solid #FDE9E3; border-radius: 999px; background: #FDE9E3; color: #9B2C1F; font-size: 14px; font-weight: 700; cursor: pointer;
 }
-.mn-logout:active { background: #FDECEA; }
+.mn-logout:active { opacity: 0.9; }
 
-.mn-bottom { background: #fff; border-top: 1px solid #E5E5E5; box-shadow: 0 -1px 2px rgba(0, 0, 0, .04); }
+.mn-bottom { background: #FFFFFF; border-top: 1px solid #E1E4F0; }
 .mn-tab {
   position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  border: 0; background: transparent; color: #706E6B; font-weight: 500; text-decoration: none; cursor: pointer;
+  border: 0; background: transparent; color: #54587A; font-weight: 600; text-decoration: none; cursor: pointer;
 }
-.mn-tab-bar { position: absolute; top: 0; width: 32px; height: 3px; border-radius: 0 0 2px 2px; background: transparent; }
-.mn-tab-active { color: #0B6BCB; font-weight: 700; }
-.mn-tab-active .mn-tab-bar { background: #0B6BCB; }
-.mn-tile:focus-visible, .mn-tab:focus-visible, .mn-close:focus-visible, .mn-logout:focus-visible { outline: 2px solid #0B6BCB; outline-offset: -2px; }
+.mn-tab-bar { display: none; }
+.mn-tab-active { color: #23235B; font-weight: 800; }
+.mn-tile:focus-visible, .mn-tab:focus-visible, .mn-close:focus-visible, .mn-logout:focus-visible { outline: 2px solid #23235B; outline-offset: -2px; }
 </style>

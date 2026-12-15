@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Reportes</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-variant-numeric:tabular-nums;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#14153A;background:#F3F5FA}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:1060px;background:#F3F5FA;font-family:'Plus Jakarta Sans',system-ui,sans-serif">
+  <aside style="flex:0 0 256px;box-sizing:border-box;padding:24px 16px;background:#FFFFFF;display:flex;flex-direction:column;gap:6px;border-right:1px solid #E1E4F0">
+    <div style="display:flex;align-items:center;gap:10px;padding:4px 12px 20px">
+      <img src="../logo/gl-icon.png" alt="GL Solutions" style="width:44px;height:37px;object-fit:contain;display:block">
+      <span style="flex:1;font-size:20px;font-weight:800;letter-spacing:-0.02em">GL Solutions</span>
+    </div>
+    <a href="Main.html" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;color:#43476B;font-weight:600;font-size:15px;text-decoration:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span style="flex:1">Inicio</span></a>
+    <a href="Ventas.html" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;color:#43476B;font-weight:600;font-size:15px;text-decoration:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18l-2 8H6.5L4.5 4H2"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg><span style="flex:1">Ventas</span><span style="min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:#E8EAF8;color:#23235B;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">2</span></a>
+    <a href="Inventario.html" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;color:#43476B;font-weight:600;font-size:15px;text-decoration:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg><span style="flex:1">Inventario</span><span style="min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:#FFF1E0;color:#8A4B00;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">7</span></a>
+    <a href="Compras.html" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;color:#43476B;font-weight:600;font-size:15px;text-decoration:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11L21 7H6"/></svg><span style="flex:1">Compras</span><span style="min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:#E3F6EC;color:#17714A;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">3</span></a>
+    <a href="Proveedores.html" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;color:#43476B;font-weight:600;font-size:15px;text-decoration:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V9l9-5 9 5v12"/><path d="M9 21v-6h6v6"/></svg><span style="flex:1">Proveedores</span></a>
+    <a href="Reportes.html" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#23235B;color:#fff;font-weight:700;font-size:15px;text-decoration:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-8"/><path d="M22 20H2"/></svg><span style="flex:1">Reportes</span></a>
+    <a href="Usuarios.html" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;color:#43476B;font-weight:600;font-size:15px;text-decoration:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 010 7"/><path d="M18 14.3c2.1.7 3.5 2.6 3.5 5.7"/></svg><span style="flex:1">Usuarios</span></a>
+    <div style="flex:1"></div>
+    <div style="background:#E8EAF8;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:8px">
+      <span style="font-size:14px;font-weight:800;color:#23235B">Tu equipo en línea</span>
+      <div style="display:flex">
+        <div style="width:34px;height:34px;border-radius:50%;background:#B8E0C8;color:#0F4A30;border:2px solid #E8EAF8;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px">AM</div>
+        <div style="width:34px;height:34px;border-radius:50%;background:#C9C6F7;color:#2A2370;border:2px solid #E8EAF8;margin-left:-10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px">LR</div>
+        <div style="width:34px;height:34px;border-radius:50%;background:#F7C6D6;color:#6B1235;border:2px solid #E8EAF8;margin-left:-10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px">SP</div>
+        <div style="width:34px;height:34px;border-radius:50%;background:#fff;color:#23235B;border:2px solid #E8EAF8;margin-left:-10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px">+2</div>
+      </div>
+    </div>
+    <a href="Configuracion.html" aria-label="Configuración de la cuenta" style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:#F3F5FA;margin-top:6px;text-decoration:none;color:#14153A">
+      <div style="width:40px;height:40px;border-radius:50%;background:#F4B740;color:#3A2A00;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px">GE</div>
+      <div style="flex:1;display:flex;flex-direction:column;line-height:1.25"><span style="font-weight:700;font-size:14px">Geovanni</span><span style="font-size:12px;color:#54587A">Administrador</span></div>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#54587A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+    </a>
+  </aside>
+  <main style="flex:999 1 560px;min-width:0;box-sizing:border-box;padding:28px 40px 40px;display:flex;flex-direction:column;gap:24px">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px">
+      <label style="flex:1 1 320px;display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #E1E4F0;border-radius:999px;padding:0 20px;height:50px;box-sizing:border-box">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#54587A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="text" placeholder="Buscar productos, compras, proveedores o personas" aria-label="Buscar en todo el sistema" style="flex:1;min-width:0;border:0;outline:0;background:transparent;font-family:inherit;font-size:15px;color:#14153A">
+        <span style="font-size:12px;font-weight:600;color:#54587A;background:#F3F5FA;border-radius:8px;padding:4px 8px">Ctrl K</span>
+      </label>
+      <a href="Notificaciones.html" aria-label="Notificaciones" style="width:50px;height:50px;border-radius:50%;border:1px solid #E1E4F0;background:#fff;display:flex;align-items:center;justify-content:center;position:relative;box-sizing:border-box">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#14153A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 004 0"/></svg>
+        <span style="position:absolute;top:12px;right:13px;width:9px;height:9px;border-radius:50%;background:#E5484D;border:2px solid #fff"></span>
+      </a>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px">
+      <div style="flex:1 1 240px;display:flex;flex-direction:column;gap:2px">
+        <h1 style="margin:0;font-size:32px;font-weight:800;letter-spacing:-0.03em">Reportes</h1>
+        <span style="font-size:15px;color:#54587A">Noviembre 2026, del 1 al 14.</span>
+      </div>
+      <div style="display:flex;gap:6px;background:#fff;border:1px solid #E1E4F0;border-radius:999px;padding:5px">
+        <span style="padding:8px 16px;border-radius:999px;color:#43476B;font-size:13px;font-weight:700">Hoy</span>
+        <span style="padding:8px 16px;border-radius:999px;color:#43476B;font-size:13px;font-weight:700">Semana</span>
+        <span style="padding:8px 16px;border-radius:999px;background:#23235B;color:#fff;font-size:13px;font-weight:700">Mes</span>
+        <span style="padding:8px 16px;border-radius:999px;color:#43476B;font-size:13px;font-weight:700">Año</span>
+      </div>
+      <button style="height:50px;padding:0 24px;border-radius:999px;border:0;background:#7FD8BE;color:#14153A;font-weight:800;font-size:15px;cursor:pointer">Exportar a Excel</button>
+    </div>
+
+    <!-- KPIs -->
+    <div style="display:flex;flex-wrap:wrap;gap:16px">
+      <div style="flex:1 1 220px;background:#23235B;color:#fff;border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:4px">
+        <span style="font-size:13px;font-weight:600;color:#D5D8F2">Ventas del mes</span>
+        <span style="font-size:32px;font-weight:800;letter-spacing:-0.03em">C$ 412,300</span>
+        <span style="font-size:13px;color:#D5D8F2">+8% frente a octubre</span>
+      </div>
+      <div style="flex:1 1 220px;background:#fff;border:1px solid #E1E4F0;border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:4px">
+        <span style="font-size:13px;font-weight:600;color:#54587A">Compras del mes</span>
+        <span style="font-size:32px;font-weight:800;letter-spacing:-0.03em">C$ 268,900</span>
+        <span style="font-size:13px;color:#54587A">42 órdenes</span>
+      </div>
+      <div style="flex:1 1 220px;background:#fff;border:1px solid #E1E4F0;border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:4px">
+        <span style="font-size:13px;font-weight:600;color:#54587A">Utilidad bruta</span>
+        <span style="font-size:32px;font-weight:800;letter-spacing:-0.03em;color:#17714A">C$ 143,400</span>
+        <span style="font-size:13px;color:#54587A">Margen del 35%</span>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:stretch">
+      <!-- Gráfico -->
+      <section style="flex:1.6 1 440px;min-width:0;background:#fff;border:1px solid #E1E4F0;border-radius:28px;padding:24px;display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <h2 style="margin:0;font-size:20px;font-weight:800;letter-spacing:-0.02em">Ventas de los últimos 7 días</h2>
+          <span style="font-size:13px;color:#54587A">en miles de C$</span>
+        </div>
+        <div style="display:flex;align-items:flex-end;gap:14px;height:220px;padding-top:8px">
+          <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+            <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:8px;height:100%">
+              <span style="font-size:13px;font-weight:800">{{d.val}}</span>
+              <div style="width:100%;max-width:64px;height:{{d.h}};border-radius:14px 14px 6px 6px;background:{{d.color}}"></div>
+              <span style="font-size:13px;font-weight:600;color:#54587A">{{d.day}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <!-- Más vendidos -->
+      <section style="flex:1 1 320px;min-width:0;background:#fff;border:1px solid #E1E4F0;border-radius:28px;padding:24px;display:flex;flex-direction:column;gap:16px">
+        <h2 style="margin:0;font-size:20px;font-weight:800;letter-spacing:-0.02em">Más vendidos del mes</h2>
+        <sc-for list="{{top}}" as="t" hint-placeholder-count="5">
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700"><span>{{t.name}}</span><span style="color:#54587A">{{t.units}} unidades</span></div>
+            <div style="height:10px;border-radius:5px;background:#E4E7F2"><div style="width:{{t.pct}};height:10px;border-radius:5px;background:#23235B"></div></div>
+          </div>
+        </sc-for>
+      </section>
+    </div>
+
+    <!-- Reportes disponibles -->
+    <section style="display:flex;flex-direction:column;gap:14px">
+      <h2 style="margin:0;font-size:20px;font-weight:800;letter-spacing:-0.02em">Reportes disponibles</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:16px">
+        <sc-for list="{{reports}}" as="r" hint-placeholder-count="4">
+          <div style="flex:1 1 220px;min-width:0;background:#fff;border:1px solid #E1E4F0;border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:12px">
+            <div style="width:44px;height:44px;border-radius:16px;background:#E8EAF8;display:flex;align-items:center;justify-content:center">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#23235B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 13h7"/><path d="M9 17h7"/><path d="M9 9h3"/></svg>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:2px">
+              <span style="font-size:16px;font-weight:800">{{r.name}}</span>
+              <span style="font-size:13px;color:#54587A;line-height:1.4">{{r.desc}}</span>
+            </div>
+            <button style="height:44px;border-radius:999px;border:1px solid #E1E4F0;background:#fff;color:#14153A;font-weight:700;font-size:14px;cursor:pointer">Ver reporte</button>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1060}}'>
+class Component extends DCLogic {
+renderVals() {
+const soft = '#C9CCEB';
+return {
+  days: [
+    { day: 'Dom', val: '18.2', h: '104px', color: soft },
+    { day: 'Lun', val: '21.4', h: '122px', color: soft },
+    { day: 'Mar', val: '19.8', h: '113px', color: soft },
+    { day: 'Mié', val: '26.1', h: '149px', color: soft },
+    { day: 'Jue', val: '23.5', h: '134px', color: soft },
+    { day: 'Vie', val: '22.0', h: '126px', color: soft },
+    { day: 'Hoy', val: '24.6', h: '140px', color: '#23235B' }
+  ],
+  top: [
+    { name: 'Arroz 5 lb', units: 196, pct: '92%' },
+    { name: 'Frijol 1 lb', units: 154, pct: '72%' },
+    { name: 'Aceite 1L', units: 112, pct: '53%' },
+    { name: 'Azúcar 2 lb', units: 84, pct: '40%' },
+    { name: 'Leche 1L', units: 70, pct: '33%' }
+  ],
+  reports: [
+    { name: 'Ventas por producto', desc: 'Unidades e ingresos de cada producto.' },
+    { name: 'Movimientos de inventario', desc: 'Entradas, salidas y ajustes por fecha.' },
+    { name: 'Compras por proveedor', desc: 'Total comprado y órdenes de cada proveedor.' },
+    { name: 'Cuentas por pagar', desc: 'Saldos pendientes y fechas de vencimiento.' }
+  ]
+};
+}
+}
+</script>
+</body>
+</html>

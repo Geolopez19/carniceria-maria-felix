@@ -3,10 +3,11 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useCompanyStore } from '../stores/companyStore'
-import InventarioCarniceria from '../apps/carniceria/pages/InventarioCarniceria.vue'
-import InventarioMototech from '../apps/mototech/pages/InventarioMototech.vue'
+
+const InventarioCarniceria = defineAsyncComponent(() => import('../apps/carniceria/pages/InventarioCarniceria.vue'))
+const InventarioMototech = defineAsyncComponent(() => import('../apps/mototech/pages/InventarioMototech.vue'))
 
 const companyStore = useCompanyStore()
 

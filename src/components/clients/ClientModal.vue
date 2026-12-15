@@ -1,55 +1,90 @@
 <template>
   <Dialog
     :visible="visible"
-    :header="isEditing ? 'Editar Cliente' : 'Nuevo Cliente'"
+    :header="isEditing ? 'Editar cliente' : 'Nuevo cliente'"
     modal
-    class="w-full max-w-lg"
-    :style="{ width: '90vw', maxWidth: '500px' }"
-    :pt="{
-        header: { class: 'bg-slate-50 border-b border-slate-200' },
-        content: { class: 'p-0' }
-    }"
+    class="w-full max-w-[92vw] md:max-w-lg gl-dialog"
     @update:visible="val => $emit('update:visible', val)"
   >
-    <div class="flex flex-col gap-4 p-6">
-      <div class="flex flex-col gap-2">
-        <label class="font-bold text-slate-700">Nombre Completo <span class="text-red-500">*</span></label>
-        <InputText v-model="formData.name" placeholder="Ej: Juan Pérez" autofocus class="w-full" :class="{ 'p-invalid': errors.name }" />
-        <small v-if="errors.name" class="text-red-500">{{ errors.name }}</small>
+    <div class="flex flex-col gap-4 tabular-nums">
+      <div class="flex flex-col gap-1.5">
+        <label for="cli_name" class="text-[14px] font-bold text-[#14153A]">Nombre completo *</label>
+        <input
+          id="cli_name"
+          v-model="formData.name"
+          type="text"
+          placeholder="Ej. Juan Pérez"
+          autofocus
+          class="h-[48px] px-3.5 rounded-[14px] border bg-white text-[15px] font-semibold text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+          :class="errors.name ? 'border-[#9B2C1F]' : 'border-[#E1E4F0]'"
+        />
+        <small v-if="errors.name" class="text-[12px] font-bold text-[#9B2C1F]">{{ errors.name }}</small>
       </div>
 
-      <div class="flex flex-col gap-2">
-        <label class="text-slate-700 font-medium">Cédula / RUC</label>
-        <InputText v-model="formData.national_id" placeholder="Ej: 001-000000-0000A" class="w-full" />
+      <div class="flex flex-col gap-1.5">
+        <label for="cli_nid" class="text-[14px] font-bold text-[#14153A]">Cédula / RUC</label>
+        <input
+          id="cli_nid"
+          v-model="formData.national_id"
+          type="text"
+          placeholder="Ej. 001-000000-0000A"
+          class="h-[48px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] font-mono text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+        />
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div class="flex flex-col gap-2">
-          <label class="text-slate-700 font-medium">Teléfono</label>
-          <InputText v-model="formData.phone" placeholder="Ej: 8888-8888" class="w-full" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div class="flex flex-col gap-1.5">
+          <label for="cli_phone" class="text-[14px] font-bold text-[#14153A]">Teléfono</label>
+          <input
+            id="cli_phone"
+            v-model="formData.phone"
+            type="text"
+            placeholder="Ej. 8888-8888"
+            class="h-[48px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+          />
         </div>
-        <div class="flex flex-col gap-2">
-          <label class="text-slate-700 font-medium">Email</label>
-          <InputText v-model="formData.email" placeholder="cliente@email.com" class="w-full" />
+        <div class="flex flex-col gap-1.5">
+          <label for="cli_email" class="text-[14px] font-bold text-[#14153A]">Correo electrónico</label>
+          <input
+            id="cli_email"
+            v-model="formData.email"
+            type="email"
+            placeholder="cliente@email.com"
+            class="h-[48px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+          />
         </div>
       </div>
 
-      <div class="flex flex-col gap-2">
-        <label class="text-slate-700 font-medium">Dirección</label>
-        <Textarea v-model="formData.address" rows="3" placeholder="Dirección completa..." class="w-full resize-none" />
+      <div class="flex flex-col gap-1.5">
+        <label for="cli_address" class="text-[14px] font-bold text-[#14153A]">Dirección</label>
+        <textarea
+          id="cli_address"
+          v-model="formData.address"
+          rows="3"
+          placeholder="Dirección completa..."
+          class="p-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] resize-none"
+        ></textarea>
       </div>
     </div>
 
     <template #footer>
-      <div class="flex justify-end gap-2 p-4 border-t border-slate-100 bg-slate-50">
-        <Button label="Cancelar" icon="pi pi-times" text severity="secondary" @click="close" />
-        <Button 
-          :label="isEditing ? 'Actualizar' : 'Guardar'" 
-          icon="pi pi-check" 
-          @click="handleSubmit" 
-          :loading="loading"
-          class="bg-indigo-600 border-indigo-600 hover:bg-indigo-700"
-        />
+      <div class="flex justify-end gap-2.5 w-full">
+        <button
+          type="button"
+          @click="close"
+          class="h-[46px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] cursor-pointer hover:bg-[#F3F5FA]"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          @click="handleSubmit"
+          :disabled="loading"
+          class="h-[46px] px-6 rounded-full border-0 bg-[#7FD8BE] text-[#14153A] font-extrabold text-[14px] cursor-pointer inline-flex items-center gap-2 hover:opacity-90 disabled:opacity-60"
+        >
+          <i v-if="loading" class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+          <span>{{ isEditing ? 'Guardar cambios' : 'Guardar cliente' }}</span>
+        </button>
       </div>
     </template>
   </Dialog>
@@ -59,11 +94,7 @@
 import { ref, watch } from 'vue'
 import { createCustomer, updateCustomer } from '../../services/clientes'
 import { showSuccess, handleError } from '../../utils/errorHandler'
-
 import Dialog from 'primevue/dialog'
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
-import Textarea from 'primevue/textarea'
 
 const props = defineProps({
   visible: Boolean,

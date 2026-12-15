@@ -15,8 +15,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          'vendor-primevue': ['primevue'],
-          'vendor-primevue-themes': ['@primevue/themes'],
+          'vendor-primevue': ['primevue', '@primevue/themes'],
           'vendor-utils': ['@supabase/supabase-js', '@tanstack/vue-query', 'pinia', 'vue-router', 'lucide-vue-next']
         }
       }

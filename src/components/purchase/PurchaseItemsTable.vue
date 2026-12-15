@@ -1,61 +1,60 @@
 <template>
-  <div class="bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden">
-    <div class="bg-gradient-to-r from-slate-50 to-indigo-50 px-3 sm:px-5 py-3 flex justify-between items-center border-b border-slate-200">
-      <div class="flex items-center gap-2">
-        <div class="bg-indigo-100 p-1.5 rounded-md">
-          <i class="pi pi-box text-indigo-600 text-lg"></i>
+  <section class="bg-white rounded-[24px] border border-[#E1E4F0] overflow-hidden tabular-nums">
+    <div class="px-5 py-4 border-b border-[#EAECF5] flex flex-wrap justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+          <Package class="w-5 h-5" aria-hidden="true" />
         </div>
-        <h3 class="text-lg font-bold text-slate-800">Productos en esta Compra</h3>
+        <div>
+          <h3 class="m-0 text-[16px] font-extrabold text-[#14153A]">Productos en esta compra</h3>
+          <p class="m-0 text-[12px] text-[#54587A]">{{ items.length }} {{ items.length === 1 ? 'línea registrada' : 'líneas registradas' }}</p>
+        </div>
       </div>
-      <Button
+
+      <button
         v-if="!readOnly"
         type="button"
-        label="Agregar Producto"
-        icon="pi pi-plus"
-        size="small"
         @click.prevent="showProductModal = true"
-        class="bg-indigo-600 text-white hover:bg-indigo-700 border-0 shadow-sm"
-        :pt="{
-            label: { class: 'text-white' },
-            icon: { class: 'text-white' }
-        }"
-      />
+        class="h-[42px] px-4 rounded-full border-0 bg-[#23235B] text-white font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+      >
+        <Plus class="w-4 h-4" aria-hidden="true" />
+        <span>Agregar producto</span>
+      </button>
     </div>
 
-    <div class="p-2 sm:p-4 bg-white">
+    <div class="bg-white">
       <DataTable
         v-if="items.length > 0"
         :value="items"
-        class="bg-white p-datatable-sm"
+        class="gl-table p-datatable-sm"
         stripedRows
         size="small"
         scrollable
       >
-        <Column field="product_name" header="Producto" style="min-width: 200px">
+        <Column field="product_name" header="Producto" style="min-width: 210px">
           <template #body="{ data }">
-            <div class="flex flex-col">
-              <span class="font-semibold text-slate-800">{{ data.product_name }}</span>
-              <!-- Si es tipo paquete, mostrar resumen de caja y paquetes -->
-              <div v-if="data.tipo_ingreso === 'paquete'" class="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-                <span class="bg-indigo-100 text-indigo-800 font-bold px-2 py-0.5 rounded-md font-mono">
-                  <i class="pi pi-box mr-1 text-[10px]"></i>Caja: {{ (data.peso_caja || 0).toFixed(2) }} lbs
+            <div class="flex flex-col gap-1">
+              <span class="font-extrabold text-[14px] text-[#14153A]">{{ data.product_name }}</span>
+              <div v-if="data.tipo_ingreso === 'paquete'" class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span class="bg-[#E8EAF8] text-[#23235B] font-bold px-2.5 py-0.5 rounded-full font-mono">
+                  Caja: {{ (data.peso_caja || 0).toFixed(2) }} lbs
                 </span>
-                <span class="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-md font-mono">
-                  <i class="pi pi-tags mr-1 text-[10px]"></i>{{ data.paquetes_list?.length || 0 }} Paquetes
+                <span class="bg-[#E3F6EC] text-[#17714A] font-bold px-2.5 py-0.5 rounded-full font-mono">
+                  {{ data.paquetes_list?.length || 0 }} paquetes
                 </span>
                 <button
                   type="button"
                   @click="abrirModalPaquetes(data)"
-                  class="text-xs font-bold text-indigo-600 hover:text-indigo-800 underline ml-1"
+                  class="border-0 bg-transparent p-0 text-[12px] font-bold text-[#23235B] underline cursor-pointer ml-1"
                 >
-                  {{ readOnly ? 'Ver Paquetes' : 'Configurar Paquetes' }}
+                  {{ readOnly ? 'Ver paquetes' : 'Configurar paquetes' }}
                 </button>
               </div>
             </div>
           </template>
         </Column>
 
-        <Column field="tipo_ingreso" header="Formato" style="width: 150px">
+        <Column field="tipo_ingreso" header="Formato" style="width: 155px">
           <template #body="{ data }">
             <Select
               v-model="data.tipo_ingreso"
@@ -65,7 +64,7 @@
               :disabled="readOnly"
               @change="onTipoIngresoChange(data)"
               size="small"
-              class="w-full text-xs"
+              class="w-full gl-select-sm text-xs"
             />
           </template>
         </Column>
@@ -81,24 +80,24 @@
                 :maxFractionDigits="data.tipo_ingreso === 'pieza' ? 0 : 3"
                 @update:modelValue="updateItemTotal(data)"
                 size="small"
-                class="w-full max-w-[120px]"
+                class="w-full max-w-[115px]"
                 inputClass="p-2 text-center w-full font-mono font-bold"
               />
-              <Button
+              <button
                 v-if="data.tipo_ingreso === 'paquete' && !readOnly"
-                icon="pi pi-cog"
-                severity="info"
-                text
-                rounded
-                size="small"
+                type="button"
                 @click="abrirModalPaquetes(data)"
-                v-tooltip.top="'Configurar paquetes por caja'"
-              />
+                title="Configurar paquetes por caja"
+                aria-label="Configurar paquetes por caja"
+                class="w-9 h-9 rounded-full border-0 bg-[#E8EAF8] text-[#23235B] flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <Settings class="w-4 h-4" aria-hidden="true" />
+              </button>
             </div>
           </template>
         </Column>
 
-        <Column field="unit_cost" header="Costo Unit.">
+        <Column field="unit_cost" header="Costo unit.">
           <template #body="{ data }">
             <InputNumber
               v-model="data.unit_cost"
@@ -114,68 +113,66 @@
           </template>
         </Column>
 
-        <Column field="tax_rate" header="Impuesto" style="width: 130px" headerClass="text-center">
+        <Column field="tax_rate" header="Impuesto" style="width: 135px" headerClass="text-center">
           <template #body="{ data }">
-            <Select 
-                v-model="data.tax_rate" 
-                :options="taxOptions" 
-                optionLabel="label" 
-                optionValue="value" 
-                :disabled="readOnly"
-                @change="updateItemTotal(data)"
-                class="w-full"
-                size="small"
-                :pt="{
-                    root: { class: 'text-xs' },
-                    label: { class: 'p-1' }
-                }"
+            <Select
+              v-model="data.tax_rate"
+              :options="taxOptions"
+              optionLabel="label"
+              optionValue="value"
+              :disabled="readOnly"
+              @change="updateItemTotal(data)"
+              class="w-full gl-select-sm"
+              size="small"
             />
           </template>
         </Column>
 
-        <Column field="line_total" header="Subtotal">
+        <Column field="line_total" header="Subtotal" headerClass="text-right" bodyClass="text-right">
           <template #body="{ data }">
-            <span class="font-bold text-slate-800 font-mono">{{ formatCurrency(data.line_total) }}</span>
+            <span class="font-extrabold text-[#14153A] font-mono">{{ formatCurrency(data.line_total) }}</span>
           </template>
         </Column>
 
-        <Column v-if="!readOnly" header="" style="width: 50px">
+        <Column v-if="!readOnly" header="" style="width: 52px">
           <template #body="{ index }">
-            <Button
-              icon="pi pi-trash"
-              severity="danger"
-              text
-              rounded
+            <button
+              type="button"
               @click.prevent="removeItem(index)"
-              class="hover:bg-red-50"
-            />
+              aria-label="Quitar producto"
+              title="Quitar producto"
+              class="w-9 h-9 rounded-full border-0 bg-transparent hover:bg-[#FDE9E3] text-[#9B2C1F] flex items-center justify-center cursor-pointer"
+            >
+              <Trash2 class="w-4 h-4" aria-hidden="true" />
+            </button>
           </template>
         </Column>
       </DataTable>
-      <div v-else class="flex flex-col items-center justify-center py-12 text-center text-slate-400">
-        <div class="bg-slate-50 p-4 rounded-full mb-3">
-          <i class="pi pi-shopping-cart text-4xl"></i>
+
+      <div v-else class="flex flex-col items-center justify-center py-12 px-4 text-center gap-2">
+        <div class="w-12 h-12 rounded-[16px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center mb-1">
+          <ShoppingCart class="w-6 h-6" aria-hidden="true" />
         </div>
-        <p class="text-lg font-medium">No hay productos agregados</p>
-        <p class="text-sm">Haz clic en "Agregar Producto" para comenzar</p>
+        <p class="m-0 text-[16px] font-extrabold text-[#14153A]">Aún no agregas productos</p>
+        <p class="m-0 text-[13px] text-[#54587A]">Presiona «Agregar producto» para armar esta compra.</p>
       </div>
     </div>
 
-    <!-- Modal de Búsqueda de Productos -->
+    <!-- Modal de búsqueda de productos -->
     <ProductSearchModal
       v-model:visible="showProductModal"
       theme="indigo"
       @select="addProduct"
     />
 
-    <!-- Modal de Configuración de Paquetes -->
+    <!-- Modal de configuración de paquetes -->
     <PurchasePackageModal
       v-model:visible="showPackageModal"
       :item="selectedPackageItem"
       :readOnly="readOnly"
       @save="onPackageSave"
     />
-  </div>
+  </section>
 </template>
 
 <script setup>
@@ -183,16 +180,13 @@ import { ref } from 'vue'
 import { formatCurrency } from '../../utils/calculations'
 import { IVA_PORCENTAJE } from '../../constants'
 
-import Button from 'primevue/button'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import InputNumber from 'primevue/inputnumber'
 import Select from 'primevue/select'
-import Tooltip from 'primevue/tooltip'
+import { Package, Plus, Settings, Trash2, ShoppingCart } from 'lucide-vue-next'
 import ProductSearchModal from '../common/ProductSearchModal.vue'
 import PurchasePackageModal from './PurchasePackageModal.vue'
-
-const vTooltip = Tooltip
 
 const props = defineProps({
   items: {

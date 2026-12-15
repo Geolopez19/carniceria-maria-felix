@@ -1,273 +1,431 @@
 <template>
-  <div class="max-w-4xl mx-auto p-4 md:p-6">
-    <!-- Header -->
-    <div class="bg-indigo-600 rounded-xl md:rounded-2xl shadow-md p-6 mb-6 text-white flex justify-between items-center">
-      <div>
-        <h1 class="text-2xl md:text-3xl font-black mb-1 flex items-center gap-2">
-          <i class="pi pi-tags text-xl md:text-2xl"></i>
-          Empaquetar Producto
+  <div class="max-w-7xl mx-auto flex flex-col gap-6 tabular-nums">
+    <!-- Breadcrumb y encabezado GL Solutions · Noche y Menta -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-col gap-1">
+        <div class="flex items-center gap-2 text-[14px] font-semibold text-[#54587A]">
+          <button
+            type="button"
+            @click="volverAInventario"
+            class="border-0 bg-transparent p-0 text-[#23235B] font-bold hover:underline cursor-pointer"
+          >
+            Inventario
+          </button>
+          <ChevronRight class="w-4 h-4 text-[#54587A]" aria-hidden="true" />
+          <span>Empaquetar producto</span>
+        </div>
+        <h1 class="text-[28px] md:text-[32px] font-extrabold tracking-[-0.03em] text-[#14153A] m-0">
+          Empaquetar producto
         </h1>
-        <p class="text-indigo-100 text-sm">Transformación de producto a granel en paquetes con peso variable</p>
+        <p class="text-[15px] text-[#54587A] m-0">
+          Convierte producto a granel en paquetes con peso variable y etiqueta térmica.
+        </p>
       </div>
-      <Button 
-        type="button" 
-        icon="pi pi-arrow-left" 
-        label="Volver" 
+
+      <button
+        type="button"
         @click="volverAInventario"
-        class="bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-xl backdrop-blur-md px-4 py-2 font-bold"
-        style="color: white !important;"
-      />
+        class="h-[46px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] hover:bg-[#F3F5FA] transition-colors cursor-pointer inline-flex items-center gap-2"
+      >
+        <ArrowLeft class="w-4 h-4" aria-hidden="true" />
+        <span>Volver a inventario</span>
+      </button>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-      <!-- Formulario de Empaque (Izquierda/Centro) -->
-      <div class="md:col-span-2 space-y-6">
-        <!-- Tarjeta de Selección -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-          <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
-            <i class="pi pi-box text-indigo-500"></i> Origen de Mercancía
-          </h2>
-          
+    <!-- Banner de error o actualización en segundo plano -->
+    <QueryBanner
+      :is-error="productsError"
+      :is-refreshing="loadingProducts && products.length > 0"
+      error-message="No pudimos cargar los productos para empaque."
+      refreshing-label="Actualizando catálogo..."
+      @retry="fetchAllProducts"
+    />
+
+    <!-- Skeleton de carga inicial -->
+    <div v-if="loadingProducts && products.length === 0" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div class="lg:col-span-8 flex flex-col gap-5">
+        <div class="bg-white border border-[#E1E4F0] rounded-[28px] p-6 flex flex-col gap-4">
+          <div class="gl-sk h-6 w-48"></div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <!-- Producto Selector -->
-            <div class="flex flex-col gap-2">
-              <label for="producto_empaque" class="font-semibold text-sm text-slate-700">Seleccionar Producto</label>
-              <Select 
-                id="producto_empaque" 
-                v-model="selectedProduct" 
-                :options="filteredProducts" 
-                optionLabel="nombre" 
+            <div class="gl-sk h-12 w-full rounded-[16px]"></div>
+            <div class="gl-sk h-12 w-full rounded-[16px]"></div>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div class="gl-sk h-16 w-full rounded-[16px]"></div>
+            <div class="gl-sk h-16 w-full rounded-[16px]"></div>
+            <div class="gl-sk h-16 w-full rounded-[16px]"></div>
+          </div>
+        </div>
+      </div>
+      <div class="lg:col-span-4 bg-white border border-[#E1E4F0] rounded-[28px] p-6 flex flex-col gap-4">
+        <div class="gl-sk h-6 w-40"></div>
+        <div class="gl-sk h-44 w-full rounded-[20px]"></div>
+        <div class="gl-sk h-12 w-full rounded-full"></div>
+      </div>
+    </div>
+
+    <!-- Contenido principal -->
+    <div v-else class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start gl-fade-in">
+      <!-- Columna izquierda: Configuración de origen y paquete -->
+      <div class="lg:col-span-8 flex flex-col gap-5">
+        <!-- Tarjeta 1: Origen de mercancía -->
+        <section class="bg-white border border-[#E1E4F0] rounded-[28px] p-5 sm:p-6 flex flex-col gap-4">
+          <div class="flex items-center gap-3 pb-3 border-b border-[#EAECF5]">
+            <div class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+              <Package class="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 class="m-0 text-[18px] font-extrabold tracking-[-0.02em] text-[#14153A]">Origen de mercancía</h2>
+              <p class="m-0 text-[13px] text-[#54587A]">Elige el producto a granel y el lote de procedencia</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+            <div class="flex flex-col gap-1.5">
+              <label for="producto_empaque" class="text-[14px] font-bold text-[#14153A]">Producto</label>
+              <Select
+                id="producto_empaque"
+                v-model="selectedProduct"
+                :options="filteredProducts"
+                optionLabel="nombre"
+                filter
                 placeholder="Seleccione un producto..."
-                class="w-full"
+                class="w-full gl-select"
                 @change="onProductChange"
                 :loading="loadingProducts"
               />
             </div>
 
-            <!-- Lote Selector -->
-            <div class="flex flex-col gap-2">
-              <div class="flex justify-between items-center">
-                <label for="lote_empaque" class="font-semibold text-sm text-slate-700">Lote / Caja</label>
-                <button 
+            <div class="flex flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="lote_empaque" class="text-[14px] font-bold text-[#14153A]">Lote / Caja</label>
+                <button
                   v-if="selectedProduct"
-                  type="button" 
+                  type="button"
                   @click="abrirNuevoLote"
-                  class="text-xs text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-0.5 hover:underline"
+                  class="px-3 py-1 rounded-full bg-[#F3F5FA] border border-[#E1E4F0] text-[#23235B] text-[12px] font-bold hover:bg-[#E8EAF8] transition-colors cursor-pointer inline-flex items-center gap-1"
                 >
-                  <i class="pi pi-plus-circle"></i> Nuevo Lote
+                  <Plus class="w-3.5 h-3.5" aria-hidden="true" />
+                  Nuevo lote
                 </button>
               </div>
-              <Select 
-                id="lote_empaque" 
-                v-model="selectedLote" 
-                :options="lotes" 
-                optionLabel="codigo_lote" 
+              <Select
+                id="lote_empaque"
+                v-model="selectedLote"
+                :options="lotes"
+                optionLabel="codigo_lote"
                 placeholder="Seleccione lote..."
-                class="w-full"
+                class="w-full gl-select"
                 :disabled="!selectedProduct"
                 :loading="loadingLotes"
               >
                 <template #option="slotProps">
-                  <div class="flex justify-between items-center w-full">
-                    <span>{{ slotProps.option.codigo_lote }}</span>
-                    <span v-if="slotProps.option.codigo_caja" class="text-xs text-slate-400 font-mono">({{ slotProps.option.codigo_caja }})</span>
+                  <div class="flex justify-between items-center w-full gap-2">
+                    <span class="font-semibold text-[#14153A]">{{ slotProps.option.codigo_lote }}</span>
+                    <span v-if="slotProps.option.codigo_caja" class="text-[12px] text-[#54587A] font-mono">
+                      ({{ slotProps.option.codigo_caja }})
+                    </span>
                   </div>
                 </template>
               </Select>
             </div>
           </div>
 
-          <!-- Información del stock del producto seleccionado -->
-          <div v-if="selectedProduct" class="grid grid-cols-3 gap-2 bg-indigo-50/50 p-3.5 rounded-xl border border-indigo-100 text-xs mt-2">
-            <div>
-              <span class="text-slate-500 block">Stock a Granel:</span>
-              <strong class="text-indigo-900 text-sm font-mono">{{ selectedProduct.stock_granel || 0 }} {{ selectedProduct.unidad_medida }}</strong>
+          <!-- Resumen de existencias del producto seleccionado -->
+          <div v-if="selectedProduct" class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            <div class="bg-[#F3F5FA] border border-[#E1E4F0] rounded-[18px] p-3.5 flex flex-col gap-0.5">
+              <span class="text-[12px] font-bold text-[#54587A]">Stock a granel</span>
+              <span class="text-[18px] font-extrabold text-[#14153A]">
+                {{ Number(selectedProduct.stock_granel || 0).toLocaleString('es-NI', { maximumFractionDigits: 2 }) }}
+                <span class="text-[13px] font-semibold text-[#54587A]">{{ selectedProduct.unidad_medida || 'lbs' }}</span>
+              </span>
             </div>
-            <div>
-              <span class="text-slate-500 block">Stock Empacado:</span>
-              <strong class="text-indigo-900 text-sm font-mono">{{ selectedProduct.stock_empacado || 0 }} {{ selectedProduct.unidad_medida }}</strong>
+
+            <div class="bg-[#E8EAF8] border border-[#C9CCEB] rounded-[18px] p-3.5 flex flex-col gap-0.5">
+              <span class="text-[12px] font-bold text-[#23235B]">Stock empacado</span>
+              <span class="text-[18px] font-extrabold text-[#23235B]">
+                {{ Number(selectedProduct.stock_empacado || 0).toLocaleString('es-NI', { maximumFractionDigits: 2 }) }}
+                <span class="text-[13px] font-semibold">{{ selectedProduct.unidad_medida || 'lbs' }}</span>
+              </span>
             </div>
-            <div>
-              <span class="text-slate-500 block">Precio por {{ selectedProduct.unidad_medida }}:</span>
-              <strong class="text-indigo-900 text-sm font-mono">C${{ selectedProduct.precio?.toFixed(2) }}</strong>
+
+            <div class="bg-[#F3F5FA] border border-[#E1E4F0] rounded-[18px] p-3.5 flex flex-col gap-0.5">
+              <span class="text-[12px] font-bold text-[#54587A]">Precio por {{ selectedProduct.unidad_medida || 'lb' }}</span>
+              <span class="text-[18px] font-extrabold text-[#14153A]">
+                {{ formatCurrency(selectedProduct.precio) }}
+              </span>
             </div>
           </div>
-        </div>
+        </section>
 
-        <!-- Tarjeta de Datos del Paquete -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4" v-if="selectedProduct">
-          <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
-            <i class="pi pi-tag text-indigo-500"></i> Datos del Paquete Nuevo
-          </h2>
+        <!-- Estado sin producto seleccionado -->
+        <section
+          v-if="!selectedProduct"
+          class="bg-white border border-[#E1E4F0] rounded-[28px] p-8 flex flex-col items-center text-center gap-2"
+        >
+          <div class="w-12 h-12 rounded-[16px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center mb-1">
+            <Tag class="w-6 h-6" aria-hidden="true" />
+          </div>
+          <h3 class="m-0 text-[18px] font-extrabold text-[#14153A]">Selecciona un producto para comenzar</h3>
+          <p class="m-0 text-[14px] text-[#54587A] max-w-md">
+            Elige un producto de tipo paquete o peso arriba para ingresar su pesaje, calcular el total e imprimir su etiqueta térmica.
+          </p>
+        </section>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <!-- Peso -->
-            <div class="flex flex-col gap-2">
-              <label for="peso_paquete" class="font-semibold text-sm text-slate-700">Peso del Paquete ({{ selectedProduct.unidad_medida || 'lbs' }})</label>
-              <InputNumber 
-                id="peso_paquete" 
-                v-model="form.peso" 
-                :min="0.01" 
-                :minFractionDigits="2" 
-                :maxFractionDigits="3" 
-                placeholder="Ingresar peso"
+        <!-- Tarjeta 2: Datos del nuevo paquete -->
+        <section v-else class="bg-white border border-[#E1E4F0] rounded-[28px] p-5 sm:p-6 flex flex-col gap-4 gl-fade-in">
+          <div class="flex items-center gap-3 pb-3 border-b border-[#EAECF5]">
+            <div class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+              <Tag class="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 class="m-0 text-[18px] font-extrabold tracking-[-0.02em] text-[#14153A]">Datos del nuevo paquete</h2>
+              <p class="m-0 text-[13px] text-[#54587A]">Peso medido, tarifa unitaria y vigencia</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-end">
+            <div class="flex flex-col gap-1.5">
+              <label for="peso_paquete" class="text-[14px] font-bold text-[#14153A]">
+                Peso ({{ selectedProduct.unidad_medida || 'lbs' }})
+              </label>
+              <InputNumber
+                id="peso_paquete"
+                v-model="form.peso"
+                :min="0.01"
+                :minFractionDigits="2"
+                :maxFractionDigits="3"
+                placeholder="0.00"
                 fluid
                 ref="pesoInputRef"
                 @update:modelValue="calcularTotal"
               />
             </div>
 
-            <!-- Precio por Unidad -->
-            <div class="flex flex-col gap-2">
-              <label for="precio_unidad" class="font-semibold text-sm text-slate-700">Precio por {{ selectedProduct.unidad_medida || 'lb' }}</label>
-              <InputNumber 
-                id="precio_unidad" 
-                v-model="form.precioPorUnidad" 
-                mode="currency" 
-                currency="NIO" 
-                locale="es-NI" 
+            <div class="flex flex-col gap-1.5">
+              <label for="precio_unidad" class="text-[14px] font-bold text-[#14153A]">
+                Precio / {{ selectedProduct.unidad_medida || 'lb' }}
+              </label>
+              <InputNumber
+                id="precio_unidad"
+                v-model="form.precioPorUnidad"
+                mode="currency"
+                currency="NIO"
+                locale="es-NI"
                 fluid
                 @update:modelValue="calcularTotal"
               />
             </div>
+
+            <div class="bg-[#E3F6EC] border border-[#B8E0C8] rounded-[16px] px-4 py-2.5 flex flex-col justify-center min-h-[50px]">
+              <span class="text-[11px] font-extrabold uppercase tracking-[0.06em] text-[#17714A]">Total calculado</span>
+              <span class="text-[22px] font-extrabold tracking-[-0.02em] text-[#17714A]">
+                {{ formatCurrency(form.precioTotal) }}
+              </span>
+            </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <!-- Fecha de Vencimiento -->
-            <div class="flex flex-col gap-2">
-              <label for="fecha_vencimiento" class="font-semibold text-sm text-slate-700">Fecha de Vencimiento</label>
-              <input 
-                id="fecha_vencimiento" 
-                type="date" 
-                v-model="form.fechaVencimiento" 
-                class="w-full border border-slate-200 rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="flex flex-col gap-1.5">
+              <label for="fecha_vencimiento" class="text-[14px] font-bold text-[#14153A]">Fecha de vencimiento</label>
+              <input
+                id="fecha_vencimiento"
+                type="date"
+                v-model="form.fechaVencimiento"
+                class="h-[48px] px-3.5 rounded-[16px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
               />
             </div>
 
-            <!-- Total Calculado -->
-            <div class="flex flex-col gap-2 bg-emerald-50/70 p-3.5 rounded-xl border border-emerald-100 flex-1 justify-center">
-              <span class="text-xs text-emerald-800 font-semibold block uppercase">Total Calculado</span>
-              <span class="text-2xl font-black text-emerald-700 font-mono">C${{ form.precioTotal.toFixed(2) }}</span>
+            <div class="flex flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="codigo_qr" class="text-[14px] font-bold text-[#14153A] flex items-center gap-1.5">
+                  <QrCode class="w-4 h-4 text-[#23235B]" aria-hidden="true" />
+                  Código QR del paquete
+                </label>
+                <span class="text-[12px] text-[#54587A]">Opcional</span>
+              </div>
+              <input
+                id="codigo_qr"
+                type="text"
+                v-model="form.codigoQr"
+                placeholder="Escanear o dejar vacío para autogenerar"
+                class="h-[48px] px-3.5 rounded-[16px] border border-[#E1E4F0] bg-white text-[14px] font-mono text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+                @input="actualizarQrPreview"
+              />
             </div>
           </div>
 
-          <!-- Código QR Personalizado (Opcional) -->
-          <div class="flex flex-col gap-2 bg-indigo-50/30 p-3.5 rounded-xl border border-indigo-100">
-            <label for="codigo_qr" class="font-semibold text-sm text-slate-700 flex items-center justify-between">
-              <span class="flex items-center gap-1.5"><i class="pi pi-qrcode text-indigo-600"></i> Código QR del Paquete</span>
-              <span class="text-xs text-slate-400 font-normal">(Opcional / Externo)</span>
-            </label>
-            <InputText 
-              id="codigo_qr" 
-              v-model="form.codigoQr" 
-              placeholder="Ej. Escanear o digitar QR del paquete (dejar vacío para autogenerar)" 
-              class="font-mono text-sm"
-              @input="actualizarQrPreview"
-            />
-            <p class="text-[11px] text-slate-500">
-              Si el paquete ya trae un código QR/barras propio o de proveedor, ingréselo aquí para incluirlo e imprimirlo.
-            </p>
-          </div>
-
-          <!-- Opción de descontar a granel -->
-          <div class="flex items-center gap-2 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs">
-            <input 
-              type="checkbox" 
-              id="descontar_granel" 
-              v-model="form.descontarGranel" 
-              class="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500"
-            />
-            <label for="descontar_granel" class="font-medium text-slate-700 select-none">
-              Descontar del stock a granel (Actual: {{ selectedProduct.stock_granel || 0 }} {{ selectedProduct.unidad_medida }})
-            </label>
-          </div>
-        </div>
-      </div>
-
-      <!-- Previsualización de la Etiqueta (Derecha) -->
-      <div class="space-y-6">
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4 flex flex-col items-center">
-          <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2 w-full">
-            <i class="pi pi-qrcode text-indigo-500"></i> Previsualización Etiqueta
-          </h2>
-
-          <div 
-            id="etiqueta-empaquetado" 
-            class="bg-white p-2.5 border border-slate-200 rounded-xl shadow-2xs w-[224px] h-[152px] flex flex-col justify-center items-center text-center font-sans tracking-tight gap-1"
+          <label
+            for="descontar_granel"
+            class="flex items-center gap-3 bg-[#F3F5FA] border border-[#E1E4F0] rounded-[16px] px-4 py-3 cursor-pointer"
           >
-            <div class="w-full">
-              <p class="text-[7.5px] font-black text-indigo-700 uppercase border-b border-indigo-200 pb-0.5 mb-1 w-full truncate">
-                CARNICERÍA MARÍA FÉLIX
-              </p>
-              <h3 class="font-black text-sm text-slate-900 uppercase tracking-wide leading-tight truncate max-w-full mb-0.5">
-                {{ selectedProduct ? selectedProduct.nombre : 'PRODUCTO' }}
-              </h3>
-              <div class="text-2xl font-black text-slate-950 font-mono leading-none my-0.5">
-                {{ form.peso ? form.peso.toFixed(2) : '0.00' }} {{ selectedProduct ? selectedProduct.unidad_medida : 'LB' }}
+            <input
+              type="checkbox"
+              id="descontar_granel"
+              v-model="form.descontarGranel"
+              class="w-4 h-4 accent-[#23235B] rounded cursor-pointer shrink-0"
+            />
+            <span class="text-[13.5px] font-semibold text-[#14153A] select-none">
+              Descontar del stock a granel (disponible: {{ Number(selectedProduct.stock_granel || 0).toLocaleString('es-NI', { maximumFractionDigits: 2 }) }} {{ selectedProduct.unidad_medida || 'lbs' }})
+            </span>
+          </label>
+
+          <div
+            v-if="form.descontarGranel && form.peso > (selectedProduct.stock_granel || 0)"
+            role="alert"
+            class="bg-[#FDE9E3] border border-[#F5C2B4] text-[#9B2C1F] rounded-[16px] px-4 py-3 flex items-center gap-2.5 text-[13px] font-bold"
+          >
+            <AlertTriangle class="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>El peso ingresado supera el stock a granel disponible. Ajusta el peso o desmarca el descuento a granel.</span>
+          </div>
+        </section>
+      </div>
+
+      <!-- Columna derecha: Previsualización de etiqueta y acciones -->
+      <aside class="lg:col-span-4 flex flex-col gap-5">
+        <section class="bg-white border border-[#E1E4F0] rounded-[28px] p-5 sm:p-6 flex flex-col gap-4">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-[#EAECF5]">
+            <h2 class="m-0 text-[18px] font-extrabold tracking-[-0.02em] text-[#14153A]">Etiqueta térmica</h2>
+            <span class="px-2.5 py-1 rounded-full bg-[#E8EAF8] text-[#23235B] text-[11px] font-extrabold">
+              56 × 38 mm
+            </span>
+          </div>
+
+          <div class="bg-[#F3F5FA] border border-[#E1E4F0] rounded-[20px] p-4 flex flex-col items-center gap-3">
+            <div
+              id="etiqueta-empaquetado"
+              class="bg-white p-2.5 border border-[#E1E4F0] rounded-[14px] w-[224px] h-[152px] flex flex-col justify-center items-center text-center tracking-tight gap-1"
+            >
+              <div class="w-full">
+                <p class="text-[7.5px] font-extrabold text-[#23235B] uppercase border-b border-[#E1E4F0] pb-0.5 mb-1 w-full truncate mt-0">
+                  CARNICERÍA MARÍA FÉLIX
+                </p>
+                <h3 class="font-extrabold text-[13px] text-[#14153A] uppercase tracking-wide leading-tight truncate max-w-full m-0 mb-0.5">
+                  {{ selectedProduct ? selectedProduct.nombre : 'PRODUCTO' }}
+                </h3>
+                <div class="text-[22px] font-extrabold text-[#14153A] font-mono leading-none my-0.5">
+                  {{ form.peso ? form.peso.toFixed(2) : '0.00' }} {{ selectedProduct ? selectedProduct.unidad_medida : 'LB' }}
+                </div>
+                <div class="text-[13px] font-extrabold text-[#23235B] leading-none">
+                  TOTAL: C${{ form.precioTotal ? form.precioTotal.toFixed(2) : '0.00' }}
+                </div>
               </div>
-              <div class="text-sm font-black text-indigo-700 leading-none">
-                TOTAL: C${{ form.precioTotal ? form.precioTotal.toFixed(2) : '0.00' }}
+
+              <div class="w-full flex flex-col items-center bg-[#F3F5FA] p-1 rounded border border-[#EAECF5] mt-1">
+                <svg id="barcode-canvas-empaque" class="max-w-full h-8"></svg>
               </div>
             </div>
-            
-            <div class="w-full flex flex-col items-center bg-slate-50 p-1 rounded border border-slate-100 mt-1">
-              <svg id="barcode-canvas-empaque" class="max-w-full h-8"></svg>
+
+            <div
+              v-if="qrPreviewUrl"
+              class="w-full bg-white border border-[#E1E4F0] rounded-[14px] px-3 py-2 flex items-center gap-3"
+            >
+              <img :src="qrPreviewUrl" alt="Vista previa QR" class="w-11 h-11 object-contain shrink-0" />
+              <div class="min-w-0 flex flex-col">
+                <span class="text-[11px] font-bold text-[#54587A]">Código QR asociado</span>
+                <span class="text-[12px] font-mono font-bold text-[#14153A] truncate">{{ effectiveQrText }}</span>
+              </div>
             </div>
           </div>
 
-          <div class="flex flex-col gap-2.5 w-full mt-4">
-            <Button 
-              label="Guardar e Imprimir" 
-              icon="pi pi-print" 
-              class="w-full bg-indigo-600 hover:bg-indigo-700 !text-white font-bold py-3 rounded-xl border-0 shadow-md transition-all active:scale-[0.98]"
-              style="color: white !important"
-              :disabled="!isValidForm"
-              :loading="saving"
+          <div class="flex flex-col gap-2.5 pt-1">
+            <!-- Único botón menta de la pantalla -->
+            <button
+              type="button"
               @click="guardarPaquete(true)"
-            />
-            <Button 
-              label="Guardar sin Imprimir" 
-              icon="pi pi-save" 
-              class="w-full p-button-secondary font-bold py-2.5 rounded-xl border border-slate-200"
-              :disabled="!isValidForm"
-              :loading="saving"
+              :disabled="!isValidForm || saving"
+              class="h-[54px] px-6 rounded-full border-0 bg-[#7FD8BE] text-[#14153A] font-extrabold text-[15px] cursor-pointer inline-flex items-center justify-center gap-2 transition-opacity hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed w-full"
+            >
+              <i v-if="saving" class="pi pi-spin pi-spinner text-sm" aria-hidden="true"></i>
+              <Printer v-else class="w-4 h-4" aria-hidden="true" />
+              <span>Guardar e imprimir</span>
+            </button>
+
+            <button
+              type="button"
               @click="guardarPaquete(false)"
-            />
+              :disabled="!isValidForm || saving"
+              class="h-[48px] px-6 rounded-full border border-[#E1E4F0] bg-white text-[#23235B] font-bold text-[14px] cursor-pointer inline-flex items-center justify-center gap-2 hover:bg-[#F3F5FA] transition-colors disabled:opacity-50 disabled:cursor-not-allowed w-full"
+            >
+              <Save class="w-4 h-4" aria-hidden="true" />
+              <span>Guardar sin imprimir</span>
+            </button>
           </div>
-        </div>
-      </div>
+        </section>
+      </aside>
     </div>
 
     <!-- Modal Nuevo Lote -->
-    <Dialog v-model:visible="loteModal.visible" header="Registrar Nuevo Lote / Caja" modal class="w-full max-w-[90vw] md:max-w-md">
-      <div class="flex flex-col gap-4 py-2" v-if="selectedProduct">
-        <p class="text-xs text-slate-500 bg-slate-50 p-3 rounded-lg border border-slate-200">
-          Asociará esta caja o lote de mercancía entrante al producto principal: <br>
-          <strong class="text-indigo-900 text-sm block mt-0.5">{{ selectedProduct.nombre }}</strong>
-        </p>
+    <Dialog v-model:visible="loteModal.visible" header="Registrar nuevo lote / caja" modal class="w-full max-w-[92vw] md:max-w-md gl-dialog">
+      <div class="flex flex-col gap-4 tabular-nums" v-if="selectedProduct">
+        <div class="bg-[#F3F5FA] border border-[#E1E4F0] rounded-[16px] p-3.5 flex flex-col gap-0.5">
+          <span class="text-[12px] font-bold text-[#54587A]">Producto asociado</span>
+          <span class="text-[15px] font-extrabold text-[#14153A]">{{ selectedProduct.nombre }}</span>
+        </div>
 
-        <div class="flex flex-col gap-2">
-          <label for="new_codigo_lote" class="font-semibold text-sm">Código del Lote *</label>
+        <div class="flex flex-col gap-1.5">
+          <label for="new_codigo_lote" class="text-[14px] font-bold text-[#14153A]">Código del lote *</label>
           <div class="flex gap-2">
-            <InputText id="new_codigo_lote" v-model="loteModal.form.codigo_lote" placeholder="Ej. LOTE-20260830-001" class="flex-1" />
-            <Button label="Auto" icon="pi pi-refresh" severity="secondary" @click="autoGenerarLote" class="shrink-0 text-sm" />
+            <input
+              id="new_codigo_lote"
+              v-model="loteModal.form.codigo_lote"
+              type="text"
+              placeholder="Ej. LOTE-20261119-001"
+              class="flex-1 h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] font-mono text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+            />
+            <button
+              type="button"
+              @click="autoGenerarLote"
+              class="h-[46px] px-4 rounded-full border border-[#E1E4F0] bg-white text-[#23235B] font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 hover:bg-[#F3F5FA] shrink-0"
+            >
+              <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" />
+              Auto
+            </button>
           </div>
         </div>
 
-        <div class="flex flex-col gap-2">
-          <label for="new_codigo_caja" class="font-semibold text-sm">Código de Caja (Opcional)</label>
-          <InputText id="new_codigo_caja" v-model="loteModal.form.codigo_caja" placeholder="Ej. CAJA-0125" />
+        <div class="flex flex-col gap-1.5">
+          <label for="new_codigo_caja" class="text-[14px] font-bold text-[#14153A]">Código de caja (opcional)</label>
+          <input
+            id="new_codigo_caja"
+            v-model="loteModal.form.codigo_caja"
+            type="text"
+            placeholder="Ej. CAJA-0125"
+            class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] font-mono text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+          />
         </div>
 
-        <div class="flex flex-col gap-2">
-          <label for="new_peso_recibido" class="font-semibold text-sm">Peso de Caja Recibido *</label>
-          <InputNumber id="new_peso_recibido" v-model="loteModal.form.peso_recibido" :min="0" :minFractionDigits="2" :maxFractionDigits="2" placeholder="0.00 lb" fluid />
+        <div class="flex flex-col gap-1.5">
+          <label for="new_peso_recibido" class="text-[14px] font-bold text-[#14153A]">Peso recibido ({{ selectedProduct.unidad_medida || 'lbs' }}) *</label>
+          <InputNumber
+            id="new_peso_recibido"
+            v-model="loteModal.form.peso_recibido"
+            :min="0"
+            :minFractionDigits="2"
+            :maxFractionDigits="2"
+            placeholder="0.00"
+            fluid
+          />
         </div>
       </div>
       <template #footer>
-        <div class="flex justify-end gap-2">
-          <Button label="Cancelar" text severity="secondary" @click="loteModal.visible = false" />
-          <Button label="Registrar Lote" icon="pi pi-check" severity="success" @click="guardarLote" :loading="loteModal.saving" />
+        <div class="flex justify-end gap-2.5 w-full">
+          <button
+            type="button"
+            @click="loteModal.visible = false"
+            class="h-[46px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] cursor-pointer hover:bg-[#F3F5FA]"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            @click="guardarLote"
+            :disabled="loteModal.saving"
+            class="h-[46px] px-6 rounded-full border-0 bg-[#23235B] text-white font-bold text-[14px] cursor-pointer inline-flex items-center gap-2 disabled:opacity-60"
+          >
+            <i v-if="loteModal.saving" class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+            <span>Registrar lote</span>
+          </button>
         </div>
       </template>
     </Dialog>
@@ -277,20 +435,31 @@
 <script setup>
 import { ref, onMounted, computed, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import JsBarcode from 'jsbarcode'
-import QRCode from 'qrcode'
+import { useCompanyStore } from '../stores/companyStore'
 import { getProductos } from '../services/productos'
 import { getLotesByProducto, crearLote, crearPaquete, updatePaqueteCodigo } from '../services/paquetes'
 import { showSuccess, showWarning, handleError } from '../utils/errorHandler'
+import QueryBanner from '../components/common/QueryBanner.vue'
 
-import Button from 'primevue/button'
 import Select from 'primevue/select'
 import InputNumber from 'primevue/inputnumber'
-import InputText from 'primevue/inputtext'
 import Dialog from 'primevue/dialog'
+import {
+  ArrowLeft,
+  ChevronRight,
+  Package,
+  Tag,
+  QrCode,
+  Printer,
+  Save,
+  Plus,
+  RefreshCw,
+  AlertTriangle
+} from 'lucide-vue-next'
 
 const route = useRoute()
 const router = useRouter()
+const companyStore = useCompanyStore()
 
 // Estados de productos y lotes
 const products = ref([])
@@ -298,6 +467,7 @@ const lotes = ref([])
 const selectedProduct = ref(null)
 const selectedLote = ref(null)
 const loadingProducts = ref(false)
+const productsError = ref(false)
 const loadingLotes = ref(false)
 const saving = ref(false)
 const pesoInputRef = ref(null)
@@ -349,6 +519,7 @@ const actualizarQrPreview = async () => {
   try {
     const text = effectiveQrText.value
     if (text) {
+      const { default: QRCode } = await import('qrcode')
       qrPreviewUrl.value = await QRCode.toDataURL(text, { width: 120, margin: 1 })
     } else {
       qrPreviewUrl.value = ''
@@ -358,23 +529,39 @@ const actualizarQrPreview = async () => {
   }
 }
 
+const formatCurrency = (val) => {
+  return `C$ ${Number(val || 0).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
 // Cargar productos al montar
 const fetchAllProducts = async () => {
+  if (!companyStore.isCarniceria) return
   try {
     loadingProducts.value = true
-    const res = await getProductos({ limit: 1000 })
+    productsError.value = false
+    const res = await getProductos({
+      limit: 1000,
+      fields: 'id, nombre, codigo, precio, stock, stock_granel, stock_empacado, tipo_venta, unidad_medida',
+      withCount: false
+    })
     products.value = res.data
     
-    // Si viene productoId en query params, seleccionarlo por defecto
-    const queryProdId = route.query.productoId
-    if (queryProdId) {
-      const found = products.value.find(p => p.id === queryProdId)
-      if (found) {
-        selectedProduct.value = found
-        onProductChange()
+    if (selectedProduct.value) {
+      const refreshed = products.value.find(p => p.id === selectedProduct.value.id)
+      if (refreshed) selectedProduct.value = refreshed
+    } else {
+      // Si viene productoId en query params, seleccionarlo por defecto
+      const queryProdId = route.query.productoId
+      if (queryProdId) {
+        const found = products.value.find(p => p.id === queryProdId)
+        if (found) {
+          selectedProduct.value = found
+          onProductChange()
+        }
       }
     }
   } catch (err) {
+    productsError.value = true
     handleError(err, 'Error al cargar productos')
   } finally {
     loadingProducts.value = false
@@ -541,6 +728,7 @@ const imprimirEtiquetaLayout = async (paquete) => {
   const qrContent = paquete.codigo_qr || paquete.codigo_barras || paquete.sub_codigo
   let qrDataUrl = ''
   try {
+    const { default: QRCode } = await import('qrcode')
     qrDataUrl = await QRCode.toDataURL(qrContent, { width: 140, margin: 1 })
   } catch (e) {
     console.error('Error generando QR para impresion:', e)
@@ -682,8 +870,9 @@ const formatFechaString = (fecha) => {
 
 // Dibujar código de barras ficticio en previsualización
 const actualizarBarcodePreview = () => {
-  nextTick(() => {
+  nextTick(async () => {
     try {
+      const { default: JsBarcode } = await import('jsbarcode')
       JsBarcode("#barcode-canvas-empaque", "200000000000", {
         format: "CODE128",
         lineColor: "#000",
@@ -704,18 +893,12 @@ watch([selectedProduct, selectedLote, () => form.value.peso], () => {
 })
 
 onMounted(() => {
+  if (!companyStore.isCarniceria) {
+    router.replace('/inventario')
+    return
+  }
   fetchAllProducts()
   actualizarBarcodePreview()
   actualizarQrPreview()
 })
 </script>
-
-
-<style scoped>
-input[type="date"] {
-  border-color: #cbd5e1;
-}
-input[type="date"]:focus {
-  border-color: #4f46e5;
-}
-</style>

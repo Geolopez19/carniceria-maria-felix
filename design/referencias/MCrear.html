@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Móvil · Crear</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit}
+a{color:#23235B}
+</style>
+</helmet>
+<div style="width:390px;height:844px;position:relative;overflow:hidden;background:#F3F5FA;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#14153A">
+
+  <!-- Inicio detrás, atenuado -->
+  <div aria-hidden="true" style="position:absolute;inset:0;padding:22px 16px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;align-items:center;gap:12px"><div style="width:46px;height:46px;border-radius:50%;background:#F4B740"></div><div style="width:120px;height:18px;border-radius:9px;background:#DADDEB"></div></div>
+    <div style="height:48px;border-radius:999px;background:#fff;border:1px solid #E1E4F0"></div>
+    <div style="height:150px;border-radius:26px;background:#23235B"></div>
+    <div style="display:flex;gap:12px"><div style="flex:1;height:120px;border-radius:22px;background:#fff"></div><div style="flex:1;height:120px;border-radius:22px;background:#fff"></div><div style="flex:1;height:120px;border-radius:22px;background:#fff"></div></div>
+  </div>
+  <a href="MInicio.html" aria-label="Cerrar" style="position:absolute;inset:0;background:rgba(14,16,51,.55)"></a>
+
+  <div role="dialog" aria-label="Crear" style="position:absolute;left:0;right:0;bottom:0;box-sizing:border-box;background:#fff;border-radius:30px 30px 0 0;padding:12px 16px 30px;display:flex;flex-direction:column;gap:12px">
+    <span aria-hidden="true" style="align-self:center;width:44px;height:5px;border-radius:3px;background:#DADDEB"></span>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 4px 4px">
+      <h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-0.02em">¿Qué quieres crear?</h1>
+      <a href="MInicio.html" aria-label="Cerrar" style="width:44px;height:44px;border-radius:50%;background:#F3F5FA;display:flex;align-items:center;justify-content:center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14153A" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+    </div>
+
+    <a href="MNuevaVenta.html" style="display:flex;align-items:center;gap:14px;min-height:72px;padding:0 14px;border-radius:20px;background:#F3F5FA;text-decoration:none;color:#14153A">
+      <span style="flex:0 0 46px;height:46px;border-radius:15px;background:#23235B;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7FD8BE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18l-2 8H6.5L4.5 4H2"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg></span>
+      <span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:800">Nueva venta</span><span style="font-size:13px;color:#54587A">Emite una factura al momento</span></span></a>
+
+    <a href="MNuevaVenta.html" style="display:flex;align-items:center;gap:14px;min-height:72px;padding:0 14px;border-radius:20px;background:#F3F5FA;text-decoration:none;color:#14153A">
+      <span style="flex:0 0 46px;height:46px;border-radius:15px;background:#E8EAF8;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#23235B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 13h7"/><path d="M9 17h7"/><path d="M9 9h3"/></svg></span>
+      <span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:800">Nueva oferta</span><span style="font-size:13px;color:#54587A">Envía una cotización a un cliente</span></span></a>
+
+    <a href="MCompras.html" style="display:flex;align-items:center;gap:14px;min-height:72px;padding:0 14px;border-radius:20px;background:#F3F5FA;text-decoration:none;color:#14153A">
+      <span style="flex:0 0 46px;height:46px;border-radius:15px;background:#E3F6EC;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#17714A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11L21 7H6"/></svg></span>
+      <span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:800">Nueva compra</span><span style="font-size:13px;color:#54587A">Pide mercadería a un proveedor</span></span></a>
+
+    <a href="MInventario.html" style="display:flex;align-items:center;gap:14px;min-height:72px;padding:0 14px;border-radius:20px;background:#F3F5FA;text-decoration:none;color:#14153A">
+      <span style="flex:0 0 46px;height:46px;border-radius:15px;background:#FFF1E0;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8A4B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg></span>
+      <span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:800">Agregar producto</span><span style="font-size:13px;color:#54587A">Suma un producto al inventario</span></span></a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

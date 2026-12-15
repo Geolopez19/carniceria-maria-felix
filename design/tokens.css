@@ -1,0 +1,85 @@
+/* GL Solutions · Noche y Menta — tokens de diseño
+   Importa este archivo una vez en la raíz de la app. */
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+
+:root {
+  /* Color base */
+  --gl-bg: #F3F5FA;
+  --gl-surface: #FFFFFF;
+  --gl-brand: #23235B;
+  --gl-ink: #14153A;
+  --gl-ink-2: #43476B;
+  --gl-muted: #54587A;
+  --gl-border: #E1E4F0;
+  --gl-divider: #EAECF5;
+  --gl-track: #E4E7F2;
+  --gl-tint: #E8EAF8;
+  --gl-on-brand-muted: #C9CCEB;
+  --gl-accent: #7FD8BE;      /* solo botón principal */
+  --gl-info: #4DA3FF;
+  --gl-alert-dot: #E5484D;
+  --gl-switch-off: #C9CCEB;
+
+  /* Estados: fondo / texto */
+  --gl-success-bg: #E3F6EC;  --gl-success-fg: #17714A;
+  --gl-warning-bg: #FFF1E0;  --gl-warning-fg: #8A4B00;
+  --gl-danger-bg:  #FDE9E3;  --gl-danger-fg:  #9B2C1F;
+  --gl-brand-bg:   #E8EAF8;  --gl-brand-fg:   #23235B;
+
+  /* Barras de existencias */
+  --gl-bar-ok: #17714A;
+  --gl-bar-low: #C2700C;
+  --gl-bar-critical: #B5381F;
+
+  /* Tipografía */
+  --gl-font: "Plus Jakarta Sans", system-ui, sans-serif;
+  --gl-text-page: 32px;      /* móvil 28px */
+  --gl-text-section: 20px;   /* móvil 17px */
+  --gl-text-kpi: 32px;
+  --gl-text-hero: 60px;      /* móvil 34px */
+  --gl-text-body: 15px;
+  --gl-text-label: 14px;
+  --gl-text-small: 13px;
+  --gl-text-caption: 12px;
+  --gl-tracking-tight: -0.03em;
+  --gl-tracking-title: -0.02em;
+
+  /* Radios */
+  --gl-radius-field: 16px;
+  --gl-radius-card: 28px;
+  --gl-radius-card-mobile: 20px;
+  --gl-radius-icon: 14px;
+  --gl-radius-pill: 999px;
+
+  /* Espacio */
+  --gl-space-1: 4px;
+  --gl-space-2: 8px;
+  --gl-space-3: 12px;
+  --gl-space-4: 16px;
+  --gl-space-5: 20px;
+  --gl-space-6: 24px;
+  --gl-space-8: 32px;
+  --gl-space-10: 40px;
+
+  /* Tamaños */
+  --gl-h-field: 54px;
+  --gl-h-primary: 56px;
+  --gl-h-secondary: 48px;
+  --gl-h-chip: 40px;
+  --gl-touch-min: 44px;
+  --gl-sidebar-w: 256px;
+  --gl-mobile-nav-h: 84px;
+
+  /* Sombras (solo elementos flotantes) */
+  --gl-shadow-float: 0 24px 50px rgba(0, 0, 0, .25);
+  --gl-shadow-fab: 0 10px 24px rgba(35, 35, 91, .28);
+}
+
+body {
+  margin: 0;
+  background: var(--gl-bg);
+  color: var(--gl-ink);
+  font-family: var(--gl-font);
+}
+
+.gl-num { font-variant-numeric: tabular-nums; }

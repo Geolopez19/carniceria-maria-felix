@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Recuperar contraseña</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#14153A;background:#F3F5FA}
+button,input{font-family:inherit}
+a{color:#23235B}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:1060px;background:#F3F5FA;font-family:'Plus Jakarta Sans',system-ui,sans-serif">
+  <section style="flex:1 1 520px;min-width:0;box-sizing:border-box;background:#23235B;color:#fff;padding:56px 64px;display:flex;flex-direction:column;gap:40px;position:relative;overflow:hidden">
+    <div style="position:absolute;right:-180px;bottom:-200px;width:620px;height:620px;border-radius:50%;background:radial-gradient(closest-side, rgba(127,216,190,.22), rgba(127,216,190,0))" aria-hidden="true"></div>
+    <div style="display:flex;align-items:center;gap:14px;position:relative">
+      <img src="../logo/gl-icon.png" alt="GL Solutions" style="width:62px;height:52px;object-fit:contain;display:block">
+      <span style="font-size:26px;font-weight:800;letter-spacing:-0.02em">GL Solutions</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px;position:relative;max-width:520px">
+      <span style="font-size:14px;font-weight:700;letter-spacing:.16em;color:#7FD8BE">PROTECCIÓN Y PRODUCTIVIDAD</span>
+      <h2 style="margin:0;font-size:46px;line-height:1.1;font-weight:800;letter-spacing:-0.03em">Ventas, inventario y compras de tu negocio en un solo lugar.</h2>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;position:relative;max-width:460px">
+      <div style="background:#fff;color:#14153A;border-radius:24px;padding:20px 22px;display:flex;justify-content:space-between;align-items:center;gap:16px;box-shadow:0 24px 50px rgba(0,0,0,.25)">
+        <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;font-weight:600;color:#54587A">Ventas del día</span><span style="font-size:30px;font-weight:800;letter-spacing:-0.03em">C$ 24,580</span></div>
+        <span style="padding:6px 12px;border-radius:999px;background:#7FD8BE;color:#14153A;font-size:13px;font-weight:800;white-space:nowrap">+12% vs ayer</span>
+      </div>
+      <div style="background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:22px;padding:16px 18px;display:flex;align-items:center;gap:12px;margin-left:40px">
+        <div style="flex:0 0 40px;height:40px;border-radius:50%;background:#B8E0C8;color:#0F4A30;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px">AM</div>
+        <span style="font-size:15px;line-height:1.35"><strong>Ana Mejía</strong> registró la compra #1042</span>
+      </div>
+    </div>
+    <div style="flex:1"></div>
+    <span style="font-size:13px;color:#C9CCEB;position:relative">© 2026 GL Solutions</span>
+  </section>
+
+  <main style="flex:1 1 520px;min-width:0;box-sizing:border-box;padding:56px 32px;display:flex;align-items:center;justify-content:center">
+    <div style="width:100%;max-width:440px;display:flex;flex-direction:column;gap:28px">
+      <a href="Login.html" style="align-self:flex-start;display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;font-weight:700;text-decoration:none">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>Volver a iniciar sesión</a>
+
+      <sc-if value="{{notSent}}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-direction:column;gap:28px">
+          <div style="width:64px;height:64px;border-radius:20px;background:#E8EAF8;display:flex;align-items:center;justify-content:center">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#23235B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <h1 style="margin:0;font-size:36px;font-weight:800;letter-spacing:-0.03em">Recupera tu contraseña</h1>
+            <span style="font-size:16px;color:#54587A;line-height:1.5">Escribe el correo de tu cuenta y te enviaremos un enlace para crear una nueva.</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <label for="rec-mail" style="font-size:14px;font-weight:700">Correo electrónico</label>
+            <div style="display:flex;align-items:center;gap:12px;height:54px;box-sizing:border-box;padding:0 18px;background:#fff;border:2px solid #23235B;border-radius:16px">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#54587A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 7l9 6 9-6"/></svg>
+              <input id="rec-mail" type="email" value="geovanni@tuempresa.com" style="flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:16px;color:#14153A">
+            </div>
+          </div>
+          <button type="button" onClick="{{send}}" style="height:56px;border:0;border-radius:999px;background:#7FD8BE;color:#14153A;font-weight:800;font-size:17px;cursor:pointer">Enviar enlace</button>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{sent}}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:24px">
+          <div style="width:64px;height:64px;border-radius:20px;background:#E3F6EC;display:flex;align-items:center;justify-content:center">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#17714A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <h1 style="margin:0;font-size:36px;font-weight:800;letter-spacing:-0.03em">Revisa tu correo</h1>
+            <span style="font-size:16px;color:#54587A;line-height:1.5">Enviamos un enlace a <strong style="color:#14153A">geovanni@tuempresa.com</strong>. Ábrelo en los próximos 30 minutos para crear tu nueva contraseña.</span>
+          </div>
+          <a href="Login.html" style="height:56px;box-sizing:border-box;border-radius:999px;background:#23235B;color:#fff;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;text-decoration:none">Volver a iniciar sesión</a>
+          <button type="button" onClick="{{reset}}" style="align-self:center;min-height:44px;border:0;background:transparent;color:#23235B;font-weight:700;font-size:15px;cursor:pointer">¿No llegó? Enviar de nuevo</button>
+        </div>
+      </sc-if>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1060}}'>
+class Component extends DCLogic {
+renderVals() {
+const sent = !!(this.state && this.state.sent);
+return {
+  sent: sent,
+  notSent: !sent,
+  send: () => this.setState({ sent: true }),
+  reset: () => this.setState({ sent: false })
+};
+}
+}
+</script>
+</body>
+</html>

@@ -5,54 +5,123 @@
        <ReceiptTicket :order="printingOrder" :items="printingItems" :business="businessStore.settings" />
     </div>
 
-    <!-- Header con gradiente -->
-    <!-- Header solido -->
-    <!-- Header Gradient -->
-    <div
-      class="bg-gradient-to-r from-indigo-600 to-purple-600 rounded-xl md:rounded-2xl shadow-md md:shadow-xl p-5 md:p-8 mb-4 md:mb-8 text-white transition-all hover:shadow-2xl"
-    >
-      <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 md:gap-6">
-        <div>
-          <h1 class="text-2xl md:text-4xl font-black mb-1 flex items-center gap-2 md:gap-3">
-            <i class="pi pi-file-edit text-2xl md:text-3xl opacity-80"></i>
-            Ofertas y Ventas
-          </h1>
-          <p class="text-indigo-100 font-medium text-sm md:text-base">
-            Gestiona tus cotizaciones y facturas
-          </p>
-        </div>
-        <Button
-          type="button"
-          label="Crear Oferta"
-          icon="pi pi-plus"
-          @click.prevent="createOffer"
-          class="bg-white/20 hover:bg-white/30 !text-white border-white/40 border shadow-lg w-full md:w-auto px-6 font-bold rounded-xl transition-all hover:scale-105 backdrop-blur-md"
-          style="color: white !important;"
-        />
+    <!-- Header GL Solutions · Noche y Menta -->
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+      <div class="flex flex-col gap-0.5">
+        <h1 class="text-[28px] md:text-[32px] font-extrabold tracking-[-0.03em] text-[#14153A] m-0">
+          Ventas
+        </h1>
+        <p class="text-[15px] text-[#54587A] m-0">
+          Gestiona tus ofertas, facturas y cobros.
+        </p>
+      </div>
+      <button
+        type="button"
+        @click.prevent="createOffer"
+        class="h-[50px] px-6 rounded-full bg-[#7FD8BE] text-[#14153A] font-extrabold text-[15px] inline-flex items-center justify-center gap-2 border-0 cursor-pointer transition-opacity hover:opacity-90 w-full md:w-auto"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14153A" stroke-width="2.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+        Nueva oferta
+      </button>
+    </div>
+
+    <!-- Resumen KPIs -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 tabular-nums">
+      <div class="bg-[#23235B] text-white rounded-[24px] p-5 flex flex-col gap-1">
+        <span class="text-[13px] font-semibold text-[#C9CCEB]">Facturado</span>
+        <template v-if="isInitialLoading">
+          <span class="gl-sk-dark h-9 w-36 my-0.5"></span>
+          <span class="gl-sk-dark h-4 w-28"></span>
+        </template>
+        <template v-else>
+          <span class="text-[30px] font-extrabold tracking-[-0.03em] gl-fade-in">
+            {{ isError ? '—' : formatCurrency(kpiStats.facturadoTotal) }}
+          </span>
+          <span class="text-[13px] text-[#C9CCEB] gl-fade-in">
+            {{ isError ? 'Sin datos' : `${kpiStats.facturadoCount} facturas emitidas` }}
+          </span>
+        </template>
+      </div>
+      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1">
+        <span class="text-[13px] font-semibold text-[#54587A]">Por cobrar</span>
+        <template v-if="isInitialLoading">
+          <span class="gl-sk h-9 w-32 my-0.5"></span>
+          <span class="gl-sk h-4 w-28"></span>
+        </template>
+        <template v-else>
+          <span class="text-[30px] font-extrabold tracking-[-0.03em] text-[#8A4B00] gl-fade-in">
+            {{ isError ? '—' : formatCurrency(kpiStats.porCobrarTotal) }}
+          </span>
+          <span class="text-[13px] text-[#54587A] gl-fade-in">
+            {{ isError ? 'Sin datos' : `${kpiStats.porCobrarCount} ventas a crédito` }}
+          </span>
+        </template>
+      </div>
+      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1">
+        <span class="text-[13px] font-semibold text-[#54587A]">Ofertas abiertas</span>
+        <template v-if="isInitialLoading">
+          <span class="gl-sk h-9 w-16 my-0.5"></span>
+          <span class="gl-sk h-4 w-28"></span>
+        </template>
+        <template v-else>
+          <span class="text-[30px] font-extrabold tracking-[-0.03em] text-[#14153A] gl-fade-in">
+            {{ isError ? '—' : kpiStats.ofertasCount }}
+          </span>
+          <span class="text-[13px] text-[#54587A] gl-fade-in">
+            {{ isError ? 'Sin datos' : `${formatCurrency(kpiStats.ofertasTotal)} en juego` }}
+          </span>
+        </template>
+      </div>
+      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1">
+        <span class="text-[13px] font-semibold text-[#54587A]">Total registros</span>
+        <template v-if="isInitialLoading">
+          <span class="gl-sk h-9 w-16 my-0.5"></span>
+          <span class="gl-sk h-4 w-28"></span>
+        </template>
+        <template v-else>
+          <span class="text-[30px] font-extrabold tracking-[-0.03em] text-[#14153A] gl-fade-in">
+            {{ isError ? '—' : kpiStats.totalCount }}
+          </span>
+          <span class="text-[13px] text-[#54587A] gl-fade-in">
+            Ofertas y facturas
+          </span>
+        </template>
       </div>
     </div>
 
-    <!-- Historial de Ofertas -->
-    <div
-      class="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden"
-    >
+    <QueryBanner
+      v-if="isError"
+      class="mb-4"
+      :is-error="isError"
+      error-message="No pudimos cargar las ofertas y ventas."
+      @retry="offersQuery.refetch()"
+    />
+
+    <!-- Historial de Ofertas y Ventas -->
+    <div class="bg-white rounded-[28px] border border-[#E1E4F0] overflow-hidden">
       <!-- Search Bar -->
-      <div
-        class="p-4 border-b border-indigo-100 bg-gradient-to-r from-indigo-50 to-purple-50"
-      >
-        <IconField iconPosition="left">
-          <InputIcon class="pi pi-search text-indigo-400" />
-          <InputText
+      <div class="px-6 py-4 border-b border-[#EAECF5] flex flex-wrap items-center justify-between gap-3">
+        <label class="flex items-center gap-3 bg-[#F3F5FA] border border-[#E1E4F0] rounded-full px-4 h-[46px] w-full md:w-96 focus-within:border-2 focus-within:border-[#23235B]">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#54587A" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
+          </svg>
+          <input
             v-model="searchText"
-            placeholder="Buscar por nombre de cliente..."
-            class="w-full md:w-96"
+            type="text"
+            placeholder="Buscar por cliente o número..."
+            class="flex-1 min-w-0 border-0 outline-none bg-transparent text-[14px] text-[#14153A] placeholder-[#54587A]"
           />
-        </IconField>
+        </label>
+        <QueryBanner v-if="isRefreshing" :is-refreshing="isRefreshing" />
       </div>
 
+      <TableSkeleton v-if="isInitialLoading" :rows="8" :columns="6" />
       <DataTable
+        v-else
         :value="offers"
-        :loading="isLoading"
+        :loading="false"
         v-model:filters="filters"
         :globalFilterFields="['customer_name', 'invoice_number']"
         paginator
@@ -67,20 +136,20 @@
       >
         <Column field="invoice_number" header="#" style="width: 100px">
           <template #body="{ data }">
-            <span class="font-bold text-slate-800">{{
+            <span class="font-extrabold text-[#14153A] tabular-nums">{{
               data.invoice_number ?? data.number ?? "—"
             }}</span>
           </template>
         </Column>
         <Column field="customer_name" header="Cliente">
           <template #body="{ data }">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-3">
               <div
-                class="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-xs font-bold text-indigo-600"
+                class="w-10 h-10 rounded-[14px] bg-[#E8EAF8] flex items-center justify-center text-[13px] font-extrabold text-[#23235B] shrink-0"
               >
-                {{ data.customer_name?.charAt(0) || "C" }}
+                {{ data.customer_name?.charAt(0)?.toUpperCase() || "C" }}
               </div>
-              <span class="font-medium text-slate-700">{{
+              <span class="font-bold text-[15px] text-[#14153A]">{{
                 data.customer_name
               }}</span>
             </div>
@@ -91,7 +160,7 @@
             <Tag
               :value="statusLabel(data.status)"
               :severity="statusSeverity(data.status)"
-              class="px-3 py-1 rounded-full uppercase text-[10px]"
+              class="px-3 py-1 rounded-full uppercase text-[11px] font-extrabold"
             />
           </template>
         </Column>
@@ -99,25 +168,25 @@
           <template #body="{ data }">
             <span 
               v-if="data.payment_method" 
-              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold"
-              :class="data.payment_method === 'credito' ? 'bg-amber-50 text-amber-700 border border-amber-300 font-bold' : 'bg-slate-100 text-slate-700 border border-slate-200'"
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"
+              :class="data.payment_method === 'credito' ? 'bg-[#FFF1E0] text-[#8A4B00]' : 'bg-[#F3F5FA] text-[#43476B]'"
             >
-              <i :class="[getPaymentMethodIcon(data.payment_method), data.payment_method === 'credito' ? 'text-amber-600' : 'text-indigo-600']" class="text-[11px]"></i>
+              <i :class="[getPaymentMethodIcon(data.payment_method), data.payment_method === 'credito' ? 'text-[#8A4B00]' : 'text-[#23235B]']" class="text-[11px]"></i>
               {{ getPaymentMethodLabel(data.payment_method) }}
             </span>
-            <span v-else class="text-xs text-slate-400 italic">—</span>
+            <span v-else class="text-xs text-[#54587A] italic">—</span>
           </template>
         </Column>
-        <Column field="total" header="Total">
+        <Column field="total" header="Total" headerClass="text-right" bodyClass="text-right">
           <template #body="{ data }">
-            <span class="font-bold text-indigo-600">{{
+            <span class="font-extrabold text-[#14153A] tabular-nums">{{
               formatCurrency(data.total)
             }}</span>
           </template>
         </Column>
         <Column field="created_at" header="Fecha">
           <template #body="{ data }">
-            <span class="text-sm text-slate-700 font-medium">{{
+            <span class="text-[13px] text-[#43476B] font-medium">{{
               formatDateTime(data.created_at)
             }}</span>
           </template>
@@ -469,8 +538,11 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from "vue";
-import { useQuery, useQueryClient } from "@tanstack/vue-query";
+import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/vue-query";
 import { useConfirm } from "primevue/useconfirm";
+import { resolveQueryState } from "../composables/useQueryState";
+import QueryBanner from "../components/common/QueryBanner.vue";
+import TableSkeleton from "../components/common/TableSkeleton.vue";
 import {
   listOffers,
   getOrderItems,
@@ -548,9 +620,45 @@ watch(searchText, (newVal) => {
 });
 
 // Fetch principal
-const { data: offers = [], isLoading } = useQuery({
+const offersQuery = useQuery({
   queryKey: ["sales-offers"],
-  queryFn: () => listOffers({ limit: 500 }),
+  placeholderData: keepPreviousData,
+  queryFn: ({ signal }) => listOffers({ limit: 500, signal }),
+});
+const { data: offers } = offersQuery;
+const { isInitialLoading, isRefreshing, isError } = resolveQueryState(offersQuery);
+
+const kpiStats = computed(() => {
+  const list = offers.value || [];
+  let facturadoTotal = 0;
+  let facturadoCount = 0;
+  let porCobrarTotal = 0;
+  let porCobrarCount = 0;
+  let ofertasTotal = 0;
+  let ofertasCount = 0;
+  for (const o of list) {
+    const t = Number(o.total || 0);
+    if (o.status === "paid") {
+      facturadoTotal += t;
+      facturadoCount += 1;
+    } else if (o.status === "draft") {
+      ofertasTotal += t;
+      ofertasCount += 1;
+    }
+    if (o.payment_method === "credito" && o.status !== "cancelled") {
+      porCobrarTotal += t;
+      porCobrarCount += 1;
+    }
+  }
+  return {
+    facturadoTotal,
+    facturadoCount,
+    porCobrarTotal,
+    porCobrarCount,
+    ofertasTotal,
+    ofertasCount,
+    totalCount: list.length,
+  };
 });
 
 onMounted(() => {
@@ -786,6 +894,7 @@ const saveOffer = async (options = { closeDrawerOnSuccess: true }) => {
     };
     showSuccess("Oferta guardada correctamente");
     await queryClient.invalidateQueries({ queryKey: ["sales-offers"] });
+    queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
     if (options.closeDrawerOnSuccess) {
       drawerVisible.value = false;
     }
@@ -821,6 +930,8 @@ const executeFinalizeOrder = async () => {
     cashDialogVisible.value = false;
     drawerVisible.value = false;
     queryClient.invalidateQueries({ queryKey: ["sales-offers"] });
+    queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
+    queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
 
     // Ofrecer impresión automática del ticket con vuelto
     handlePrintTicket({
@@ -942,6 +1053,8 @@ const handleCancelar = async () => {
         showSuccess("Venta cancelada");
         drawerVisible.value = false;
         queryClient.invalidateQueries({ queryKey: ["sales-offers"] });
+    queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
+    queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
       } catch (err) {
         handleError(err);
       } finally {

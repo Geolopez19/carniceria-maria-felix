@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabaseClient'
+import { useCompanyStore } from '../stores/companyStore'
 
 export async function sync_user_after_signup(authId, email, nombre, rol = 'colaborador') {
   const { data, error } = await supabase.rpc('sync_user_after_signup', {
@@ -94,6 +95,14 @@ export async function deleteUser(id) {
 }
 
 export async function getCurrentUserRole() {
+  try {
+    const companyStore = useCompanyStore()
+    if (companyStore.userProfile) {
+      return companyStore.userProfile.rol || null
+    }
+    const profile = await companyStore.loadAuthorizedCompanies()
+    if (profile) return profile.rol || null
+  } catch (_) {}
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return null
   const usuario = await getUserByAuthId(user.id)

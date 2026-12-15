@@ -1,318 +1,317 @@
 <template>
   <Dialog 
     v-model:visible="visible" 
-    :header="mode === 'crear' ? 'Nuevo Producto' : 'Editar Producto'" 
+    :showHeader="false"
     modal 
-    class="w-full max-w-[90vw] md:max-w-xl"
+    class="w-full max-w-[94vw] md:max-w-3xl gl-dialog gl-dialog-flush"
   >
-    <div class="flex flex-col gap-4 py-2">
-      <!-- Código de Barras y QR -->
-      <div class="flex flex-col sm:flex-row gap-4 bg-slate-50 p-3 rounded-xl border border-slate-200">
-        <div class="flex-1 flex flex-col gap-2">
-          <div class="flex justify-between items-center">
-            <label for="codigo" class="font-semibold flex items-center gap-1 text-slate-700 text-sm">
-              <i class="pi pi-qrcode text-indigo-600"></i> Código de Barras / SKU
-            </label>
-            <button
-              type="button"
-              @click="generateBarcode"
-              class="text-xs text-indigo-600 hover:text-indigo-800 font-medium flex items-center gap-1 hover:underline"
-            >
-              <i class="pi pi-refresh"></i> Generar aleatorio
-            </button>
+    <div class="flex flex-col flex-1 min-h-0 overflow-hidden bg-white text-[#14153A] tabular-nums">
+      <!-- Encabezado GL -->
+      <div class="shrink-0 px-5 py-3.5 border-b border-[#EAECF5] flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+            <Package class="w-5 h-5" />
           </div>
-          <InputText id="codigo" v-model="form.codigo" placeholder="Escanear o ingresar código de barras" class="font-mono" />
-        </div>
-        
-        <!-- Previsualización QR Code -->
-        <div v-if="qrDataUrl" class="flex flex-col items-center justify-center p-2 bg-white rounded-lg border border-slate-200 shadow-2xs">
-          <img :src="qrDataUrl" alt="Código QR" class="w-16 h-16 object-contain" />
-          <span class="text-[9px] font-mono text-slate-400 mt-1">Vista QR</span>
-        </div>
-      </div>
-
-      <!-- Nombre -->
-      <div class="flex flex-col gap-2">
-        <label for="nombre" class="font-semibold text-sm">
-          {{ companyStore.isMotoTech ? 'Nombre del Producto (Ej. Casco Shaft 582, Guantes ProBiker)' : 'Nombre del Producto' }}
-        </label>
-        <InputText id="nombre" v-model="form.nombre" :placeholder="companyStore.isMotoTech ? 'Ej. Casco Integral LS2 Storm FF800' : 'Ej. Lomo de Cerdo, Carne Molida...'" />
-      </div>
-
-      <!-- CAMPOS ESPECÍFICOS PARA MOTOTECH (Marca, Modelo, Talla, Color) -->
-      <div v-if="companyStore.isMotoTech" class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-amber-50/50 p-3 rounded-xl border border-amber-200/70">
-        <div class="flex flex-col gap-1.5">
-          <label for="marca" class="font-semibold text-xs text-slate-700">Marca</label>
-          <InputText id="marca" v-model="form.marca" placeholder="Ej. LS2, Shaft, Bell" class="p-inputtext-sm" />
-        </div>
-        <div class="flex flex-col gap-1.5">
-          <label for="modelo" class="font-semibold text-xs text-slate-700">Modelo</label>
-          <InputText id="modelo" v-model="form.modelo" placeholder="Ej. Rookie, Storm" class="p-inputtext-sm" />
-        </div>
-        <div class="flex flex-col gap-1.5">
-          <label for="talla" class="font-semibold text-xs text-slate-700">Talla</label>
-          <Select 
-            id="talla" 
-            v-model="form.talla" 
-            :options="['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Universal', 'N/A']" 
-            editable 
-            placeholder="Talla" 
-            class="w-full text-xs"
-          />
-        </div>
-        <div class="flex flex-col gap-1.5">
-          <label for="color" class="font-semibold text-xs text-slate-700">Color</label>
-          <InputText id="color" v-model="form.color" placeholder="Ej. Negro Mate" class="p-inputtext-sm" />
-        </div>
-      </div>
-
-      <!-- Categoría, Tipo Venta y Unidad de Medida -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="flex flex-col gap-2">
-          <label for="categoria" class="font-semibold text-sm">Categoría</label>
-          <Select 
-            id="categoria" 
-            v-model="form.categoria" 
-            :options="categoriesList" 
-            editable 
-            :placeholder="companyStore.isMotoTech ? 'Ej. Cascos, Guantes...' : 'Ej. Res, Cerdo...'" 
-            class="w-full"
-          />
-        </div>
-        <div class="flex flex-col gap-2" v-if="!companyStore.isMotoTech">
-          <label for="tipo_venta" class="font-semibold text-sm">Tipo de Venta</label>
-          <Select 
-            id="tipo_venta" 
-            v-model="form.tipo_venta" 
-            :options="tipoVentaOptions" 
-            optionLabel="label" 
-            optionValue="value" 
-            placeholder="Seleccionar tipo" 
-            class="w-full"
-          />
-        </div>
-        <div class="flex flex-col gap-2">
-          <label for="unidad_medida" class="font-semibold text-sm">Unidad de Medida</label>
-          <Select 
-            id="unidad_medida" 
-            v-model="form.unidad_medida" 
-            :options="unidadOptionsList" 
-            optionLabel="label" 
-            optionValue="value" 
-            placeholder="Seleccionar unidad" 
-            class="w-full"
-          />
-        </div>
-      </div>
-
-      <!-- Stock y Precios para MOTOTECH -->
-      <div v-if="companyStore.isMotoTech" class="flex flex-col gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="flex flex-col gap-1.5">
-            <label for="stock" class="font-semibold text-xs text-slate-700">Stock ({{ form.unidad_medida || 'und' }})</label>
-            <InputNumber 
-              id="stock" 
-              v-model="form.stock" 
-              :minFractionDigits="0" 
-              :maxFractionDigits="0" 
-              placeholder="0" 
-              fluid 
-            />
-          </div>
-          <div class="flex flex-col gap-1.5">
-            <label for="costo" class="font-semibold text-xs text-slate-700 flex items-center gap-1">
-              <i class="pi pi-shopping-cart text-amber-600"></i> Precio Compra (Costo)
-            </label>
-            <InputNumber 
-              id="costo" 
-              v-model="form.costo" 
-              mode="currency" 
-              currency="NIO" 
-              locale="es-NI" 
-              :minFractionDigits="2" 
-              :maxFractionDigits="2" 
-              placeholder="0.00"
-              fluid 
-            />
-          </div>
-          <div class="flex flex-col gap-1.5">
-            <label for="precio" class="font-semibold text-xs text-emerald-700 flex items-center gap-1">
-              <i class="pi pi-tag text-emerald-600"></i> Precio Venta (Público)
-            </label>
-            <InputNumber 
-              id="precio" 
-              v-model="form.precio" 
-              mode="currency" 
-              currency="NIO" 
-              locale="es-NI" 
-              :minFractionDigits="2" 
-              :maxFractionDigits="2" 
-              placeholder="0.00"
-              fluid 
-            />
-          </div>
-        </div>
-
-        <!-- Indicador de Ganancia / Margen -->
-        <div class="flex items-center justify-between px-3 py-2 bg-white rounded-lg border border-slate-200 text-xs">
-          <div class="flex items-center gap-2">
-            <span class="text-slate-500 font-medium">Margen / Ganancia por unidad:</span>
-            <span 
-              class="font-bold font-mono px-2 py-0.5 rounded"
-              :class="(form.precio - (form.costo || 0)) >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'"
-            >
-              C${{ ((form.precio || 0) - (form.costo || 0)).toFixed(2) }}
+          <div class="flex flex-col min-w-0">
+            <h2 class="m-0 text-[18px] font-extrabold tracking-[-0.02em] text-[#14153A] truncate">
+              {{ mode === 'crear' ? 'Agregar producto' : 'Editar producto' }}
+            </h2>
+            <span class="text-[12px] text-[#54587A] truncate">
+              {{ companyStore.isMotoTech ? 'Catálogo de cascos y accesorios' : 'Catálogo de cortes, carnes y empaques' }}
             </span>
           </div>
-          <div v-if="form.costo > 0" class="text-slate-400 font-mono text-[11px]">
-            {{ (((form.precio - form.costo) / form.costo) * 100).toFixed(1) }}% de ganancia
+        </div>
+        <button
+          type="button"
+          @click="visible = false"
+          aria-label="Cerrar"
+          class="w-11 h-11 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] hover:bg-[#F3F5FA] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+        >
+          <X class="w-5 h-5" />
+        </button>
+      </div>
+
+      <!-- Cuerpo (único contenedor desplazable cuando el viewport es pequeño) -->
+      <div class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 flex flex-col gap-3.5">
+        <!-- Nombre + Código de barras / SKU + QR -->
+        <div class="bg-[#F3F5FA] border border-[#E1E4F0] rounded-[18px] p-3.5 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <div class="md:col-span-6 flex flex-col gap-1.5">
+            <label for="nombre" class="text-[13px] font-bold text-[#14153A]">
+              Nombre del producto
+            </label>
+            <input
+              id="nombre"
+              v-model="form.nombre"
+              type="text"
+              :placeholder="companyStore.isMotoTech ? 'Ej. Casco Integral LS2 Storm FF800' : 'Ej. Lomo de Cerdo, Carne Molida...'"
+              class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] font-semibold text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+            />
+          </div>
+
+          <div class="md:col-span-6 flex items-end gap-2.5">
+            <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="codigo" class="text-[13px] font-bold text-[#14153A] flex items-center gap-1.5 truncate">
+                  <QrCode class="w-3.5 h-3.5 text-[#23235B] shrink-0" />
+                  <span>Código / SKU</span>
+                </label>
+                <button
+                  type="button"
+                  @click="generateBarcode"
+                  class="px-2.5 py-0.5 rounded-full bg-white border border-[#E1E4F0] text-[#23235B] text-[11px] font-bold hover:bg-[#E8EAF8] transition-colors cursor-pointer inline-flex items-center gap-1 shrink-0"
+                >
+                  <RefreshCw class="w-3 h-3" />
+                  Generar
+                </button>
+              </div>
+              <input
+                id="codigo"
+                v-model="form.codigo"
+                type="text"
+                placeholder="Escanear o ingresar..."
+                class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] font-mono text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] w-full"
+              />
+            </div>
+
+            <div v-if="qrDataUrl" class="flex items-center justify-center p-1 bg-white rounded-[12px] border border-[#E1E4F0] shrink-0 h-[46px] w-[46px]" title="Vista previa QR">
+              <img :src="qrDataUrl" alt="Código QR" class="w-9 h-9 object-contain" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Especificaciones MotoTech -->
+        <div v-if="companyStore.isMotoTech" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-[#F3F5FA] p-3 rounded-[18px] border border-[#E1E4F0]">
+          <div class="flex flex-col gap-1">
+            <label for="marca" class="text-[12px] font-bold text-[#54587A]">Marca</label>
+            <input id="marca" v-model="form.marca" type="text" placeholder="LS2, Shaft..." class="h-[42px] px-3 rounded-[12px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="modelo" class="text-[12px] font-bold text-[#54587A]">Modelo</label>
+            <input id="modelo" v-model="form.modelo" type="text" placeholder="Rookie, Storm..." class="h-[42px] px-3 rounded-[12px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="talla" class="text-[12px] font-bold text-[#54587A]">Talla</label>
+            <Select 
+              id="talla" 
+              v-model="form.talla" 
+              :options="['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Universal', 'N/A']" 
+              editable 
+              placeholder="Talla" 
+              class="w-full gl-select-sm"
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="color" class="text-[12px] font-bold text-[#54587A]">Color</label>
+            <input id="color" v-model="form.color" type="text" placeholder="Negro Mate" class="h-[42px] px-3 rounded-[12px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]" />
+          </div>
+        </div>
+
+        <!-- Categoría, Tipo de venta y Unidad -->
+        <div class="flex flex-col gap-2">
+          <div v-if="categoriesList.length > 0" class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[12px] font-bold text-[#54587A] mr-1">Rápidas:</span>
+            <button
+              v-for="cat in categoriesList.slice(0, 8)"
+              :key="cat"
+              type="button"
+              @click="form.categoria = cat"
+              class="h-[34px] px-3.5 rounded-full border text-[12px] font-bold cursor-pointer transition-colors"
+              :class="form.categoria === cat ? 'bg-[#23235B] border-[#23235B] text-white' : 'bg-white border-[#E1E4F0] text-[#43476B] hover:bg-[#F3F5FA]'"
+            >
+              {{ cat }}
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3" :class="companyStore.isMotoTech ? 'sm:grid-cols-2' : 'sm:grid-cols-3'">
+            <div class="flex flex-col gap-1.5">
+              <label for="categoria" class="text-[13px] font-bold text-[#14153A]">Categoría</label>
+              <Select 
+                id="categoria" 
+                v-model="form.categoria" 
+                :options="categoriesList" 
+                editable 
+                :placeholder="companyStore.isMotoTech ? 'Ej. Cascos, Guantes...' : 'Ej. Res, Cerdo...'" 
+                class="w-full gl-select"
+              />
+            </div>
+            <div v-if="!companyStore.isMotoTech" class="flex flex-col gap-1.5">
+              <label for="tipo_venta" class="text-[13px] font-bold text-[#14153A]">Tipo de venta</label>
+              <Select 
+                id="tipo_venta" 
+                v-model="form.tipo_venta" 
+                :options="tipoVentaOptions" 
+                optionLabel="label" 
+                optionValue="value" 
+                placeholder="Seleccionar tipo" 
+                class="w-full gl-select"
+              />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label for="unidad_medida" class="text-[13px] font-bold text-[#14153A]">Unidad de medida</label>
+              <Select 
+                id="unidad_medida" 
+                v-model="form.unidad_medida" 
+                :options="unidadOptionsList" 
+                optionLabel="label" 
+                optionValue="value" 
+                placeholder="Seleccionar unidad" 
+                class="w-full gl-select"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Bloque Precios + Stock + Margen -->
+        <div class="bg-[#F3F5FA] border border-[#E1E4F0] rounded-[18px] p-3.5 flex flex-col gap-3">
+          <div
+            class="grid gap-3 items-end"
+            :class="!companyStore.isMotoTech && mode === 'editar' ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'"
+          >
+            <div class="flex flex-col gap-1">
+              <label for="costo" class="text-[12.5px] font-bold text-[#14153A]">Costo</label>
+              <InputNumber 
+                id="costo" 
+                v-model="form.costo" 
+                mode="currency" 
+                currency="NIO" 
+                locale="es-NI" 
+                :minFractionDigits="2" 
+                :maxFractionDigits="2" 
+                placeholder="C$ 0.00"
+                fluid 
+              />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="precio" class="text-[12.5px] font-bold text-[#14153A]">
+                {{ companyStore.isMotoTech ? 'Precio venta' : `Precio / ${getUnidadLabel(form.unidad_medida)}` }}
+              </label>
+              <InputNumber 
+                id="precio" 
+                v-model="form.precio" 
+                mode="currency" 
+                currency="NIO" 
+                locale="es-NI" 
+                :minFractionDigits="2" 
+                :maxFractionDigits="2" 
+                placeholder="C$ 0.00"
+                fluid 
+              />
+            </div>
+
+            <!-- Existencia inline cuando es un solo campo -->
+            <div v-if="companyStore.isMotoTech" class="flex flex-col gap-1">
+              <label for="stock" class="text-[12.5px] font-bold text-[#14153A]">Stock ({{ form.unidad_medida || 'und' }})</label>
+              <InputNumber id="stock" v-model="form.stock" :minFractionDigits="0" :maxFractionDigits="0" placeholder="0" fluid />
+            </div>
+            <div v-else-if="mode !== 'editar'" class="flex flex-col gap-1">
+              <label for="stock" class="text-[12.5px] font-bold text-[#14153A]">Stock inicial ({{ form.unidad_medida || 'lbs' }})</label>
+              <InputNumber id="stock" v-model="form.stock" :minFractionDigits="0" :maxFractionDigits="2" placeholder="0.00" fluid />
+            </div>
+
+            <div
+              class="h-[46px] px-3.5 rounded-[14px] flex items-center justify-between gap-2"
+              :class="marginPillClass"
+            >
+              <span class="text-[12.5px] font-bold">Margen</span>
+              <span class="text-[15px] font-extrabold">{{ marginLabel }}</span>
+            </div>
+          </div>
+
+          <!-- Stock dual para Carnicería en modo edición -->
+          <div v-if="!companyStore.isMotoTech && mode === 'editar'" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="flex flex-col gap-1">
+              <label for="stock_granel" class="text-[12.5px] font-bold text-[#14153A]">Stock a granel ({{ form.unidad_medida || 'lbs' }})</label>
+              <InputNumber id="stock_granel" v-model="form.stock_granel" :minFractionDigits="0" :maxFractionDigits="2" placeholder="0.00" fluid />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="stock_empacado" class="text-[12.5px] font-bold text-[#54587A]">Stock empacado ({{ form.unidad_medida || 'lbs' }})</label>
+              <InputNumber id="stock_empacado" v-model="form.stock_empacado" disabled placeholder="0.00" fluid />
+            </div>
+          </div>
+        </div>
+
+        <!-- Sincronización de paquetes en Carnicería -->
+        <label
+          v-if="!companyStore.isMotoTech && mode === 'editar' && form.tipo_venta === 'PAQUETE' && (initialData.precio !== form.precio)" 
+          for="sync_paquetes"
+          class="flex items-center gap-3 bg-[#E8EAF8] p-3 rounded-[14px] border border-[#C9CCEB] cursor-pointer"
+        >
+          <input 
+            id="sync_paquetes" 
+            type="checkbox" 
+            v-model="syncPackagesPrice" 
+            class="w-4 h-4 accent-[#23235B] rounded cursor-pointer shrink-0"
+          />
+          <span class="text-[12.5px] text-[#23235B] font-semibold">
+            Actualizar automáticamente el precio de todos los <strong>paquetes disponibles</strong> con este nuevo precio unitario
+          </span>
+        </label>
+
+        <!-- Descripción + Vista previa en la misma fila en desktop -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+          <div class="md:col-span-7 flex flex-col gap-1">
+            <label for="descripcion" class="text-[13px] font-bold text-[#14153A]">Descripción u observaciones</label>
+            <textarea
+              id="descripcion"
+              v-model="form.descripcion"
+              rows="2"
+              placeholder="Detalles sobre presentación, corte o notas internas..."
+              class="p-3 rounded-[14px] border border-[#E1E4F0] bg-white text-[13.5px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] resize-none flex-1"
+            ></textarea>
+          </div>
+
+          <div class="md:col-span-5 flex flex-col gap-1">
+            <span class="text-[13px] font-bold text-[#54587A]">Vista previa</span>
+            <div class="border border-[#EAECF5] rounded-[16px] p-3 flex items-center gap-3 bg-[#F3F5FA]/60 flex-1">
+              <div class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+                <Package class="w-5 h-5" />
+              </div>
+              <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+                <span class="text-[14px] font-extrabold text-[#14153A] truncate">{{ form.nombre || 'Nombre del producto' }}</span>
+                <div class="flex items-center justify-between gap-2 text-[12px]">
+                  <span class="text-[#54587A] truncate">{{ form.categoria || 'Sin categoría' }} · {{ previewStock }} {{ form.unidad_medida || 'und' }}</span>
+                  <span class="font-extrabold text-[#14153A] shrink-0">C$ {{ Number(form.precio || 0).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Stock y Precio para CARNICERÍA -->
-      <div class="grid grid-cols-1 sm:grid-cols-4 gap-4" v-else-if="mode === 'editar'">
-        <div class="flex flex-col gap-2">
-          <label for="stock_granel" class="font-semibold text-sm">Stock a Granel ({{ form.unidad_medida || 'lbs' }})</label>
-          <InputNumber 
-            id="stock_granel" 
-            v-model="form.stock_granel" 
-            :minFractionDigits="0" 
-            :maxFractionDigits="2" 
-            placeholder="0.00" 
-            fluid 
-          />
-        </div>
-        <div class="flex flex-col gap-2">
-          <label for="stock_empacado" class="font-semibold text-sm">Stock Empacado ({{ form.unidad_medida || 'lbs' }})</label>
-          <InputNumber 
-            id="stock_empacado" 
-            v-model="form.stock_empacado" 
-            disabled 
-            placeholder="0.00" 
-            fluid 
-          />
-        </div>
-        <div class="flex flex-col gap-2">
-          <label for="costo" class="font-semibold text-sm flex items-center gap-1">
-            <i class="pi pi-shopping-cart text-amber-600"></i> Precio de compra
-          </label>
-          <InputNumber 
-            id="costo" 
-            v-model="form.costo" 
-            mode="currency" 
-            currency="NIO" 
-            locale="es-NI" 
-            :minFractionDigits="2" 
-            :maxFractionDigits="2" 
-            placeholder="0.00"
-            fluid 
-          />
-        </div>
-        <div class="flex flex-col gap-2">
-          <label for="precio" class="font-semibold text-sm">Precio por {{ getUnidadLabel(form.unidad_medida) }}</label>
-          <InputNumber 
-            id="precio" 
-            v-model="form.precio" 
-            mode="currency" 
-            currency="NIO" 
-            locale="es-NI" 
-            :minFractionDigits="2" 
-            :maxFractionDigits="2" 
-            fluid 
-          />
-        </div>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" v-else>
-        <div class="flex flex-col gap-2">
-          <label for="stock" class="font-semibold text-sm">Stock Inicial ({{ form.unidad_medida || 'lbs' }})</label>
-          <InputNumber 
-            id="stock" 
-            v-model="form.stock" 
-            :minFractionDigits="0" 
-            :maxFractionDigits="2" 
-            placeholder="0.00" 
-            fluid 
-          />
-        </div>
-        <div class="flex flex-col gap-2">
-          <label for="costo" class="font-semibold text-sm flex items-center gap-1">
-            <i class="pi pi-shopping-cart text-amber-600"></i> Precio de compra
-          </label>
-          <InputNumber 
-            id="costo" 
-            v-model="form.costo" 
-            mode="currency" 
-            currency="NIO" 
-            locale="es-NI" 
-            :minFractionDigits="2" 
-            :maxFractionDigits="2" 
-            placeholder="0.00"
-            fluid 
-          />
-        </div>
-        <div class="flex flex-col gap-2">
-          <label for="precio" class="font-semibold text-sm">Precio por {{ getUnidadLabel(form.unidad_medida) }}</label>
-          <InputNumber 
-            id="precio" 
-            v-model="form.precio" 
-            mode="currency" 
-            currency="NIO" 
-            locale="es-NI" 
-            :minFractionDigits="2" 
-            :maxFractionDigits="2" 
-            fluid 
-          />
-        </div>
-      </div>
-
-      <!-- Opción para actualizar paquetes en inventario si el precio cambió -->
-      <div 
-        v-if="!companyStore.isMotoTech && mode === 'editar' && form.tipo_venta === 'PAQUETE' && (initialData.precio !== form.precio)" 
-        class="flex items-center gap-3 bg-amber-50 p-3 rounded-xl border border-amber-200"
-      >
-        <input 
-          id="sync_paquetes" 
-          type="checkbox" 
-          v-model="syncPackagesPrice" 
-          class="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500 cursor-pointer"
-        />
-        <label for="sync_paquetes" class="text-xs text-amber-900 font-medium cursor-pointer">
-          Actualizar automáticamente el precio de todos los <strong>paquetes disponibles</strong> en inventario con este nuevo precio unitario
-        </label>
-      </div>
-
-      <!-- Descripción -->
-      <div class="flex flex-col gap-2">
-        <label for="descripcion" class="font-semibold text-sm">Descripción u Observaciones</label>
-        <Textarea id="descripcion" v-model="form.descripcion" rows="2" autoResize placeholder="Detalles sobre presentación o tipo de corte..." />
+      <!-- Pie del modal -->
+      <div class="shrink-0 px-5 py-3 border-t border-[#EAECF5] flex flex-wrap items-center justify-end gap-2.5 bg-white">
+        <button
+          type="button"
+          @click="visible = false"
+          class="h-[44px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] hover:bg-[#F3F5FA] transition-colors cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          @click="save"
+          :disabled="loading"
+          class="h-[46px] px-6 rounded-full border-0 bg-[#7FD8BE] text-[#14153A] font-extrabold text-[14px] hover:opacity-90 transition-opacity cursor-pointer inline-flex items-center gap-2 disabled:opacity-60"
+        >
+          <i v-if="loading" class="pi pi-spin pi-spinner text-sm"></i>
+          <span>{{ mode === 'crear' ? 'Guardar producto' : 'Guardar cambios' }}</span>
+        </button>
       </div>
     </div>
-
-    <template #footer>
-      <div class="flex justify-end gap-2">
-        <Button label="Cancelar" text severity="secondary" @click="visible = false" />
-        <Button label="Guardar" @click="save" :loading="loading" class="bg-indigo-600 hover:bg-indigo-700 !text-white" />
-      </div>
-    </template>
   </Dialog>
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
-import QRCode from 'qrcode'
+import { ref, watch, computed } from 'vue'
+import { Package, QrCode, RefreshCw, X } from 'lucide-vue-next'
 import { addProducto, updateProducto } from '../../services/productos'
 import { actualizarPreciosPaquetesProducto } from '../../services/paquetes'
 import { handleError, showSuccess } from '../../utils/errorHandler'
 
 import Dialog from 'primevue/dialog'
-import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
-import Textarea from 'primevue/textarea'
 import Select from 'primevue/select'
-import Button from 'primevue/button'
 import { useCompanyStore } from '../../stores/companyStore'
-import { computed } from 'vue'
 
 const companyStore = useCompanyStore()
 
@@ -385,6 +384,36 @@ const getUnidadLabel = (val) => {
   return found ? found.label.split(' ')[0] : 'Unidad'
 }
 
+const previewStock = computed(() => {
+  if (!companyStore.isMotoTech && props.mode === 'editar') {
+    return Number(form.value.stock_granel || 0) + Number(form.value.stock_empacado || 0)
+  }
+  return Number(form.value.stock || 0)
+})
+
+const marginInfo = computed(() => {
+  const p = Number(form.value.precio || 0)
+  const c = Number(form.value.costo || 0)
+  if (p <= 0) return { pct: null, tone: 'neutral' }
+  const pct = ((p - c) / p) * 100
+  if (pct < 0) return { pct, tone: 'danger' }
+  if (pct < 15) return { pct, tone: 'warn' }
+  return { pct, tone: 'ok' }
+})
+
+const marginLabel = computed(() => {
+  if (marginInfo.value.pct === null) return '—'
+  return `${marginInfo.value.pct.toFixed(1)}%`
+})
+
+const marginPillClass = computed(() => {
+  const t = marginInfo.value.tone
+  if (t === 'ok') return 'bg-[#E3F6EC] text-[#17714A]'
+  if (t === 'warn') return 'bg-[#FFF1E0] text-[#8A4B00]'
+  if (t === 'danger') return 'bg-[#FDE9E3] text-[#9B2C1F]'
+  return 'bg-white border border-[#E1E4F0] text-[#54587A]'
+})
+
 const form = ref({
   codigo: '',
   nombre: '',
@@ -424,6 +453,7 @@ watch(() => props.initialData, (val) => {
 watch(() => form.value.codigo, async (newCode) => {
   if (newCode && newCode.trim().length > 0) {
     try {
+      const { default: QRCode } = await import('qrcode')
       qrDataUrl.value = await QRCode.toDataURL(newCode.trim(), { width: 120, margin: 1 })
     } catch (e) {
       qrDataUrl.value = ''

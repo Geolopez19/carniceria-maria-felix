@@ -1,120 +1,269 @@
 <template>
-  <div class="space-y-6">
-    <!-- Header -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold text-slate-800">Configuración del Negocio</h1>
-        <p class="text-slate-500">Administra la información general de tu empresa</p>
-      </div>
-      <div class="flex gap-3">
-        <Button 
-          label="Guardar Cambios" 
-          icon="pi pi-save" 
-          :loading="store.isLoading"
-          @click="saveChanges"
-          class="p-button-primary"
-        />
+  <div class="max-w-7xl mx-auto flex flex-col gap-6 tabular-nums">
+    <!-- Encabezado GL Solutions · Noche y Menta -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-col gap-0.5">
+        <h1 class="text-[28px] md:text-[32px] font-extrabold tracking-[-0.03em] text-[#14153A] m-0">
+          Configuración
+        </h1>
+        <p class="text-[15px] text-[#54587A] m-0">
+          Datos de tu negocio, comprobantes y preferencias generales.
+        </p>
       </div>
     </div>
 
-    <!-- Main Content -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      
-      <!-- Basic Info Card -->
-      <div class="lg:col-span-2 space-y-6">
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 overflow-hidden relative">
-          <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-500 to-purple-500"></div>
-          <h2 class="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
-            <i class="pi pi-building text-indigo-500"></i>
-            Información General
-          </h2>
+    <!-- Layout 2 columnas (Configuracion.html) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Navegación lateral de secciones -->
+      <nav
+        aria-label="Secciones de configuración"
+        class="lg:col-span-3 bg-white border border-[#E1E4F0] rounded-[24px] p-2.5 flex flex-row lg:flex-col gap-1 overflow-x-auto"
+      >
+        <button
+          type="button"
+          :aria-current="activeTab === 'empresa' ? 'page' : 'false'"
+          @click="activeTab = 'empresa'"
+          class="min-h-[48px] px-4 rounded-[16px] border-0 font-bold text-[15px] text-left cursor-pointer inline-flex items-center gap-3 whitespace-nowrap transition-colors"
+          :class="activeTab === 'empresa' ? 'bg-[#23235B] text-white' : 'bg-transparent text-[#43476B] hover:bg-[#F3F5FA]'"
+        >
+          <Building2 class="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Empresa</span>
+        </button>
 
-          <div class="space-y-4">
+        <button
+          type="button"
+          :aria-current="activeTab === 'preferencias' ? 'page' : 'false'"
+          @click="activeTab = 'preferencias'"
+          class="min-h-[48px] px-4 rounded-[16px] border-0 font-bold text-[15px] text-left cursor-pointer inline-flex items-center gap-3 whitespace-nowrap transition-colors"
+          :class="activeTab === 'preferencias' ? 'bg-[#23235B] text-white' : 'bg-transparent text-[#43476B] hover:bg-[#F3F5FA]'"
+        >
+          <SlidersHorizontal class="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Preferencias</span>
+        </button>
+
+        <template v-if="companyStore.isAdmin">
+          <div class="hidden lg:block h-px bg-[#EAECF5] my-1.5 mx-2"></div>
+          <router-link
+            to="/usuarios"
+            class="min-h-[48px] px-4 rounded-[16px] font-bold text-[15px] text-[#43476B] hover:bg-[#F3F5FA] no-underline inline-flex items-center justify-between gap-3 whitespace-nowrap transition-colors"
+          >
+            <span class="inline-flex items-center gap-3">
+              <Users class="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Usuarios y permisos</span>
+            </span>
+            <ChevronRight class="w-4 h-4 text-[#54587A] hidden lg:block" aria-hidden="true" />
+          </router-link>
+        </template>
+      </nav>
+
+      <!-- Panel derecho -->
+      <div class="lg:col-span-9 flex flex-col gap-5">
+        <!-- Pestaña: Empresa -->
+        <section
+          v-show="activeTab === 'empresa'"
+          class="bg-white border border-[#E1E4F0] rounded-[28px] p-6 sm:p-7 flex flex-col gap-5"
+        >
+          <div v-if="initialLoading" class="flex flex-col gap-5">
+            <div class="flex items-center gap-4">
+              <span class="gl-sk w-20 h-20 rounded-[24px] shrink-0"></span>
+              <div class="flex flex-col gap-2">
+                <span class="gl-sk h-5 w-44"></span>
+                <span class="gl-sk h-4 w-60"></span>
+              </div>
+            </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div class="space-y-2">
-                <label class="text-sm font-medium text-slate-700">Nombre del Negocio</label>
-                <InputText v-model="form.name" class="w-full" placeholder="Ej. Carnicería María Félix" />
-              </div>
-              <div class="space-y-2">
-                <label class="text-sm font-medium text-slate-700">RUC / ID Fiscal</label>
-                <InputText v-model="form.ruc" class="w-full" placeholder="Ej. J0310000000000" />
-              </div>
+              <div class="flex flex-col gap-2"><span class="gl-sk h-4 w-32"></span><span class="gl-sk h-12 w-full rounded-[16px]"></span></div>
+              <div class="flex flex-col gap-2"><span class="gl-sk h-4 w-28"></span><span class="gl-sk h-12 w-full rounded-[16px]"></span></div>
             </div>
-
-            <div class="space-y-2">
-              <label class="text-sm font-medium text-slate-700">Dirección</label>
-              <InputText v-model="form.address" class="w-full" placeholder="Dirección completa del local" />
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div class="space-y-2">
-                <label class="text-sm font-medium text-slate-700">Teléfono</label>
-                <InputText v-model="form.phone" class="w-full" placeholder="+505 0000-0000" />
-              </div>
-              <div class="space-y-2">
-                <label class="text-sm font-medium text-slate-700">Correo Electrónico</label>
-                <InputText v-model="form.email" class="w-full" placeholder="contacto@tuempresa.com" />
-              </div>
-            </div>
-
-            <div class="space-y-2">
-              <label class="text-sm font-medium text-slate-700">Sitio Web</label>
-              <div class="p-inputgroup flex-1">
-                <span class="p-inputgroup-addon">https://</span>
-                <InputText v-model="form.website" placeholder="tuempresa.com" />
-              </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="flex flex-col gap-2"><span class="gl-sk h-4 w-24"></span><span class="gl-sk h-12 w-full rounded-[16px]"></span></div>
+              <div class="flex flex-col gap-2"><span class="gl-sk h-4 w-32"></span><span class="gl-sk h-12 w-full rounded-[16px]"></span></div>
+              <div class="flex flex-col gap-2"><span class="gl-sk h-4 w-24"></span><span class="gl-sk h-12 w-full rounded-[16px]"></span></div>
             </div>
           </div>
-        </div>
-      </div>
 
-      <!-- Settings Card -->
-      <div class="space-y-6">
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 overflow-hidden relative">
-          <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-purple-500 to-pink-500"></div>
-          <h2 class="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
-            <i class="pi pi-cog text-purple-500"></i>
-            Preferencias
-          </h2>
-
-          <div class="space-y-4">
-            <div class="space-y-2">
-              <label class="text-sm font-medium text-slate-700">Moneda Principal</label>
-              <InputText v-model="form.currency" class="w-full" placeholder="Ej. C$" />
-              <p class="text-xs text-slate-500">Símbolo de moneda usado en reportes y facturas.</p>
+          <template v-else>
+            <!-- Cabecera visual del negocio -->
+            <div class="flex flex-wrap items-center gap-4 pb-5 border-b border-[#EAECF5]">
+              <div class="w-20 h-20 rounded-[22px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center overflow-hidden border border-[#E1E4F0] shrink-0 p-2">
+                <img
+                  v-if="store.settings.logo"
+                  :src="store.settings.logo"
+                  :alt="form.name || 'Logo del negocio'"
+                  class="w-full h-full object-contain"
+                />
+                <span v-else class="text-[24px] font-extrabold">{{ businessInitials }}</span>
+              </div>
+              <div class="flex flex-col gap-1 min-w-0">
+                <h2 class="m-0 text-[20px] font-extrabold tracking-[-0.02em] text-[#14153A] truncate">
+                  {{ form.name || 'Tu negocio' }}
+                </h2>
+                <span class="text-[14px] text-[#54587A]">
+                  Esta información aparece en tus facturas, tickets y reportes.
+                </span>
+              </div>
             </div>
-          </div>
-        </div>
 
-        <!-- Info/Help Card -->
-         <div class="bg-indigo-50 rounded-xl p-6 border border-indigo-100">
-          <div class="flex items-start gap-3">
-            <i class="pi pi-info-circle text-indigo-600 mt-1"></i>
-            <div>
-              <h3 class="font-semibold text-indigo-900 text-sm">Importante</h3>
-              <p class="text-sm text-indigo-800 mt-1">
-                Esta información aparecerá automáticamente en el encabezado de las facturas impresas, reportes y documentos generados por el sistema.
-              </p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 gl-fade-in">
+              <div class="flex flex-col gap-1.5">
+                <label for="cf_name" class="text-[14px] font-bold text-[#14153A]">Nombre comercial</label>
+                <input
+                  id="cf_name"
+                  v-model="form.name"
+                  type="text"
+                  placeholder="Ej. Carnicería María Félix"
+                  class="h-[52px] px-4 rounded-[16px] border border-[#E1E4F0] bg-white text-[15px] font-semibold text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+                />
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label for="cf_ruc" class="text-[14px] font-bold text-[#14153A]">Número RUC / ID fiscal</label>
+                <input
+                  id="cf_ruc"
+                  v-model="form.ruc"
+                  type="text"
+                  placeholder="Ej. J0310000000000"
+                  class="h-[52px] px-4 rounded-[16px] border border-[#E1E4F0] bg-white text-[15px] font-mono text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+                />
+              </div>
             </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 gl-fade-in">
+              <div class="flex flex-col gap-1.5">
+                <label for="cf_phone" class="text-[14px] font-bold text-[#14153A]">Teléfono</label>
+                <input
+                  id="cf_phone"
+                  v-model="form.phone"
+                  type="text"
+                  placeholder="+505 0000-0000"
+                  class="h-[52px] px-4 rounded-[16px] border border-[#E1E4F0] bg-white text-[15px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+                />
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label for="cf_email" class="text-[14px] font-bold text-[#14153A]">Correo electrónico</label>
+                <input
+                  id="cf_email"
+                  v-model="form.email"
+                  type="email"
+                  placeholder="contacto@tuempresa.com"
+                  class="h-[52px] px-4 rounded-[16px] border border-[#E1E4F0] bg-white text-[15px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+                />
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label for="cf_web" class="text-[14px] font-bold text-[#14153A]">Sitio web</label>
+                <div class="flex items-center h-[52px] rounded-[16px] border border-[#E1E4F0] bg-white overflow-hidden focus-within:border-2 focus-within:border-[#23235B]">
+                  <span class="px-3.5 h-full bg-[#F3F5FA] border-r border-[#E1E4F0] text-[13px] font-bold text-[#54587A] flex items-center shrink-0">
+                    https://
+                  </span>
+                  <input
+                    id="cf_web"
+                    v-model="form.website"
+                    type="text"
+                    placeholder="tuempresa.com"
+                    class="flex-1 min-w-0 px-3.5 h-full border-0 outline-none bg-transparent text-[15px] text-[#14153A]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1.5 gl-fade-in">
+              <label for="cf_addr" class="text-[14px] font-bold text-[#14153A]">Dirección</label>
+              <textarea
+                id="cf_addr"
+                v-model="form.address"
+                rows="2"
+                placeholder="Dirección completa del local que aparece en tus facturas..."
+                class="p-4 rounded-[16px] border border-[#E1E4F0] bg-white text-[15px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] resize-none"
+              ></textarea>
+            </div>
+          </template>
+        </section>
+
+        <!-- Pestaña: Preferencias -->
+        <section
+          v-show="activeTab === 'preferencias'"
+          class="bg-white border border-[#E1E4F0] rounded-[28px] p-6 sm:p-7 flex flex-col gap-5"
+        >
+          <h2 class="m-0 text-[20px] font-extrabold tracking-[-0.02em] text-[#14153A]">Formato y moneda</h2>
+
+          <div v-if="initialLoading" class="flex flex-col gap-4">
+            <span class="gl-sk h-4 w-32"></span>
+            <span class="gl-sk h-12 w-full rounded-[16px]"></span>
           </div>
+
+          <template v-else>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 gl-fade-in">
+              <div class="flex flex-col gap-1.5">
+                <label for="cf_currency" class="text-[14px] font-bold text-[#14153A]">Símbolo de moneda principal</label>
+                <input
+                  id="cf_currency"
+                  v-model="form.currency"
+                  type="text"
+                  placeholder="Ej. C$"
+                  class="h-[52px] px-4 rounded-[16px] border border-[#E1E4F0] bg-white text-[15px] font-extrabold text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+                />
+                <span class="text-[12px] text-[#54587A]">Se utiliza en facturas impresas, tickets y reportes financieros.</span>
+              </div>
+            </div>
+
+            <div class="bg-[#E8EAF8] border border-[#C9CCEB] rounded-[20px] p-5 flex items-start gap-3.5">
+              <div class="w-10 h-10 rounded-[12px] bg-white text-[#23235B] flex items-center justify-center shrink-0">
+                <Info class="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div class="flex flex-col gap-1">
+                <h3 class="m-0 text-[15px] font-extrabold text-[#23235B]">Uso en documentos</h3>
+                <p class="m-0 text-[13.5px] text-[#43476B] leading-relaxed">
+                  Los cambios guardados aquí se aplican automáticamente en el encabezado de facturas impresas, comprobantes en PDF y reportes generados por el sistema.
+                </p>
+              </div>
+            </div>
+          </template>
+        </section>
+
+        <!-- Barra de guardado GL (Descartar + Único botón menta) -->
+        <div class="flex flex-wrap justify-end gap-3">
+          <button
+            type="button"
+            @click="discardChanges"
+            :disabled="initialLoading || store.isLoading"
+            class="h-[50px] px-6 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[15px] cursor-pointer hover:bg-[#F3F5FA] disabled:opacity-50"
+          >
+            Descartar
+          </button>
+
+          <button
+            type="button"
+            @click="saveChanges"
+            :disabled="initialLoading || store.isLoading"
+            class="h-[50px] px-7 rounded-full border-0 bg-[#7FD8BE] text-[#14153A] font-extrabold text-[15px] cursor-pointer inline-flex items-center gap-2 hover:opacity-90 disabled:opacity-50"
+          >
+            <i v-if="store.isLoading" class="pi pi-spin pi-spinner text-sm" aria-hidden="true"></i>
+            <Save v-else class="w-4 h-4" aria-hidden="true" />
+            <span>Guardar cambios</span>
+          </button>
         </div>
       </div>
     </div>
-    
+
     <Toast />
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useBusinessStore } from '../stores/businessStore'
+import { useCompanyStore } from '../stores/companyStore'
 import { useToast } from 'primevue/usetoast'
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
 import Toast from 'primevue/toast'
+import { Building2, SlidersHorizontal, Users, ChevronRight, Info, Save } from 'lucide-vue-next'
 
 const store = useBusinessStore()
+const companyStore = useCompanyStore()
 const toast = useToast()
+const initialLoading = ref(true)
+const activeTab = ref('empresa')
 
 const form = ref({
   name: '',
@@ -126,11 +275,24 @@ const form = ref({
   currency: ''
 })
 
-onMounted(async () => {
-  await store.fetchSettings()
-  // Copy store values to local form to avoid direct mutation/reactivity issues during edit
-  Object.assign(form.value, store.settings)
+const businessInitials = computed(() => {
+  const parts = String(form.value.name || 'GL').trim().split(/\s+/)
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0][0] + parts[1][0]).toUpperCase()
 })
+
+onMounted(async () => {
+  try {
+    await store.fetchSettings()
+    Object.assign(form.value, store.settings)
+  } finally {
+    initialLoading.value = false
+  }
+})
+
+const discardChanges = () => {
+  Object.assign(form.value, store.settings)
+}
 
 const saveChanges = async () => {
   try {

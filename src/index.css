@@ -395,6 +395,105 @@ body,
   padding-right: var(--scrollbar-width); /* Prevent layout shift if needed */
 }
 
+/* GL Solutions · Tabla limpia y compacta */
+.gl-table .p-datatable-thead > tr > th {
+  background: #FFFFFF !important;
+  color: #54587A !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  padding: 0.75rem 0.85rem !important;
+  border-bottom: 1px solid #EAECF5 !important;
+  white-space: nowrap;
+}
+.gl-table .p-datatable-tbody > tr > td {
+  padding: 0.75rem 0.85rem !important;
+  border-bottom: 1px solid #EAECF5 !important;
+  font-size: 14px;
+}
+.gl-table .p-datatable-wrapper {
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+
+/* GL Solutions · Modales limpios */
+.gl-dialog.p-dialog {
+  border-radius: 28px !important;
+  border: 1px solid #E1E4F0 !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 24px 50px rgba(20, 21, 58, 0.18) !important;
+  overflow: hidden;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+.gl-dialog .p-dialog-header {
+  background: #FFFFFF !important;
+  border-bottom: 1px solid #EAECF5 !important;
+  padding: 20px 24px !important;
+  color: #14153A !important;
+}
+.gl-dialog .p-dialog-title {
+  font-weight: 800 !important;
+  font-size: 20px !important;
+  letter-spacing: -0.02em;
+  color: #14153A !important;
+}
+.gl-dialog .p-dialog-content {
+  background: #FFFFFF !important;
+  padding: 20px 24px !important;
+  color: #14153A !important;
+}
+.gl-dialog .p-dialog-footer {
+  background: #FFFFFF !important;
+  border-top: 1px solid #EAECF5 !important;
+  padding: 16px 24px !important;
+}
+.gl-dialog.gl-dialog-flush.p-dialog {
+  max-height: 92vh !important;
+}
+.gl-dialog.gl-dialog-flush .p-dialog-content {
+  padding: 0 !important;
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Progressive Data Loading · Skeletons & Smooth Transitions (Noche y Menta) */
+@keyframes gl-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.gl-sk {
+  display: inline-block;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #E4E7F2 25%, #F3F5FA 50%, #E4E7F2 75%);
+  background-size: 200% 100%;
+  animation: gl-shimmer 1.4s ease-in-out infinite;
+}
+
+.gl-sk-dark {
+  display: inline-block;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.14) 25%, rgba(255, 255, 255, 0.28) 50%, rgba(255, 255, 255, 0.14) 75%);
+  background-size: 200% 100%;
+  animation: gl-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes gl-fade-in {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.gl-fade-in {
+  animation: gl-fade-in 0.22s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gl-sk, .gl-sk-dark { animation: none; }
+  .gl-fade-in { animation: none; }
+}
+
 /* Reglas de impresión para evitar páginas duplicadas o en blanco */
 @media print {
   body * {

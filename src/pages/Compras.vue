@@ -1,162 +1,352 @@
 <template>
-  <div class="max-w-7xl mx-auto p-4 md:p-6">
-    <!-- Header solido -->
-    <div class="bg-indigo-600 rounded-xl md:rounded-2xl shadow-md md:shadow-xl p-5 md:p-8 mb-4 md:mb-8 text-white transition-all hover:shadow-2xl">
-      <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 md:gap-6">
-        <div>
-          <h1 class="text-2xl md:text-4xl font-black mb-1 flex items-center gap-2 md:gap-3">
-            <i class="pi pi-shopping-bag text-2xl md:text-3xl opacity-80"></i>
-            Compras
-          </h1>
-          <p class="text-indigo-100 font-medium text-sm md:text-base">Gestión de abastecimiento e ingreso de mercancía</p>
-        </div>
-        <div class="flex flex-col sm:flex-row flex-wrap justify-start gap-3 w-full md:w-auto">
-          <Select 
-            v-model="statusFilter" 
-            :options="statusOptions" 
-            optionLabel="label" 
-            optionValue="value" 
-            class="w-full sm:w-48 bg-white/10 border-white/20 text-white rounded-xl backdrop-blur-md" 
-            placeholder="Filtrar por estado"
-          />
-          <Button 
-            type="button" 
-            label="Nueva Compra" 
-            icon="pi pi-plus-circle" 
-            @click.prevent="createPurchase" 
-            class="w-full sm:w-auto bg-white/10 hover:bg-white/20 border border-white/20 shadow-lg px-6 font-bold rounded-xl backdrop-blur-md"
-            style="color: white !important;"
-          />
-        </div>
+  <div class="max-w-7xl mx-auto flex flex-col gap-6 tabular-nums">
+    <!-- Encabezado GL Solutions · Noche y Menta -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-col gap-0.5">
+        <h1 class="text-[28px] md:text-[32px] font-extrabold tracking-[-0.03em] text-[#14153A] m-0">
+          Compras
+        </h1>
+        <p class="text-[15px] text-[#54587A] m-0">
+          Órdenes a proveedores, facturas y recepción de mercancía.
+        </p>
+      </div>
+
+      <!-- Único botón menta de la pantalla principal -->
+      <button
+        type="button"
+        @click.prevent="createPurchase"
+        class="h-[50px] px-6 rounded-full border-0 bg-[#7FD8BE] text-[#14153A] font-extrabold text-[15px] inline-flex items-center justify-center gap-2 cursor-pointer transition-opacity hover:opacity-90 w-full sm:w-auto"
+      >
+        <Plus class="w-[18px] h-[18px]" stroke-width="2.8" aria-hidden="true" />
+        <span>Nueva compra</span>
+      </button>
+    </div>
+
+    <!-- Tarjetas KPI reales (estilo GL Compras.html) -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-[#23235B] text-white rounded-[24px] p-5 flex flex-col gap-1 col-span-2 lg:col-span-1">
+        <span class="text-[13px] font-semibold text-[#C9CCEB]">Compras del mes</span>
+        <span v-if="isInitialLoading" class="gl-sk-dark h-9 w-36 my-0.5"></span>
+        <template v-else>
+          <span class="text-[28px] sm:text-[30px] font-extrabold tracking-[-0.03em] gl-fade-in">
+            {{ formatCurrency(kpiStats.monthTotal) }}
+          </span>
+          <span class="text-[12px] text-[#C9CCEB]">{{ kpiStats.monthCount }} {{ kpiStats.monthCount === 1 ? 'orden completada' : 'órdenes completadas' }}</span>
+        </template>
+      </div>
+
+      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1">
+        <span class="text-[13px] font-semibold text-[#54587A]">Completadas</span>
+        <span v-if="isInitialLoading" class="gl-sk h-9 w-24 my-0.5"></span>
+        <template v-else>
+          <span class="text-[26px] sm:text-[30px] font-extrabold tracking-[-0.03em] text-[#17714A] gl-fade-in">
+            {{ kpiStats.completedCount }}
+          </span>
+          <span class="text-[12px] text-[#54587A]">{{ formatCurrency(kpiStats.completedTotal) }} acumulado</span>
+        </template>
+      </div>
+
+      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1">
+        <span class="text-[13px] font-semibold text-[#54587A]">Borradores</span>
+        <span v-if="isInitialLoading" class="gl-sk h-9 w-20 my-0.5"></span>
+        <template v-else>
+          <span
+            class="text-[26px] sm:text-[30px] font-extrabold tracking-[-0.03em] gl-fade-in"
+            :class="kpiStats.draftCount > 0 ? 'text-[#8A4B00]' : 'text-[#14153A]'"
+          >
+            {{ kpiStats.draftCount }}
+          </span>
+          <span class="text-[12px] text-[#54587A]">{{ formatCurrency(kpiStats.draftTotal) }} sin finalizar</span>
+        </template>
+      </div>
+
+      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1 col-span-2 lg:col-span-1">
+        <span class="text-[13px] font-semibold text-[#54587A]">Con factura prov.</span>
+        <span v-if="isInitialLoading" class="gl-sk h-9 w-24 my-0.5"></span>
+        <template v-else>
+          <span class="text-[26px] sm:text-[30px] font-extrabold tracking-[-0.03em] text-[#14153A] gl-fade-in">
+            {{ kpiStats.withInvoiceCount }}
+          </span>
+          <span class="text-[12px] text-[#54587A]">de {{ (purchases || []).length }} órdenes</span>
+        </template>
       </div>
     </div>
 
-    <!-- Tabla de Compras -->
-    <div class="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
-      <DataTable 
-        :value="filteredPurchases" 
-        :loading="isLoading" 
-        paginator 
-        :rows="15"
-        stripedRows 
-        scrollable 
-        class="modern-table"
-        @row-click="(e) => openPurchase(e.data)"
-        :rowClass="() => 'cursor-pointer'"
-      >
-        <Column field="number" header="#" style="width: 80px">
-          <template #body="{ data }">
-            <span class="font-bold text-slate-800">{{ data.number ?? '—' }}</span>
-          </template>
-        </Column>
-        <Column field="supplier_name" header="Proveedor">
-          <template #body="{ data }">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500">
-                {{ data.supplier_name?.charAt(0) || '?' }}
-              </div>
-              <span class="font-medium text-slate-700">{{ data.supplier_name }}</span>
-            </div>
-          </template>
-        </Column>
-        <Column field="status" header="Estado">
-          <template #body="{ data }">
-            <Tag :value="statusLabel(data.status)" :severity="statusSeverity(data.status)" class="px-3 py-1 rounded-full uppercase text-[10px]" />
-          </template>
-        </Column>
-        <Column field="total" header="Total">
-          <template #body="{ data }">
-            <span class="font-bold text-indigo-600">{{ formatCurrency(data.total) }}</span>
-          </template>
-        </Column>
-        <Column field="created_at" header="Fecha">
-          <template #body="{ data }">
-            <div class="flex flex-col">
-              <span class="text-sm text-slate-700">{{ new Date(data.created_at).toLocaleDateString() }}</span>
-              <span class="text-[10px] text-slate-400">{{ new Date(data.created_at).toLocaleTimeString() }}</span>
-            </div>
-          </template>
-        </Column>
-        <Column header="Acciones" headerClass="text-center" bodyClass="text-center">
-          <template #body="{ data }">
-            <div class="flex justify-center gap-1">
-              <Button 
-                type="button"
-                :icon="data.status === 'draft' ? 'pi pi-pencil' : 'pi pi-eye'" 
-                :severity="data.status === 'draft' ? 'info' : 'secondary'" 
-                text rounded 
-                @click.stop="openPurchase(data)" 
-                v-tooltip.top="data.status === 'draft' ? 'Editar' : 'Visualizar'"
-              />
-              <Button 
-                type="button" 
-                icon="pi pi-print" 
-                severity="help" 
-                text rounded 
-                @click.stop="handlePrint(data)" 
-                v-tooltip.top="'Imprimir'"
-                v-if="false"
-              />
-            </div>
-          </template>
-        </Column>
-      </DataTable>
-    </div>
+    <!-- Banner de error o actualización en segundo plano -->
+    <QueryBanner
+      v-if="isError || isRefreshing"
+      :is-error="isError"
+      :is-refreshing="isRefreshing"
+      error-message="No pudimos cargar el historial de compras."
+      @retry="purchasesQuery.refetch()"
+    />
 
-    <!-- Drawer de Detalle/Edición -->
-    <Drawer 
-      v-model:visible="drawerVisible" 
-      position="right" 
-      class="modern-drawer !w-full lg:!w-[80vw] xl:!w-[1100px]" 
+    <!-- Tarjeta principal del listado -->
+    <section class="bg-white border border-[#E1E4F0] rounded-[28px] overflow-hidden">
+      <!-- Filtros píldora y búsqueda -->
+      <div class="px-5 py-4 border-b border-[#EAECF5] flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" aria-label="Filtrar compras por estado" class="flex flex-wrap items-center gap-1.5">
+          <button
+            v-for="opt in statusFilterPills"
+            :key="opt.value"
+            type="button"
+            role="tab"
+            :aria-selected="statusFilter === opt.value"
+            @click="statusFilter = opt.value"
+            class="h-[40px] px-4 rounded-full border-0 text-[13px] font-bold cursor-pointer transition-colors"
+            :class="statusFilter === opt.value ? 'bg-[#23235B] text-white' : 'bg-[#F3F5FA] text-[#43476B] hover:text-[#14153A]'"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+
+        <label class="flex items-center gap-2.5 bg-[#F3F5FA] border border-[#E1E4F0] rounded-full px-4 h-[44px] w-full sm:w-80">
+          <Search class="w-4 h-4 text-[#54587A] shrink-0" aria-hidden="true" />
+          <input
+            v-model="searchQuery"
+            type="text"
+            placeholder="Buscar por #, factura o proveedor..."
+            aria-label="Buscar compras por número, factura de proveedor o proveedor"
+            class="flex-1 min-w-0 border-0 outline-none bg-transparent text-[14px] text-[#14153A]"
+          />
+          <button
+            v-if="searchQuery"
+            type="button"
+            @click="searchQuery = ''"
+            aria-label="Limpiar búsqueda"
+            class="border-0 bg-transparent p-0 text-[#54587A] hover:text-[#14153A] cursor-pointer flex items-center"
+          >
+            <X class="w-4 h-4" aria-hidden="true" />
+          </button>
+        </label>
+      </div>
+
+      <!-- Skeleton -->
+      <div v-if="isInitialLoading" class="p-4">
+        <TableSkeleton :rows="7" :columns="6" />
+      </div>
+
+      <template v-else>
+        <!-- Vista móvil (MCompras.html) -->
+        <div class="md:hidden p-4 flex flex-col gap-3 gl-fade-in">
+          <div v-if="filteredPurchases.length === 0" class="py-10 text-center text-[14px] text-[#54587A]">
+            No hay compras registradas con este filtro.
+          </div>
+
+          <button
+            v-for="p in filteredPurchases"
+            :key="p.id"
+            type="button"
+            @click="openPurchase(p)"
+            class="w-full text-left bg-white border border-[#E1E4F0] rounded-[20px] p-4 flex items-center gap-3 cursor-pointer hover:bg-[#F3F5FA]/60 transition-colors"
+          >
+            <div class="w-11 h-11 rounded-[14px] bg-[#E8EAF8] text-[#23235B] font-extrabold text-[13px] flex items-center justify-center shrink-0">
+              {{ getInitials(p.supplier_name) }}
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+              <span class="text-[15px] font-extrabold text-[#14153A] truncate">
+                {{ p.supplier_name || 'Sin proveedor' }}
+              </span>
+              <span class="text-[12px] text-[#54587A] truncate">
+                #{{ p.number ?? '—' }}
+                <template v-if="p.supplier_invoice_number"> · Fact. {{ p.supplier_invoice_number }}</template>
+                · {{ formatShortDate(p.completed_at || p.created_at) }}
+              </span>
+            </div>
+            <div class="flex flex-col items-end gap-1 shrink-0">
+              <span class="text-[15px] font-extrabold text-[#14153A]">{{ formatCurrency(p.total) }}</span>
+              <span
+                class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold whitespace-nowrap"
+                :class="statusPillClass(p.status)"
+              >
+                {{ statusLabel(p.status) }}
+              </span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Vista escritorio -->
+        <div class="hidden md:block">
+          <DataTable
+            :value="filteredPurchases"
+            :loading="false"
+            paginator
+            :rows="15"
+            stripedRows
+            class="gl-table gl-fade-in"
+            @row-click="(e) => openPurchase(e.data)"
+            :rowClass="() => 'cursor-pointer'"
+          >
+            <template #empty>
+              <div class="py-10 text-center text-[14px] text-[#54587A]">No hay compras registradas con este filtro.</div>
+            </template>
+
+            <Column field="number" header="N.º" style="width: 90px">
+              <template #body="{ data }">
+                <span class="font-extrabold text-[#14153A]">#{{ data.number ?? '—' }}</span>
+              </template>
+            </Column>
+
+            <Column field="supplier_invoice_number" header="Factura prov." style="min-width: 140px">
+              <template #body="{ data }">
+                <span
+                  v-if="data.supplier_invoice_number"
+                  class="inline-flex items-center px-2.5 py-1 rounded-full bg-[#F3F5FA] border border-[#E1E4F0] text-[#23235B] font-mono text-[12px] font-bold"
+                >
+                  {{ data.supplier_invoice_number }}
+                </span>
+                <span v-else class="text-[12px] text-[#54587A]">Sin factura</span>
+              </template>
+            </Column>
+
+            <Column field="supplier_name" header="Proveedor" style="min-width: 210px">
+              <template #body="{ data }">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-9 h-9 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center text-[12px] font-extrabold shrink-0">
+                    {{ getInitials(data.supplier_name) }}
+                  </div>
+                  <span class="font-bold text-[14px] text-[#14153A] truncate">{{ data.supplier_name || 'Sin proveedor' }}</span>
+                </div>
+              </template>
+            </Column>
+
+            <Column field="created_at" header="Fecha" style="min-width: 135px">
+              <template #body="{ data }">
+                <div class="flex flex-col">
+                  <span class="text-[13.5px] font-semibold text-[#14153A]">{{ formatShortDate(data.completed_at || data.created_at) }}</span>
+                  <span class="text-[11px] text-[#54587A]">{{ formatShortTime(data.completed_at || data.created_at) }}</span>
+                </div>
+              </template>
+            </Column>
+
+            <Column field="total" header="Total" headerClass="text-right" bodyClass="text-right" style="min-width: 130px">
+              <template #body="{ data }">
+                <span class="font-extrabold text-[15px] text-[#14153A]">{{ formatCurrency(data.total) }}</span>
+              </template>
+            </Column>
+
+            <Column field="status" header="Estado" style="min-width: 120px">
+              <template #body="{ data }">
+                <span
+                  class="px-3 py-1 rounded-full text-[11px] font-extrabold whitespace-nowrap inline-block"
+                  :class="statusPillClass(data.status)"
+                >
+                  {{ statusLabel(data.status) }}
+                </span>
+              </template>
+            </Column>
+
+            <Column header="Acciones" headerClass="text-center" bodyClass="text-center" style="width: 110px">
+              <template #body="{ data }">
+                <div class="flex justify-center gap-1">
+                  <button
+                    type="button"
+                    @click.stop="openPurchase(data)"
+                    :aria-label="data.status === 'draft' ? 'Editar compra' : 'Ver compra'"
+                    :title="data.status === 'draft' ? 'Editar borrador' : 'Ver detalle'"
+                    class="w-9 h-9 rounded-full border-0 bg-transparent hover:bg-[#E8EAF8] text-[#23235B] flex items-center justify-center cursor-pointer"
+                  >
+                    <Pencil v-if="data.status === 'draft'" class="w-4 h-4" aria-hidden="true" />
+                    <Eye v-else class="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    @click.stop="handlePrint(data)"
+                    aria-label="Imprimir compra"
+                    title="Imprimir comprobante"
+                    class="w-9 h-9 rounded-full border-0 bg-transparent hover:bg-[#F3F5FA] text-[#43476B] flex items-center justify-center cursor-pointer"
+                  >
+                    <Printer class="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </template>
+            </Column>
+          </DataTable>
+        </div>
+      </template>
+    </section>
+
+    <!-- Drawer de Detalle / Creación / Edición de Compra -->
+    <Drawer
+      v-model:visible="drawerVisible"
+      position="right"
+      class="modern-drawer !w-full lg:!w-[82vw] xl:!w-[1120px]"
       :modal="true"
       :blockScroll="true"
     >
       <template #header>
-        <div class="flex items-center gap-4">
-          <div class="bg-indigo-600 p-3 rounded-xl shadow-lg shadow-indigo-200">
-            <i class="pi pi-shopping-cart text-white text-2xl"></i>
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-11 h-11 rounded-[14px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+            <ShoppingBag class="w-5 h-5" aria-hidden="true" />
           </div>
-          <div>
-            <h2 class="text-2xl font-black text-slate-800">
-              {{ currentPurchase?.id ? 'Compra #' + (currentPurchase?.number || '...') : 'Nueva Compra' }}
-            </h2>
-            <div class="flex items-center gap-2 mt-1">
-              <Tag :value="statusLabel(currentPurchase?.status)" :severity="statusSeverity(currentPurchase?.status)" class="px-2 py-0.5 rounded-md uppercase text-[10px]" />
-              <span v-if="currentPurchase?.created_at" class="text-xs text-slate-400">
-                {{ new Date(currentPurchase.created_at).toLocaleString() }}
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="m-0 text-[20px] font-extrabold tracking-[-0.02em] text-[#14153A]">
+                {{ currentPurchase?.id ? 'Compra #' + (currentPurchase?.number || '...') : 'Nueva compra' }}
+              </h2>
+              <span
+                class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold"
+                :class="statusPillClass(currentPurchase?.status)"
+              >
+                {{ statusLabel(currentPurchase?.status) }}
+              </span>
+              <span
+                v-if="supplierInvoiceNumber"
+                class="px-2.5 py-0.5 rounded-full bg-[#F3F5FA] border border-[#E1E4F0] text-[#23235B] font-mono text-[11px] font-bold"
+              >
+                Fact. {{ supplierInvoiceNumber }}
               </span>
             </div>
+            <span v-if="currentPurchase?.created_at" class="text-[12px] text-[#54587A] block mt-0.5">
+              {{ new Date(currentPurchase.created_at).toLocaleString('es-NI') }}
+            </span>
           </div>
         </div>
       </template>
 
-      <div class="flex flex-col h-full bg-gradient-to-b from-slate-50 to-white">
-        <div class="flex-1 overflow-y-auto p-3 sm:p-5 md:p-8 space-y-4 md:space-y-6 custom-scrollbar">
-          <!-- Fecha de la Compra y Proveedor -->
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <!-- Selector de Fecha de Compra -->
-            <div class="bg-white rounded-xl shadow-md border border-indigo-200 p-4 flex flex-col justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <div class="bg-indigo-100 p-2 rounded-lg text-indigo-600">
-                  <i class="pi pi-calendar text-lg"></i>
+      <div class="flex flex-col h-full min-h-0 bg-[#F3F5FA] tabular-nums">
+        <div class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5">
+          <!-- Factura del proveedor, Fecha y Proveedor -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <section class="lg:col-span-4 bg-white rounded-[24px] border border-[#E1E4F0] p-5 flex flex-col justify-between gap-3.5">
+              <div class="flex items-center gap-3 pb-3 border-b border-[#EAECF5]">
+                <div class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+                  <FileText class="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <label class="text-xs font-bold text-slate-800 uppercase tracking-wider block">Fecha de Compra</label>
-                  <span class="text-[11px] text-slate-400">Fecha del abastecimiento o factura</span>
+                  <h3 class="m-0 text-[16px] font-extrabold text-[#14153A]">Documento y fecha</h3>
+                  <p class="m-0 text-[12px] text-[#54587A]">Factura recibida del proveedor</p>
                 </div>
               </div>
-              <DatePicker 
-                v-model="purchaseDate" 
-                dateFormat="dd/mm/yy" 
-                showIcon 
-                :disabled="readOnly"
-                class="w-full text-sm mt-1"
-                placeholder="Seleccionar fecha"
-              />
-            </div>
 
-            <!-- Componente de Proveedor -->
-            <div class="lg:col-span-2">
+              <div class="flex flex-col gap-1.5">
+                <label for="supplier_invoice_number" class="text-[13px] font-bold text-[#14153A]">
+                  N.º factura del proveedor
+                </label>
+                <input
+                  id="supplier_invoice_number"
+                  v-model="supplierInvoiceNumber"
+                  type="text"
+                  :disabled="readOnly"
+                  placeholder="Ej. FAC-001234"
+                  class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] font-mono font-bold text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] disabled:bg-[#F3F5FA] disabled:text-[#54587A]"
+                />
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label class="text-[13px] font-bold text-[#14153A]">Fecha de compra</label>
+                <DatePicker
+                  v-model="purchaseDate"
+                  dateFormat="dd/mm/yy"
+                  showIcon
+                  :disabled="readOnly"
+                  class="w-full text-sm"
+                  placeholder="Seleccionar fecha"
+                />
+              </div>
+            </section>
+
+            <div class="lg:col-span-8">
               <PurchaseSupplierForm
                 v-model="supplier"
                 :readOnly="readOnly"
@@ -165,88 +355,108 @@
             </div>
           </div>
 
-          <!-- Componente de Tabla de Items -->
+          <!-- Tabla de ítems -->
           <PurchaseItemsTable
             v-model:items="items"
             :readOnly="readOnly"
           />
 
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-6">
-            <!-- Notas -->
-            <div class="bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden">
-               <div class="bg-slate-50 px-5 py-3 border-b border-slate-200 flex items-center gap-2">
-                 <i class="pi pi-align-left text-slate-500"></i>
-                 <span class="font-bold text-slate-700">Observaciones</span>
-               </div>
-               <div class="p-4">
-                 <Textarea 
-                  v-model="notes" 
-                  :disabled="readOnly" 
-                  rows="4" 
-                  class="w-full border-slate-200 focus:border-indigo-500 rounded-lg text-sm" 
-                  placeholder="Escribe aquí cualquier nota relevante sobre esta compra..." 
-                 />
-               </div>
-            </div>
+          <!-- Observaciones + Resumen -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <section class="lg:col-span-7 bg-white rounded-[24px] border border-[#E1E4F0] overflow-hidden">
+              <div class="px-5 py-4 border-b border-[#EAECF5] flex items-center gap-3">
+                <div class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+                  <AlignLeft class="w-5 h-5" aria-hidden="true" />
+                </div>
+                <h3 class="m-0 text-[16px] font-extrabold text-[#14153A]">Observaciones</h3>
+              </div>
+              <div class="p-5">
+                <textarea
+                  v-model="notes"
+                  :disabled="readOnly"
+                  rows="4"
+                  class="w-full p-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] disabled:bg-[#F3F5FA] disabled:text-[#54587A] resize-none"
+                  placeholder="Escribe aquí cualquier nota relevante sobre esta compra..."
+                ></textarea>
+              </div>
+            </section>
 
-            <!-- Totales -->
-            <PurchaseTotals :totals="totals" />
+            <div class="lg:col-span-5">
+              <PurchaseTotals :totals="totals" />
+            </div>
           </div>
         </div>
 
-        <!-- Footer del Drawer -->
-        <div class="p-6 border-t border-slate-200 bg-white flex flex-wrap justify-center md:justify-end items-center gap-3">
+        <!-- Pie del Drawer -->
+        <div class="px-6 py-4 border-t border-[#EAECF5] bg-white flex flex-wrap justify-between items-center gap-3">
           <template v-if="currentPurchase?.status === 'draft'">
-            <Button 
-              label="Guardar Borrador" 
-              icon="pi pi-save" 
-              class="bg-indigo-600 text-white hover:bg-indigo-700 border-0 shadow-md py-2 px-6 rounded-xl font-bold"
-              :loading="isSaving" 
-              :disabled="isSaving"
-              @click.prevent="() => savePurchase()" 
-              :pt="{
-                  label: { class: 'text-white' },
-                  icon: { class: 'text-white' }
-              }"
-            />
-            <Button 
-              v-if="currentPurchase.id" 
-              label="Finalizar Compra" 
-              icon="pi pi-check-circle" 
-              severity="success" 
-              class="shadow-md py-2 px-6 rounded-xl font-bold"
-              :loading="isSaving" 
-              :disabled="isSaving"
-              @click.prevent="confirmFinalize" 
-            />
-            <Button 
-              v-if="currentPurchase.id" 
-              icon="pi pi-trash" 
-              severity="danger" 
-              text 
-              rounded
-              :disabled="isSaving"
-              class="hover:bg-red-50"
-              @click.prevent="confirmDeletePurchase" 
-              v-tooltip.top="'Eliminar borrador'"
-            />
+            <div>
+              <button
+                v-if="currentPurchase.id"
+                type="button"
+                :disabled="isSaving"
+                @click.prevent="confirmDeletePurchase"
+                title="Eliminar borrador"
+                aria-label="Eliminar borrador"
+                class="h-[46px] px-4 rounded-full border-0 bg-[#FDE9E3] text-[#9B2C1F] font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90 disabled:opacity-50"
+              >
+                <Trash2 class="w-4 h-4" aria-hidden="true" />
+                <span>Eliminar</span>
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 ml-auto">
+              <button
+                type="button"
+                :disabled="isSaving"
+                @click.prevent="() => savePurchase()"
+                class="h-[48px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#23235B] font-bold text-[14px] cursor-pointer inline-flex items-center gap-2 hover:bg-[#F3F5FA] disabled:opacity-50"
+              >
+                <i v-if="isSaving" class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+                <Save v-else class="w-4 h-4" aria-hidden="true" />
+                <span>Guardar borrador</span>
+              </button>
+
+              <button
+                type="button"
+                :disabled="isSaving"
+                @click.prevent="confirmFinalize"
+                class="h-[48px] px-6 rounded-full border-0 bg-[#7FD8BE] text-[#14153A] font-extrabold text-[14px] cursor-pointer inline-flex items-center gap-2 hover:opacity-90 disabled:opacity-50"
+              >
+                <i v-if="isSaving" class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+                <CheckCircle2 v-else class="w-4 h-4" aria-hidden="true" />
+                <span>Finalizar compra</span>
+              </button>
+            </div>
           </template>
+
           <template v-else>
-            <Button 
-              label="Convertir a Borrador (Editar)" 
-              icon="pi pi-pencil" 
-              severity="warning" 
-              class="shadow-md py-2 px-6 rounded-xl font-bold"
-              @click.prevent="revertToDraft" 
-            />
-            <Button 
-              label="Cerrar" 
-              icon="pi pi-times" 
-              severity="secondary" 
-              variant="outlined"
-              class="py-2 px-6 rounded-xl font-bold"
-              @click.prevent="drawerVisible = false" 
-            />
+            <button
+              type="button"
+              @click.prevent="handlePrint(currentPurchase)"
+              class="h-[46px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#23235B] font-bold text-[14px] cursor-pointer inline-flex items-center gap-2 hover:bg-[#F3F5FA]"
+            >
+              <Printer class="w-4 h-4" aria-hidden="true" />
+              <span>Imprimir</span>
+            </button>
+
+            <div class="flex flex-wrap items-center gap-2.5 ml-auto">
+              <button
+                type="button"
+                @click.prevent="revertToDraft"
+                class="h-[46px] px-5 rounded-full border border-[#F5D0A9] bg-[#FFF1E0] text-[#8A4B00] font-bold text-[14px] cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90"
+              >
+                <Pencil class="w-4 h-4" aria-hidden="true" />
+                <span>Convertir a borrador</span>
+              </button>
+              <button
+                type="button"
+                @click.prevent="drawerVisible = false"
+                class="h-[46px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] cursor-pointer hover:bg-[#F3F5FA]"
+              >
+                Cerrar
+              </button>
+            </div>
           </template>
         </div>
       </div>
@@ -259,7 +469,10 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
+import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/vue-query'
+import { resolveQueryState } from '../composables/useQueryState'
+import QueryBanner from '../components/common/QueryBanner.vue'
+import TableSkeleton from '../components/common/TableSkeleton.vue'
 import { 
   listPurchases, 
   getPurchaseItems, 
@@ -276,43 +489,103 @@ import { useConfirm } from 'primevue/useconfirm'
 import { useBusinessStore } from '../stores/businessStore'
 import { printPurchase } from '../utils/printPurchase'
 
-import Button from 'primevue/button'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import Drawer from 'primevue/drawer'
-import Tag from 'primevue/tag'
-import Textarea from 'primevue/textarea'
-import Select from 'primevue/select'
 import DatePicker from 'primevue/datepicker'
 import ConfirmDialog from 'primevue/confirmdialog'
-import Tooltip from 'primevue/tooltip'
+import {
+  Plus,
+  Search,
+  X,
+  Pencil,
+  Eye,
+  Printer,
+  ShoppingBag,
+  FileText,
+  AlignLeft,
+  Trash2,
+  Save,
+  CheckCircle2
+} from 'lucide-vue-next'
 
-// Nuevos componentes
+// Componentes de compra
 import PurchaseSupplierForm from '../components/purchase/PurchaseSupplierForm.vue'
 import PurchaseItemsTable from '../components/purchase/PurchaseItemsTable.vue'
 import PurchaseTotals from '../components/purchase/PurchaseTotals.vue'
 
 const queryClient = useQueryClient()
 const confirm = useConfirm()
-const vTooltip = Tooltip
 
 // Estados de la lista
 const statusFilter = ref('all')
-const statusOptions = [
-  { label: 'Todas las compras', value: 'all' },
-  { label: 'Sólo Borradores', value: 'draft' },
-  { label: 'Completadas', value: 'completed' }
-]
+const searchQuery = ref('')
 
 // Fetch de compras
-const { data: purchases = [], isLoading } = useQuery({
+const purchasesQuery = useQuery({
   queryKey: ['purchases'],
-  queryFn: () => listPurchases({ limit: 100 })
+  placeholderData: keepPreviousData,
+  queryFn: ({ signal }) => listPurchases({ limit: 100, signal })
+})
+const { data: purchases } = purchasesQuery
+const { isInitialLoading, isRefreshing, isError } = resolveQueryState(purchasesQuery)
+
+const kpiStats = computed(() => {
+  const list = purchases.value || []
+  const now = new Date()
+  const curMonth = now.getMonth()
+  const curYear = now.getFullYear()
+
+  let monthTotal = 0
+  let monthCount = 0
+  let completedCount = 0
+  let completedTotal = 0
+  let draftCount = 0
+  let draftTotal = 0
+  let withInvoiceCount = 0
+
+  for (const p of list) {
+    const tot = Number(p.total || 0)
+    if (p.supplier_invoice_number && String(p.supplier_invoice_number).trim()) {
+      withInvoiceCount++
+    }
+    if (p.status === 'completed') {
+      completedCount++
+      completedTotal += tot
+      const d = new Date(p.completed_at || p.created_at)
+      if (!Number.isNaN(d.getTime()) && d.getMonth() === curMonth && d.getFullYear() === curYear) {
+        monthCount++
+        monthTotal += tot
+      }
+    } else if (p.status === 'draft') {
+      draftCount++
+      draftTotal += tot
+    }
+  }
+
+  return { monthTotal, monthCount, completedCount, completedTotal, draftCount, draftTotal, withInvoiceCount }
 })
 
+const statusFilterPills = computed(() => [
+  { label: `Todas (${(purchases.value || []).length})`, value: 'all' },
+  { label: `Borradores (${kpiStats.value.draftCount})`, value: 'draft' },
+  { label: `Completadas (${kpiStats.value.completedCount})`, value: 'completed' }
+])
+
 const filteredPurchases = computed(() => {
-  if (statusFilter.value === 'all') return purchases.value
-  return purchases.value.filter(p => p.status === statusFilter.value)
+  let list = purchases.value || []
+  if (statusFilter.value !== 'all') {
+    list = list.filter(p => p.status === statusFilter.value)
+  }
+  const q = searchQuery.value.trim().toLowerCase()
+  if (q) {
+    list = list.filter(p =>
+      String(p.number ?? '').toLowerCase().includes(q) ||
+      (p.supplier_name || '').toLowerCase().includes(q) ||
+      (p.supplier_invoice_number || '').toLowerCase().includes(q)
+    )
+  }
+  return list
 })
 
 const businessStore = useBusinessStore()
@@ -322,12 +595,34 @@ const currentPurchase = ref(null)
 const items = ref([])
 const supplier = ref({ name: '', phone: '', email: '' })
 const supplierId = ref(null)
+const supplierInvoiceNumber = ref('')
 const purchaseDate = ref(new Date())
 const notes = ref('')
 const isSaving = ref(false)
 
 const readOnly = computed(() => currentPurchase.value?.status !== 'draft')
 const totals = computed(() => calculatePurchaseTotals(items.value))
+
+// Helpers visuales
+const getInitials = (name) => {
+  const parts = String(name || '?').trim().split(/\s+/)
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0][0] + parts[1][0]).toUpperCase()
+}
+
+const formatShortDate = (iso) => {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return '—'
+  return d.toLocaleDateString('es-NI', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+const formatShortTime = (iso) => {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleTimeString('es-NI', { hour: '2-digit', minute: '2-digit' })
+}
 
 // Funciones
 const statusLabel = (s) => ({
@@ -336,17 +631,18 @@ const statusLabel = (s) => ({
   cancelled: 'Cancelada'
 }[s] || s)
 
-const statusSeverity = (s) => ({
-  draft: 'warn',
-  completed: 'success',
-  cancelled: 'danger'
-}[s] || 'info')
+const statusPillClass = (s) => ({
+  draft: 'bg-[#FFF1E0] text-[#8A4B00]',
+  completed: 'bg-[#E3F6EC] text-[#17714A]',
+  cancelled: 'bg-[#FDE9E3] text-[#9B2C1F]'
+}[s] || 'bg-[#E8EAF8] text-[#23235B]')
 
 const createPurchase = () => {
   currentPurchase.value = { status: 'draft', number: null }
   items.value = []
   supplier.value = { name: '', phone: '', email: '' }
   supplierId.value = null
+  supplierInvoiceNumber.value = ''
   purchaseDate.value = new Date()
   notes.value = ''
   drawerVisible.value = true
@@ -361,6 +657,7 @@ const openPurchase = async (p) => {
       phone: p.supplier_phone || '', 
       email: p.supplier_email || '' 
     }
+    supplierInvoiceNumber.value = p.supplier_invoice_number || ''
     purchaseDate.value = p.completed_at ? new Date(p.completed_at) : (p.created_at ? new Date(p.created_at) : new Date())
     notes.value = p.notes || ''
     drawerVisible.value = true
@@ -400,6 +697,7 @@ const savePurchase = async (options = {}) => {
       supplier_name: supplier.value.name,
       supplier_phone: supplier.value.phone,
       supplier_email: supplier.value.email,
+      supplier_invoice_number: supplierInvoiceNumber.value?.trim() || null,
       created_at: customDateIso,
       notes: notes.value
     })
@@ -519,14 +817,6 @@ onMounted(() => {
   overflow: hidden !important;
   display: flex !important;
   flex-direction: column !important;
-}
-
-.modern-table :deep(.p-datatable-thead > tr > th) {
-  @apply bg-slate-50 text-slate-600 font-bold uppercase text-[11px] tracking-wider;
-}
-
-.modern-table :deep(.p-datatable-tbody > tr > td) {
-  @apply py-4;
 }
 </style>
 

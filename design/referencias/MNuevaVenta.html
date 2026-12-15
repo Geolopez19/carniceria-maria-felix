@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Móvil · Nueva venta</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+a{color:#23235B}
+</style>
+</helmet>
+<div style="width:390px;height:844px;position:relative;overflow:hidden;background:#F3F5FA;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#14153A;font-variant-numeric:tabular-nums">
+  <div style="position:absolute;left:0;right:0;top:0;bottom:112px;overflow:hidden;box-sizing:border-box;padding:16px 16px 0;display:flex;flex-direction:column;gap:14px">
+
+    <div style="display:flex;align-items:center;gap:8px">
+      <a href="MVentas.html" aria-label="Volver a Ventas" style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#14153A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+      <h1 style="flex:1;margin:0;font-size:22px;font-weight:800;letter-spacing:-0.02em">{{title}}</h1>
+    </div>
+
+    <div role="group" aria-label="Tipo de documento" style="display:flex;gap:4px;background:#fff;border:1px solid #E1E4F0;border-radius:999px;padding:4px">
+      <sc-for list="{{kinds}}" as="k" hint-placeholder-count="2">
+        <button type="button" onClick="{{k.pick}}" aria-pressed="{{k.pressed}}" style="flex:1;height:40px;border:0;border-radius:999px;background:{{k.bg}};color:{{k.fg}};font-weight:700;font-size:14px;cursor:pointer">{{k.label}}</button>
+      </sc-for>
+    </div>
+
+    <div style="background:#fff;border:1px solid #E1E4F0;border-radius:20px;padding:12px 14px;display:flex;align-items:center;gap:12px">
+      <div style="flex:0 0 40px;height:40px;border-radius:13px;background:#E8EAF8;color:#23235B;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">PM</div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:2px">
+        <span style="font-size:12px;font-weight:600;color:#54587A">Cliente</span>
+        <span style="font-size:15px;font-weight:800">Pulpería La María</span>
+      </div>
+      <span style="font-size:12px;font-weight:600;color:#54587A;text-align:right">{{dueLabel}}<br><strong style="color:#14153A;font-size:13px">{{dueValue}}</strong></span>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <span style="font-size:16px;font-weight:800">Productos</span>
+      <button type="button" style="height:36px;padding:0 12px;border-radius:999px;border:1px dashed #C9CCEB;background:#fff;color:#23235B;font-weight:700;font-size:13px;cursor:pointer">+ Agregar</button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <sc-for list="{{lines}}" as="l" hint-placeholder-count="3">
+        <div style="background:#fff;border:1px solid #E1E4F0;border-radius:20px;padding:12px 14px;display:flex;align-items:center;gap:10px">
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+            <span style="font-size:15px;font-weight:800">{{l.name}}</span>
+            <span style="font-size:12px;color:#54587A">{{l.price}} c/u · {{l.amount}}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:4px">
+            <button type="button" onClick="{{l.dec}}" aria-label="Quitar uno de {{l.name}}" style="width:44px;height:44px;border:1px solid #E1E4F0;border-radius:14px;background:#fff;color:#14153A;font-size:20px;font-weight:700;cursor:pointer">−</button>
+            <span style="min-width:30px;text-align:center;font-size:16px;font-weight:800">{{l.qty}}</span>
+            <button type="button" onClick="{{l.inc}}" aria-label="Agregar uno de {{l.name}}" style="width:44px;height:44px;border:1px solid #E1E4F0;border-radius:14px;background:#fff;color:#14153A;font-size:20px;font-weight:700;cursor:pointer">+</button>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="background:#fff;border:1px solid #E1E4F0;border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;justify-content:space-between;font-size:14px;color:#43476B"><span>Subtotal</span><span style="font-weight:700;color:#14153A">{{subtotal}}</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:14px;color:#43476B"><span>IVA (15%)</span><span style="font-weight:700;color:#14153A">{{tax}}</span></div>
+    </div>
+  </div>
+
+  <div style="position:absolute;left:0;right:0;bottom:0;height:112px;box-sizing:border-box;padding:14px 16px 24px;background:#fff;border-top:1px solid #E1E4F0;display:flex;align-items:center;gap:14px">
+    <div style="flex:1;display:flex;flex-direction:column;gap:2px">
+      <span style="font-size:12px;font-weight:600;color:#54587A">Total</span>
+      <span style="font-size:24px;font-weight:800;letter-spacing:-0.02em">{{total}}</span>
+    </div>
+    <a href="MVentas.html" style="height:56px;box-sizing:border-box;padding:0 22px;border-radius:999px;background:#7FD8BE;color:#14153A;font-weight:800;font-size:16px;display:flex;align-items:center;text-decoration:none;white-space:nowrap">{{cta}}</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const kind = st.kind || 'factura';
+const base = [
+  { name: 'Arroz 5 lb', price: 95 },
+  { name: 'Aceite 1L', price: 68 },
+  { name: 'Frijol 1 lb', price: 38 }
+];
+const qty = st.qty || [10, 6, 20];
+const money = (n) => 'C$ ' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const setQty = (i, d) => { const q = qty.slice(); q[i] = Math.max(1, q[i] + d); this.setState({ qty: q }); };
+let sub = 0;
+const lines = base.map((b, i) => {
+  const amount = b.price * qty[i];
+  sub += amount;
+  return { name: b.name, qty: qty[i], price: money(b.price), amount: money(amount), inc: () => setQty(i, 1), dec: () => setQty(i, -1) };
+});
+const tax = sub * 0.15;
+const isOffer = kind === 'oferta';
+const kinds = [['factura', 'Factura'], ['oferta', 'Oferta']].map(([id, label]) => ({
+  label: label, pressed: kind === id ? 'true' : 'false',
+  bg: kind === id ? '#23235B' : 'transparent', fg: kind === id ? '#FFFFFF' : '#43476B',
+  pick: () => this.setState({ kind: id })
+}));
+return {
+  kinds: kinds, lines: lines,
+  title: isOffer ? 'Nueva oferta' : 'Nueva venta',
+  dueLabel: isOffer ? 'Válida hasta' : 'Vence',
+  dueValue: isOffer ? '21 nov' : 'Hoy',
+  cta: isOffer ? 'Enviar oferta' : 'Emitir factura',
+  subtotal: money(sub), tax: money(tax), total: money(sub + tax)
+};
+}
+}
+</script>
+</body>
+</html>

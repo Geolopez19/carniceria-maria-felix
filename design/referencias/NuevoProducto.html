@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Agregar producto</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-variant-numeric:tabular-nums;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#14153A;background:#F3F5FA}
+button,input,select{font-family:inherit}
+a{color:#23235B}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:1060px;background:#F3F5FA;font-family:'Plus Jakarta Sans',system-ui,sans-serif">
+  <aside style="flex:0 0 256px;box-sizing:border-box;padding:24px 16px;background:#FFFFFF;display:flex;flex-direction:column;gap:6px;border-right:1px solid #E1E4F0">
+    <div style="display:flex;align-items:center;gap:10px;padding:4px 12px 20px">
+      <img src="../logo/gl-icon.png" alt="GL Solutions" style="width:44px;height:37px;object-fit:contain;display:block">
+      <span style="flex:1;font-size:20px;font-weight:800;letter-spacing:-0.02em">GL Solutions</span>
+    </div>
+    <a href="Main.html" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;color:#43476B;font-weight:600;font-size:15px;text-decoration:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span style="flex:1">Inicio</span></a>
+    <a href="Ventas.html" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;color:#43476B;font-weight:600;font-size:15px;text-decoration:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18l-2 8H6.5L4.5 4H2"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg><span style="flex:1">Ventas</span><span style="min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:#E8EAF8;color:#23235B;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">2</span></a>
+    <a href="Inventario.html" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#23235B;color:#fff;font-weight:700;font-size:15px;text-decoration:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg><span style="flex:1">Inventario</span><span style="min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:#FFF1E0;color:#8A4B00;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">7</span></a>
+    <a href="Compras.html" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;color:#43476B;font-weight:600;font-size:15px;text-decoration:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11L21 7H6"/></svg><span style="flex:1">Compras</span><span style="min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:#E3F6EC;color:#17714A;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">3</span></a>
+    <a href="Proveedores.html" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;color:#43476B;font-weight:600;font-size:15px;text-decoration:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V9l9-5 9 5v12"/><path d="M9 21v-6h6v6"/></svg><span style="flex:1">Proveedores</span></a>
+    <a href="Reportes.html" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;color:#43476B;font-weight:600;font-size:15px;text-decoration:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-8"/><path d="M22 20H2"/></svg><span style="flex:1">Reportes</span></a>
+    <a href="Usuarios.html" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;color:#43476B;font-weight:600;font-size:15px;text-decoration:none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 010 7"/><path d="M18 14.3c2.1.7 3.5 2.6 3.5 5.7"/></svg><span style="flex:1">Usuarios</span></a>
+    <div style="flex:1"></div>
+    <div style="background:#E8EAF8;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:8px">
+      <span style="font-size:14px;font-weight:800;color:#23235B">Tu equipo en línea</span>
+      <div style="display:flex">
+        <div style="width:34px;height:34px;border-radius:50%;background:#B8E0C8;color:#0F4A30;border:2px solid #E8EAF8;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px">AM</div>
+        <div style="width:34px;height:34px;border-radius:50%;background:#C9C6F7;color:#2A2370;border:2px solid #E8EAF8;margin-left:-10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px">LR</div>
+        <div style="width:34px;height:34px;border-radius:50%;background:#F7C6D6;color:#6B1235;border:2px solid #E8EAF8;margin-left:-10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px">SP</div>
+        <div style="width:34px;height:34px;border-radius:50%;background:#fff;color:#23235B;border:2px solid #E8EAF8;margin-left:-10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px">+2</div>
+      </div>
+    </div>
+    <a href="Configuracion.html" aria-label="Configuración de la cuenta" style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:#F3F5FA;margin-top:6px;text-decoration:none;color:#14153A">
+      <div style="width:40px;height:40px;border-radius:50%;background:#F4B740;color:#3A2A00;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px">GE</div>
+      <div style="flex:1;display:flex;flex-direction:column;line-height:1.25"><span style="font-weight:700;font-size:14px">Geovanni</span><span style="font-size:12px;color:#54587A">Administrador</span></div>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#54587A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+    </a>
+  </aside>
+  <main style="flex:999 1 560px;min-width:0;box-sizing:border-box;padding:28px 40px 40px;display:flex;flex-direction:column;gap:24px">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px">
+      <label style="flex:1 1 320px;display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #E1E4F0;border-radius:999px;padding:0 20px;height:50px;box-sizing:border-box">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#54587A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="text" placeholder="Buscar productos, compras, proveedores o personas" aria-label="Buscar en todo el sistema" style="flex:1;min-width:0;border:0;outline:0;background:transparent;font-family:inherit;font-size:15px;color:#14153A">
+        <span style="font-size:12px;font-weight:600;color:#54587A;background:#F3F5FA;border-radius:8px;padding:4px 8px">Ctrl K</span>
+      </label>
+      <a href="Notificaciones.html" aria-label="Notificaciones" style="width:50px;height:50px;box-sizing:border-box;border-radius:50%;border:1px solid #E1E4F0;background:#fff;display:flex;align-items:center;justify-content:center;position:relative">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#14153A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 004 0"/></svg>
+        <span style="position:absolute;top:12px;right:13px;width:9px;height:9px;border-radius:50%;background:#E5484D;border:2px solid #fff"></span>
+      </a>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:#54587A">
+        <a href="Inventario.html" style="text-decoration:none;font-weight:700">Inventario</a>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#54587A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        <span>Agregar producto</span>
+      </div>
+      <h1 style="margin:0;font-size:32px;font-weight:800;letter-spacing:-0.03em">Agregar producto</h1>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+
+      <div style="flex:1.7 1 520px;min-width:0;display:flex;flex-direction:column;gap:20px">
+        <!-- Información general -->
+        <section style="background:#fff;border:1px solid #E1E4F0;border-radius:28px;padding:24px;display:flex;flex-direction:column;gap:18px">
+          <h2 style="margin:0;font-size:20px;font-weight:800;letter-spacing:-0.02em">Información general</h2>
+          <div style="display:flex;flex-wrap:wrap;gap:18px">
+            <div style="flex:2 1 280px;display:flex;flex-direction:column;gap:8px">
+              <label for="np-nombre" style="font-size:14px;font-weight:700">Nombre del producto</label>
+              <input id="np-nombre" type="text" value="{{name}}" onChange="{{setName}}" style="height:54px;box-sizing:border-box;padding:0 16px;border:2px solid #23235B;border-radius:16px;font-size:16px;font-weight:700;color:#14153A;outline:0">
+            </div>
+            <div style="flex:1 1 160px;display:flex;flex-direction:column;gap:8px">
+              <label for="np-codigo" style="font-size:14px;font-weight:700">Código</label>
+              <input id="np-codigo" type="text" value="CAF-400" style="height:54px;box-sizing:border-box;padding:0 16px;border:1px solid #E1E4F0;border-radius:16px;font-size:16px;color:#14153A;outline:0">
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <span id="np-cat" style="font-size:14px;font-weight:700">Categoría</span>
+            <div role="group" aria-labelledby="np-cat" style="display:flex;flex-wrap:wrap;gap:8px">
+              <sc-for list="{{cats}}" as="c" hint-placeholder-count="5">
+                <button type="button" onClick="{{c.pick}}" aria-pressed="{{c.pressed}}" style="min-height:44px;padding:0 18px;border-radius:999px;border:1px solid {{c.border}};background:{{c.bg}};color:{{c.fg}};font-weight:700;font-size:14px;cursor:pointer">{{c.label}}</button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:18px">
+            <div style="flex:1 1 200px;display:flex;flex-direction:column;gap:8px">
+              <label for="np-unidad" style="font-size:14px;font-weight:700">Unidad de medida</label>
+              <select id="np-unidad" style="height:54px;box-sizing:border-box;padding:0 14px;border:1px solid #E1E4F0;border-radius:16px;font-size:16px;color:#14153A;background:#fff;outline:0">
+                <option>Unidad</option><option>Libra</option><option>Litro</option><option>Caja</option>
+              </select>
+            </div>
+            <div style="flex:1 1 200px;display:flex;flex-direction:column;gap:8px">
+              <label for="np-prov" style="font-size:14px;font-weight:700">Proveedor habitual</label>
+              <select id="np-prov" style="height:54px;box-sizing:border-box;padding:0 14px;border:1px solid #E1E4F0;border-radius:16px;font-size:16px;color:#14153A;background:#fff;outline:0">
+                <option>Distribuidora Norte</option><option>Granos del Sur</option><option>Bebidas del Pacífico</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- Precios -->
+        <section style="background:#fff;border:1px solid #E1E4F0;border-radius:28px;padding:24px;display:flex;flex-direction:column;gap:18px">
+          <h2 style="margin:0;font-size:20px;font-weight:800;letter-spacing:-0.02em">Precios</h2>
+          <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end">
+            <div style="flex:1 1 160px;display:flex;flex-direction:column;gap:8px">
+              <label for="np-costo" style="font-size:14px;font-weight:700">Costo</label>
+              <div style="display:flex;align-items:center;gap:8px;height:54px;box-sizing:border-box;padding:0 16px;border:1px solid #E1E4F0;border-radius:16px">
+                <span style="font-size:16px;color:#54587A;font-weight:700">C$</span>
+                <input id="np-costo" type="text" inputmode="decimal" value="{{cost}}" onChange="{{setCost}}" style="flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:16px;color:#14153A">
+              </div>
+            </div>
+            <div style="flex:1 1 160px;display:flex;flex-direction:column;gap:8px">
+              <label for="np-precio" style="font-size:14px;font-weight:700">Precio de venta</label>
+              <div style="display:flex;align-items:center;gap:8px;height:54px;box-sizing:border-box;padding:0 16px;border:1px solid #E1E4F0;border-radius:16px">
+                <span style="font-size:16px;color:#54587A;font-weight:700">C$</span>
+                <input id="np-precio" type="text" inputmode="decimal" value="{{price}}" onChange="{{setPrice}}" style="flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:16px;color:#14153A">
+              </div>
+            </div>
+            <div style="flex:1 1 160px;height:54px;box-sizing:border-box;border-radius:16px;background:{{marginBg}};display:flex;align-items:center;justify-content:space-between;padding:0 16px">
+              <span style="font-size:14px;font-weight:700;color:{{marginFg}}">Margen</span>
+              <span style="font-size:20px;font-weight:800;color:{{marginFg}}">{{margin}}</span>
+            </div>
+          </div>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:4px 0;cursor:pointer">
+            <span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:700">Aplica IVA (15%)</span><span style="font-size:13px;color:#54587A">Se suma al precio en cada factura</span></span>
+            <button type="button" role="switch" aria-checked="{{ivaChecked}}" onClick="{{toggleIva}}" aria-label="Aplica IVA" style="width:56px;height:32px;border-radius:999px;border:0;background:{{ivaBg}};position:relative;cursor:pointer;flex:0 0 56px">
+              <span style="position:absolute;top:4px;left:{{ivaKnob}};width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2)"></span>
+            </button>
+          </label>
+        </section>
+
+        <!-- Existencias -->
+        <section style="background:#fff;border:1px solid #E1E4F0;border-radius:28px;padding:24px;display:flex;flex-direction:column;gap:18px">
+          <h2 style="margin:0;font-size:20px;font-weight:800;letter-spacing:-0.02em">Existencias</h2>
+          <div style="display:flex;flex-wrap:wrap;gap:18px">
+            <div style="flex:1 1 160px;display:flex;flex-direction:column;gap:8px">
+              <label for="np-ini" style="font-size:14px;font-weight:700">Existencia inicial</label>
+              <input id="np-ini" type="text" value="24" style="height:54px;box-sizing:border-box;padding:0 16px;border:1px solid #E1E4F0;border-radius:16px;font-size:16px;color:#14153A;outline:0">
+            </div>
+            <div style="flex:1 1 160px;display:flex;flex-direction:column;gap:8px">
+              <label for="np-min" style="font-size:14px;font-weight:700">Avisarme cuando queden</label>
+              <input id="np-min" type="text" value="6" style="height:54px;box-sizing:border-box;padding:0 16px;border:1px solid #E1E4F0;border-radius:16px;font-size:16px;color:#14153A;outline:0">
+            </div>
+            <div style="flex:1 1 160px;display:flex;flex-direction:column;gap:8px">
+              <label for="np-bodega" style="font-size:14px;font-weight:700">Bodega</label>
+              <select id="np-bodega" style="height:54px;box-sizing:border-box;padding:0 14px;border:1px solid #E1E4F0;border-radius:16px;font-size:16px;color:#14153A;background:#fff;outline:0">
+                <option>Bodega principal</option><option>Tienda</option>
+              </select>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Lateral -->
+      <aside style="flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:20px">
+        <section style="background:#fff;border:1px solid #E1E4F0;border-radius:28px;padding:24px;display:flex;flex-direction:column;gap:14px">
+          <h2 style="margin:0;font-size:18px;font-weight:800;letter-spacing:-0.02em">Foto del producto</h2>
+          <button type="button" style="height:200px;border-radius:22px;border:2px dashed #C9CCEB;background:#F3F5FA;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;cursor:pointer;color:#43476B">
+            <span style="width:56px;height:56px;border-radius:18px;background:#E8EAF8;display:flex;align-items:center;justify-content:center">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#23235B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/></svg>
+            </span>
+            <span style="font-size:15px;font-weight:700">Arrastra una foto o haz clic</span>
+            <span style="font-size:13px;color:#54587A">PNG o JPG, hasta 5 MB</span>
+          </button>
+        </section>
+
+        <section style="background:#fff;border:1px solid #E1E4F0;border-radius:28px;padding:24px;display:flex;flex-direction:column;gap:14px">
+          <h2 style="margin:0;font-size:18px;font-weight:800;letter-spacing:-0.02em">Así se verá en tu inventario</h2>
+          <div style="border:1px solid #EAECF5;border-radius:20px;padding:16px;display:flex;align-items:center;gap:12px">
+            <div style="flex:0 0 44px;height:44px;border-radius:14px;background:#E8EAF8;display:flex;align-items:center;justify-content:center">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#23235B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg>
+            </div>
+            <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
+              <div style="display:flex;justify-content:space-between;gap:10px"><span style="font-size:15px;font-weight:800">{{previewName}}</span><span style="font-size:15px;font-weight:800">C$ {{price}}</span></div>
+              <div style="display:flex;align-items:center;gap:10px"><span style="font-size:12px;color:#54587A;white-space:nowrap">24 en stock</span><div style="flex:1;height:8px;border-radius:4px;background:#E4E7F2"><div style="width:60%;height:8px;border-radius:4px;background:#17714A"></div></div></div>
+            </div>
+          </div>
+        </section>
+
+        <a href="Inventario.html" style="height:56px;box-sizing:border-box;border-radius:999px;background:#7FD8BE;color:#14153A;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;text-decoration:none">Guardar producto</a>
+        <div style="display:flex;gap:10px">
+          <button type="button" style="flex:1;height:48px;border-radius:999px;border:1px solid #E1E4F0;background:#fff;color:#14153A;font-weight:700;font-size:15px;cursor:pointer">Guardar y agregar otro</button>
+          <a href="Inventario.html" style="flex:0 0 120px;height:48px;box-sizing:border-box;border-radius:999px;color:#43476B;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;text-decoration:none">Cancelar</a>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1060}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const name = st.name === undefined ? 'Café molido 400 g' : st.name;
+const cost = st.cost === undefined ? '96' : st.cost;
+const price = st.price === undefined ? '125' : st.price;
+const cat = st.cat === undefined ? 0 : st.cat;
+const iva = st.iva === undefined ? true : st.iva;
+const c = parseFloat(String(cost).replace(',', '.'));
+const p = parseFloat(String(price).replace(',', '.'));
+const ok = isFinite(c) && isFinite(p) && p > 0;
+const m = ok ? ((p - c) / p) * 100 : 0;
+const healthy = ok && m >= 15;
+const cats = ['Abarrotes', 'Granos', 'Bebidas', 'Lácteos', 'Limpieza'].map((label, i) => ({
+  label: label, pressed: cat === i ? 'true' : 'false',
+  bg: cat === i ? '#23235B' : '#FFFFFF', fg: cat === i ? '#FFFFFF' : '#43476B',
+  border: cat === i ? '#23235B' : '#E1E4F0',
+  pick: () => this.setState({ cat: i })
+}));
+return {
+  name: name, cost: cost, price: price, cats: cats,
+  previewName: name || 'Nombre del producto',
+  margin: ok ? m.toFixed(1) + '%' : '—',
+  marginBg: healthy ? '#E3F6EC' : '#FFF1E0',
+  marginFg: healthy ? '#17714A' : '#8A4B00',
+  ivaChecked: iva ? 'true' : 'false',
+  ivaBg: iva ? '#23235B' : '#C9CCEB',
+  ivaKnob: iva ? '28px' : '4px',
+  toggleIva: () => this.setState({ iva: !iva }),
+  setName: (e) => this.setState({ name: e.target.value }),
+  setCost: (e) => this.setState({ cost: e.target.value }),
+  setPrice: (e) => this.setState({ price: e.target.value })
+};
+}
+}
+</script>
+</body>
+</html>

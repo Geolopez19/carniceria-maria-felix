@@ -7,12 +7,15 @@ export async function getProductos({
   ascending = false,
   limit = null,
   offset = 0,
-  categoria = null
+  categoria = null,
+  fields = '*',
+  withCount = true,
+  signal = null
 } = {}) {
   const supabase = getActiveSupabase()
   let query = supabase
     .from('productos')
-    .select('*', { count: 'exact' })
+    .select(fields, withCount ? { count: 'exact' } : undefined)
 
   if (search && search.trim()) {
     const s = search.trim().replace(/"/g, '')
@@ -29,16 +32,66 @@ export async function getProductos({
     query = query.range(offset, offset + limit - 1)
   }
 
+  if (signal && typeof query.abortSignal === 'function') {
+    query = query.abortSignal(signal)
+  }
+
   const { data, error, count } = await query
 
   if (error) {
-    console.error('❌ Error al obtener productos:', error.message)
+    if (error.name !== 'AbortError' && !String(error.message).includes('AbortError')) {
+      console.error('❌ Error al obtener productos:', error.message)
+    }
     throw error
   }
 
   return {
     data: data || [],
-    total: count || 0
+    total: count ?? (data?.length || 0)
+  }
+}
+
+export async function getInventarioResumen(lowStockThreshold = 10, signal = null) {
+  const supabase = getActiveSupabase()
+  let query = supabase
+    .from('productos')
+    .select('categoria, stock, precio, costo', { count: 'exact' })
+
+  if (signal && typeof query.abortSignal === 'function') {
+    query = query.abortSignal(signal)
+  }
+
+  const { data, error, count } = await query
+
+  if (error) {
+    console.error('❌ Error al obtener métricas de inventario:', error.message)
+    throw error
+  }
+
+  const rows = data || []
+  let rawStock = 0
+  let valorTotal = 0
+  let inversionTotal = 0
+  let bajoStock = 0
+  const categoriasSet = new Set()
+
+  for (const p of rows) {
+    const stock = Number(p.stock || 0)
+    rawStock += stock
+    valorTotal += Number(p.precio || 0) * stock
+    inversionTotal += Number(p.costo || 0) * stock
+    if (stock < lowStockThreshold) bajoStock += 1
+    if (p.categoria) categoriasSet.add(p.categoria)
+  }
+
+  return {
+    totalProductos: count ?? rows.length,
+    stockTotal: Math.round(rawStock * 100) / 100,
+    valorTotal,
+    inversionTotal,
+    gananciaProyectada: valorTotal - inversionTotal,
+    bajoStock,
+    categorias: Array.from(categoriasSet).sort()
   }
 }
 

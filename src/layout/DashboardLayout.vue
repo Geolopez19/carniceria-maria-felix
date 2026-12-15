@@ -1,21 +1,21 @@
 <template>
-  <div class="min-h-screen bg-[#F3F3F3] flex relative pb-16 lg:pb-0">
+  <div class="min-h-screen bg-[#F3F5FA] text-[#14153A] flex relative pb-16 lg:pb-0">
     <Sidebar :isCollapsed="isCollapsed" class="hidden lg:flex" @toggle="toggleSidebar" />
     <div 
       class="flex-1 flex flex-col min-h-screen transition-all duration-200 ease-in-out w-full max-w-full overflow-x-hidden"
-      :class="isCollapsed ? 'lg:ml-16' : 'lg:ml-[248px]'"
+      :class="isCollapsed ? 'lg:ml-16' : 'lg:ml-[256px]'"
     >
-      <!-- Encabezado: marca · selector de negocio · usuario (diseño 5c) -->
-      <header class="topbar h-[52px] px-3 lg:px-5 flex items-center gap-3 lg:gap-4 sticky top-0 z-30">
-        <Package class="w-5 h-5 lg:hidden text-[#0B6BCB] flex-shrink-0" />
-        <span class="text-[15px] font-bold truncate">
+      <!-- Encabezado GL Solutions · Noche y Menta -->
+      <header class="bg-[#FFFFFF] border-b border-[#E1E4F0] h-[64px] px-4 lg:px-8 flex items-center gap-3 lg:gap-4 sticky top-0 z-30">
+        <Package class="w-5 h-5 lg:hidden text-[#23235B] flex-shrink-0" />
+        <span class="text-[15px] font-extrabold text-[#14153A] truncate">
           <span class="lg:hidden">{{ companyStore.currentCompany.shortName }}</span>
           <span class="hidden lg:inline">{{ companyStore.currentCompany.name }}</span>
         </span>
 
         <template v-if="companyStore.authorizedCompaniesList.length > 1">
-          <span class="hidden sm:block w-px h-5 bg-[#E5E5E5] flex-shrink-0"></span>
-          <div role="tablist" aria-label="Negocio" class="biz-tabs">
+          <span class="hidden sm:block w-px h-5 bg-[#E1E4F0] flex-shrink-0"></span>
+          <div role="tablist" aria-label="Negocio" class="inline-flex items-center p-1 rounded-full bg-[#F3F5FA] border border-[#E1E4F0]">
             <button
               type="button"
               role="tab"
@@ -23,8 +23,8 @@
               :key="c.id"
               :aria-selected="companyStore.activeCompanyId === c.id"
               @click="companyStore.setCompany(c.id)"
-              class="biz-tab"
-              :class="{ 'biz-tab-active': companyStore.activeCompanyId === c.id }"
+              class="px-3.5 py-1.5 rounded-full text-[13px] font-bold transition-colors cursor-pointer border-0"
+              :class="companyStore.activeCompanyId === c.id ? 'bg-[#23235B] text-white' : 'bg-transparent text-[#43476B] hover:text-[#14153A]'"
               :title="`Cambiar a ${c.name}`"
             >
               {{ c.id === 'mototech' ? 'MotoTech' : 'Carnicería' }}
@@ -32,19 +32,19 @@
           </div>
         </template>
 
-        <div class="ml-auto flex items-center gap-2.5 pl-2.5">
+        <div class="ml-auto flex items-center gap-3 pl-2.5">
           <div class="text-right hidden sm:flex flex-col items-end">
-            <span class="text-[13px] font-semibold leading-tight">{{ displayName }}</span>
-            <span class="text-[11px] text-[#5C5C5C] capitalize">{{ userRole }}</span>
+            <span class="text-[14px] font-bold text-[#14153A] leading-tight">{{ displayName }}</span>
+            <span class="text-[12px] text-[#54587A] capitalize">{{ userRole }}</span>
           </div>
-          <div class="w-8 h-8 rounded-full bg-[#0B6BCB] text-white flex items-center justify-center font-bold text-[13px] flex-shrink-0">
+          <div class="w-10 h-10 rounded-full bg-[#F4B740] text-[#3A2A00] flex items-center justify-center font-extrabold text-[14px] flex-shrink-0">
             {{ userInitial }}
           </div>
         </div>
       </header>
 
       <!-- Main Content -->
-      <main class="flex-1 p-2 sm:p-4 lg:p-6 w-full overflow-x-hidden">
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 w-full overflow-x-hidden">
         <router-view />
       </main>
     </div>
@@ -58,47 +58,25 @@
 import { ref, onMounted, computed } from 'vue'
 import Sidebar from '../components/Sidebar.vue'
 import MobileNav from '../components/MobileNav.vue'
-import { supabase } from '../lib/supabaseClient'
-import { getUserByAuthId } from '../services/usuarios'
 import { Package } from 'lucide-vue-next'
 import { useCompanyStore } from '../stores/companyStore'
 
 const companyStore = useCompanyStore()
-const user = ref(null)
-const userProfile = ref(null)
 const isCollapsed = ref(false)
 
 const toggleSidebar = () => {
   isCollapsed.value = !isCollapsed.value
 }
 
-const isLoadingProfile = ref(true)
-
-onMounted(async () => {
-  try {
-    const { data: { session } } = await supabase.auth.getSession()
-    const authUser = session?.user
-    user.value = authUser
-    
-    if (authUser) {
-      userProfile.value = await getUserByAuthId(authUser.id)
-    }
-  } catch (e) {
-    console.error('Error fetching user profile:', e)
-  } finally {
-    isLoadingProfile.value = false
+onMounted(() => {
+  if (!companyStore.userProfile && companyStore.session?.user) {
+    companyStore.loadAuthorizedCompanies({ knownSession: companyStore.session })
   }
 })
 
-const displayName = computed(() => {
-  if (isLoadingProfile.value) return '...' // Or return '' to show nothing while loading
-  if (userProfile.value?.nombre) return userProfile.value.nombre
-  return user.value?.email || '...'
-})
-
-const userEmail = computed(() => user.value?.email || '...')
-const userInitial = computed(() => user.value?.email?.[0].toUpperCase() || '?')
-const userRole = computed(() => user.value?.user_metadata?.rol || 'Usuario')
+const displayName = computed(() => companyStore.displayName)
+const userInitial = computed(() => companyStore.userInitial)
+const userRole = computed(() => companyStore.userRole)
 </script>
 
 <style scoped>

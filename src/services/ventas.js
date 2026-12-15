@@ -3,9 +3,43 @@ import { registrarMovimiento } from './inventarioMovimientos'
 
 export async function listOffers(options = {}) {
   const supabase = getActiveSupabase()
-  const { limit = 50, offset = 0 } = typeof options === 'number' ? { limit: options } : options
-  const { data, error } = await supabase.from('sales_orders').select('*').order('created_at', { ascending: false }).range(offset, offset + limit - 1)
+  const {
+    limit = 50,
+    offset = 0,
+    statuses = null,
+    search = '',
+    withCount = false,
+    signal = null
+  } = typeof options === 'number' ? { limit: options } : options
+
+  let query = supabase
+    .from('sales_orders')
+    .select('*', withCount ? { count: 'exact' } : undefined)
+
+  if (Array.isArray(statuses) && statuses.length > 0) {
+    query = query.in('status', statuses)
+  }
+
+  if (search && search.trim()) {
+    const s = search.trim().replace(/"/g, '')
+    const num = Number(s)
+    if (!Number.isNaN(num) && Number.isInteger(num) && s === String(num)) {
+      query = query.or(`customer_name.ilike."%${s}%",invoice_number.eq.${num}`)
+    } else {
+      query = query.ilike('customer_name', `%${s}%`)
+    }
+  }
+
+  query = query.order('created_at', { ascending: false }).range(offset, offset + limit - 1)
+  if (signal && typeof query.abortSignal === 'function') {
+    query = query.abortSignal(signal)
+  }
+
+  const { data, error, count } = await query
   if (error) throw error
+  if (withCount) {
+    return { data: data || [], total: count ?? (data?.length || 0) }
+  }
   return data || []
 }
 
@@ -73,27 +107,17 @@ export async function deleteItem(itemId) {
 
 export async function deleteOrderItemsNotInList(orderId, activeItemIds = []) {
   const supabase = getActiveSupabase()
-  // Si no hay ítems activos, se eliminan todos los de la orden
   if (!activeItemIds || activeItemIds.length === 0) {
     const { error } = await supabase.from('sales_order_items').delete().eq('order_id', orderId)
     if (error) throw error
     return
   }
-  // Filtrar ítems que no estén en la lista de IDs activos
-  const { data: currentItems, error: fetchErr } = await supabase
+  const { error } = await supabase
     .from('sales_order_items')
-    .select('id')
+    .delete()
     .eq('order_id', orderId)
-  if (fetchErr) throw fetchErr
-
-  const toDelete = (currentItems || []).filter(ci => !activeItemIds.includes(ci.id)).map(ci => ci.id)
-  if (toDelete.length > 0) {
-    const { error: delErr } = await supabase
-      .from('sales_order_items')
-      .delete()
-      .in('id', toDelete)
-    if (delErr) throw delErr
-  }
+    .not('id', 'in', `(${activeItemIds.map(id => `"${id}"`).join(',')})`)
+  if (error) throw error
 }
 
 export async function deleteOrder(orderId) {

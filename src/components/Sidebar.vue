@@ -1,10 +1,10 @@
 <template>
   <!-- Menú lateral claro (diseño Plan Separe 5a) -->
   <aside
-    class="sb flex flex-col h-screen fixed left-0 top-0 z-50 transition-all duration-200 ease-in-out"
+    class="sb bg-white border-r border-[#E1E4F0] flex flex-col h-screen fixed left-0 top-0 z-50 transition-all duration-200 ease-in-out"
     :class="[
-      isCollapsed ? 'lg:w-16' : 'lg:w-[248px]',
-      isMobileOpen ? 'translate-x-0 w-[248px]' : '-translate-x-full lg:translate-x-0'
+      isCollapsed ? 'lg:w-16' : 'lg:w-[256px]',
+      isMobileOpen ? 'translate-x-0 w-[256px]' : '-translate-x-full lg:translate-x-0'
     ]"
   >
     <!-- Marca -->
@@ -65,6 +65,7 @@
 
 <script setup>
 import {
+  Home,
   Package,
   ShoppingCart,
   Truck,
@@ -120,6 +121,7 @@ const navigation = computed(() => {
     {
       title: null,
       items: [
+        { name: 'Inicio', path: '/inicio', icon: Home },
         { name: 'Inventario', path: '/inventario', icon: Package },
         { name: 'Compras', path: '/compras', icon: Truck },
       ]
@@ -146,36 +148,35 @@ const handleLogout = async () => {
 
 <style scoped>
 .sb {
-  background: #fff;
-  border-right: 1px solid #E5E5E5;
-  font: 13px/1.4 "Barlow", system-ui, sans-serif;
-  color: #181818;
+  background: #FFFFFF;
+  border-right: 1px solid #E1E4F0;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  color: #14153A;
 }
-.sb-muted { color: #5C5C5C; }
-.sb-brand { height: 60px; padding: 0 14px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #E5E5E5; flex: none; }
-.sb-logo { width: 34px; height: 34px; flex: none; border-radius: 4px; background: #0B6BCB; color: #fff; display: flex; align-items: center; justify-content: center; }
+.sb-muted { color: #54587A; }
+.sb-brand { height: 64px; padding: 0 16px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #EAECF5; flex: none; }
+.sb-logo { width: 38px; height: 38px; flex: none; border-radius: 12px; background: #23235B; color: #7FD8BE; display: flex; align-items: center; justify-content: center; }
 .sb-toggle {
-  position: absolute; top: 46px; right: -12px; width: 24px; height: 24px; border-radius: 50%;
-  border: 1px solid #C9C9C9; background: #fff; color: #5C5C5C; align-items: center; justify-content: center;
-  cursor: pointer; box-shadow: 0 1px 2px rgba(0, 0, 0, .1); z-index: 2;
+  position: absolute; top: 50px; right: -12px; width: 24px; height: 24px; border-radius: 50%;
+  border: 1px solid #E1E4F0; background: #FFFFFF; color: #54587A; align-items: center; justify-content: center;
+  cursor: pointer; z-index: 2;
 }
-.sb-toggle:hover { color: #0B6BCB; border-color: #0B6BCB; }
-.sb-group { padding: 14px 10px 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #706E6B; white-space: nowrap; }
-.sb-rule { height: 1px; margin: 10px 8px; background: #E5E5E5; flex: none; }
+.sb-toggle:hover { color: #23235B; border-color: #23235B; }
+.sb-group { padding: 14px 14px 6px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #54587A; white-space: nowrap; }
+.sb-rule { height: 1px; margin: 10px 12px; background: #EAECF5; flex: none; }
 .sb-item {
-  position: relative; height: 36px; padding: 0 10px; display: flex; align-items: center; gap: 10px; flex: none;
-  border-radius: 4px; color: #3E3E3C; font-weight: 500; text-decoration: none; white-space: nowrap;
+  position: relative; height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 12px; flex: none;
+  border-radius: 16px; color: #43476B; font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap;
 }
-.sb-item:hover { background: #F3F3F3; }
-.sb-ic { color: #706E6B; }
-.sb-bar { position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 2px 2px 0; background: transparent; }
-.sb-item-active, .sb-item-active:hover { background: #E3EEFA; color: #0B6BCB; font-weight: 600; }
-.sb-item-active .sb-ic { color: #0B6BCB; }
-.sb-item-active .sb-bar { background: #0B6BCB; }
-.sb-item:focus-visible, .sb-logout:focus-visible, .sb-toggle:focus-visible { outline: 2px solid #0B6BCB; outline-offset: -2px; }
+.sb-item:hover { background: #F3F5FA; color: #14153A; }
+.sb-ic { color: #54587A; }
+.sb-bar { display: none; }
+.sb-item-active, .sb-item-active:hover { background: #23235B; color: #FFFFFF; font-weight: 700; }
+.sb-item-active .sb-ic { color: #7FD8BE; }
+.sb-item:focus-visible, .sb-logout:focus-visible, .sb-toggle:focus-visible { outline: 2px solid #23235B; outline-offset: -2px; }
 .sb-logout {
-  width: 100%; height: 36px; padding: 0 10px; display: flex; align-items: center; gap: 10px;
-  border: 0; border-radius: 4px; background: transparent; color: #3E3E3C; font: 500 13px "Barlow", system-ui, sans-serif; cursor: pointer;
+  width: 100%; height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 12px;
+  border: 0; border-radius: 16px; background: transparent; color: #43476B; font-size: 15px; font-weight: 600; cursor: pointer;
 }
-.sb-logout:hover { background: #FDECEA; color: #BA0517; }
+.sb-logout:hover { background: #FDE9E3; color: #9B2C1F; }
 </style>

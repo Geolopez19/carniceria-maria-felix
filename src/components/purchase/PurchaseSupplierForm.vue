@@ -1,242 +1,227 @@
 <template>
-  <div class="bg-white rounded-xl shadow-md border border-indigo-200 overflow-hidden">
-    <div class="bg-gradient-to-r from-indigo-50 via-blue-50 to-cyan-50 px-5 py-3 flex justify-between items-center border-b border-indigo-200">
-      <div class="flex items-center gap-2">
-        <div class="bg-indigo-100 p-1.5 rounded-md">
-          <i class="pi pi-truck text-indigo-600 text-lg"></i>
+  <section class="bg-white rounded-[24px] border border-[#E1E4F0] overflow-hidden tabular-nums">
+    <div class="px-5 py-4 border-b border-[#EAECF5] flex flex-wrap justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+          <Building2 class="w-5 h-5" aria-hidden="true" />
         </div>
-        <h3 class="text-lg font-bold text-slate-800">Información del Proveedor</h3>
+        <div>
+          <h3 class="m-0 text-[16px] font-extrabold text-[#14153A]">Información del proveedor</h3>
+          <p class="m-0 text-[12px] text-[#54587A]">Selecciona un proveedor o escribe sus datos</p>
+        </div>
       </div>
-      <Button
-        type="button"
+
+      <button
         v-if="!readOnly"
-        label="Buscar"
-        icon="pi pi-search"
-        size="small"
+        type="button"
         @click.prevent="showSupplierModal = true"
-        class="bg-indigo-600 text-white hover:bg-indigo-700 border-0 shadow-sm text-sm"
-        :pt="{
-            label: { class: 'text-white' },
-            icon: { class: 'text-white' }
-        }"
-      />
+        class="h-[40px] px-4 rounded-full border-0 bg-[#23235B] text-white font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+      >
+        <Search class="w-3.5 h-3.5" aria-hidden="true" />
+        <span>Buscar proveedor</span>
+      </button>
     </div>
-    <div class="p-4 bg-white">
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
-        <div class="flex flex-col gap-2">
-          <label class="text-xs font-bold text-indigo-600 flex items-center gap-1.5 uppercase tracking-wider">
-            <i class="pi pi-briefcase text-xs"></i>
-            Nombre / Empresa
-          </label>
-          <InputText
-            v-model="internalSupplier.name"
-            :disabled="readOnly"
-            placeholder="Nombre del proveedor"
-            class="p-2 text-sm w-full border-slate-200 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg"
-            @input="emit('update:modelValue', internalSupplier)"
-          />
-        </div>
-        <div class="flex flex-col gap-2">
-          <label class="text-xs font-bold text-indigo-600 flex items-center gap-1.5 uppercase tracking-wider">
-            <i class="pi pi-phone text-xs"></i>
-            Teléfono
-          </label>
-          <InputText
-            v-model="internalSupplier.phone"
-            :disabled="readOnly"
-            placeholder="Teléfono"
-            class="p-2 text-sm w-full border-slate-200 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg"
-            @input="emit('update:modelValue', internalSupplier)"
-          />
-        </div>
-        <div class="flex flex-col gap-2">
-          <label class="text-xs font-bold text-indigo-600 flex items-center gap-1.5 uppercase tracking-wider">
-            <i class="pi pi-envelope text-xs"></i>
-            Correo Electrónico
-          </label>
-          <InputText
-            v-model="internalSupplier.email"
-            :disabled="readOnly"
-            placeholder="Email"
-            class="p-2 text-sm w-full border-slate-200 focus:border-indigo-500 focus:ring-indigo-500 rounded-lg"
-            @input="emit('update:modelValue', internalSupplier)"
-          />
-        </div>
+
+    <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="flex flex-col gap-1.5">
+        <label for="prov_name" class="text-[13px] font-bold text-[#14153A]">Nombre / Empresa *</label>
+        <input
+          id="prov_name"
+          v-model="internalSupplier.name"
+          :disabled="readOnly"
+          type="text"
+          placeholder="Nombre del proveedor"
+          class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] font-semibold text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] disabled:bg-[#F3F5FA] disabled:text-[#54587A]"
+          @input="emit('update:modelValue', internalSupplier)"
+        />
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="prov_phone" class="text-[13px] font-bold text-[#14153A]">Teléfono</label>
+        <input
+          id="prov_phone"
+          v-model="internalSupplier.phone"
+          :disabled="readOnly"
+          type="text"
+          placeholder="8888-8888"
+          class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] disabled:bg-[#F3F5FA] disabled:text-[#54587A]"
+          @input="emit('update:modelValue', internalSupplier)"
+        />
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="prov_email" class="text-[13px] font-bold text-[#14153A]">Correo electrónico</label>
+        <input
+          id="prov_email"
+          v-model="internalSupplier.email"
+          :disabled="readOnly"
+          type="email"
+          placeholder="contacto@proveedor.com"
+          class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] disabled:bg-[#F3F5FA] disabled:text-[#54587A]"
+          @input="emit('update:modelValue', internalSupplier)"
+        />
       </div>
     </div>
 
-    <!-- Modal de Búsqueda -->
+    <!-- Modal de búsqueda de proveedores GL -->
     <Dialog
       v-model:visible="showSupplierModal"
+      :showHeader="false"
       modal
-      class="w-full max-w-3xl modern-dialog"
+      class="w-full max-w-[94vw] md:max-w-2xl gl-dialog gl-dialog-flush"
       :dismissableMask="true"
-      :pt="{
-        header: { class: 'py-4 px-5 bg-gradient-to-r from-indigo-600 to-blue-600 border-b border-indigo-500' },
-        content: { class: 'p-0' },
-      }"
     >
-      <template #header>
-        <div class="flex items-center gap-3 flex-1 overflow-hidden pr-2">
-            <div class="hidden sm:block bg-white/20 p-2 rounded-lg backdrop-blur-sm border border-white/20 shrink-0">
-                <i class="pi pi-truck text-white text-xl"></i>
+      <div class="flex flex-col flex-1 min-h-0 overflow-hidden bg-white text-[#14153A] tabular-nums">
+        <div class="shrink-0 px-5 py-4 border-b border-[#EAECF5] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+              <Building2 class="w-5 h-5" aria-hidden="true" />
             </div>
-            <div class="flex flex-col min-w-0">
-                <h3 class="text-base sm:text-xl font-bold text-white truncate">Proveedores</h3>
-                <p class="text-[11px] sm:text-sm text-indigo-100 truncate">Busca por nombre o RUC</p>
+            <div class="min-w-0">
+              <h3 class="m-0 text-[18px] font-extrabold text-[#14153A] truncate">Proveedores</h3>
+              <p class="m-0 text-[12px] text-[#54587A] truncate">Busca por nombre o número RUC</p>
             </div>
-            <Button 
-                label="Nuevo" 
-                icon="pi pi-plus" 
-                class="ml-auto shrink-0 bg-white text-indigo-600 border-white hover:bg-slate-100 font-bold"
-                size="small"
-                @click="openCreateModal"
-            />
-        </div>
-      </template>
+          </div>
 
-      <div class="space-y-4 pt-4">
-        <div class="px-4">
-          <IconField iconPosition="left" class="w-full">
-            <InputIcon class="pi pi-search text-indigo-500 z-10" />
-            <InputText
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              @click="openCreateModal"
+              class="h-[40px] px-4 rounded-full border-0 bg-[#23235B] text-white font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <Plus class="w-4 h-4" aria-hidden="true" />
+              <span>Nuevo</span>
+            </button>
+            <button
+              type="button"
+              @click="showSupplierModal = false"
+              aria-label="Cerrar"
+              class="w-10 h-10 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] hover:bg-[#F3F5FA] flex items-center justify-center cursor-pointer"
+            >
+              <X class="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div class="flex-1 min-h-0 overflow-y-auto p-5 flex flex-col gap-4">
+          <label class="flex items-center gap-2.5 bg-[#F3F5FA] border border-[#E1E4F0] rounded-full px-4 h-[48px]">
+            <Search class="w-4 h-4 text-[#54587A] shrink-0" aria-hidden="true" />
+            <input
               v-model="supplierSearchText"
+              type="text"
               placeholder="Buscar proveedor... (ej: Distribuidora, 8888-8888)"
-              class="w-full pl-10 py-3 text-lg bg-indigo-50/50 border-0 ring-1 ring-indigo-100 focus:ring-2 focus:ring-indigo-500 rounded-xl transition-all shadow-sm"
+              class="flex-1 min-w-0 border-0 outline-none bg-transparent text-[14px] text-[#14153A]"
               @input="onSupplierSearch"
               autofocus
             />
-          </IconField>
-        </div>
+          </label>
 
-        <div v-if="foundSuppliers.length > 0" class="bg-white border-y border-slate-200 overflow-hidden">
-          <Listbox
-            :options="foundSuppliers"
-            optionLabel="name"
-            class="w-full max-h-[50vh] overflow-auto custom-scrollbar"
-            @change="selectSupplier"
-            listStyle="padding: 0"
-            :pt="{
-              item: { class: 'p-0 border-0 focus:bg-transparent w-full' },
-              list: { class: 'p-0 w-full' },
-            }"
-          >
-            <template #option="{ option, selected }">
-              <div
-                class="w-full p-4 sm:p-5 px-4 sm:px-6 transition-all duration-200 cursor-pointer border-b border-slate-100 last:border-0 group border-l-4"
-                :class="[
-                  selected ? 'bg-indigo-50 border-l-indigo-500' : 'bg-white hover:bg-slate-50 border-l-transparent',
-                ]"
-              >
-                <div class="flex items-center gap-3 sm:gap-4 w-full">
-                  <div class="bg-indigo-100 text-indigo-600 w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg shadow-sm group-hover:scale-110 transition-transform shrink-0">
-                    {{ option.name.charAt(0).toUpperCase() }}
-                  </div>
-                  <div class="flex-1 min-w-0">
-                    <div class="font-bold text-slate-800 text-base sm:text-lg group-hover:text-indigo-700 transition-colors truncate">
-                      {{ option.name }}
-                    </div>
-                    <div class="text-xs sm:text-sm text-slate-500 flex flex-wrap gap-x-3 sm:gap-x-6 gap-y-1 mt-1">
-                      <span v-if="option.phone" class="flex items-center gap-1"
-                        ><i class="pi pi-phone text-indigo-400 text-[10px] sm:text-xs"></i> <span class="truncate">{{ option.phone }}</span></span
-                      >
-                      <span v-if="option.email" class="flex items-center gap-1"
-                        ><i class="pi pi-envelope text-indigo-400 text-[10px] sm:text-xs"></i> <span class="truncate">{{ option.email }}</span></span
-                      >
-                      <span v-if="option.ruc" class="flex items-center gap-1"
-                        ><i class="pi pi-id-card text-indigo-400 text-[10px] sm:text-xs"></i> <span class="truncate">{{ option.ruc }}</span></span
-                      >
-                    </div>
-                  </div>
-                  <i class="pi pi-chevron-right text-slate-300 group-hover:text-indigo-500 transition-colors shrink-0 hidden sm:block"></i>
+          <div v-if="foundSuppliers.length > 0" class="border border-[#EAECF5] rounded-[20px] overflow-hidden divide-y divide-[#EAECF5]">
+            <button
+              v-for="option in foundSuppliers"
+              :key="option.id"
+              type="button"
+              @click="selectSupplier(option)"
+              class="w-full p-4 bg-white hover:bg-[#F3F5FA] border-0 text-left cursor-pointer flex items-center gap-3.5 transition-colors"
+            >
+              <div class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] font-extrabold text-[14px] flex items-center justify-center shrink-0">
+                {{ option.name.charAt(0).toUpperCase() }}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="font-extrabold text-[15px] text-[#14153A] truncate">{{ option.name }}</div>
+                <div class="text-[12px] text-[#54587A] flex flex-wrap gap-x-4 gap-y-0.5 mt-0.5">
+                  <span v-if="option.phone">{{ option.phone }}</span>
+                  <span v-if="option.email">{{ option.email }}</span>
+                  <span v-if="option.ruc">RUC: {{ option.ruc }}</span>
                 </div>
               </div>
-            </template>
-          </Listbox>
-        </div>
-
-        <div v-else-if="supplierSearchText.length >= 2" class="flex flex-col items-center justify-center py-12 text-center">
-            <div class="bg-slate-100 p-4 rounded-full mb-3">
-                <i class="pi pi-search-minus text-4xl text-slate-400"></i>
-            </div>
-            <p class="text-lg font-medium text-slate-600">No encontramos coincidencias</p>
-            <p class="text-slate-400 mb-4">Intenta con otro nombre o crea uno nuevo</p>
-            <Button 
-                label="Crear Nuevo Proveedor" 
-                icon="pi pi-plus" 
-                class="bg-indigo-600 border-indigo-600" 
-                @click="openCreateModal"
-            />
-        </div>
-
-        <div v-else class="flex flex-col items-center justify-center py-12 text-center">
-          <div class="bg-indigo-50 p-4 rounded-full mb-3 animate-pulse">
-            <i class="pi pi-search text-4xl text-indigo-300"></i>
+              <ChevronRight class="w-4 h-4 text-[#54587A] shrink-0" aria-hidden="true" />
+            </button>
           </div>
-          <p class="text-lg font-medium text-slate-600">Empieza a escribir</p>
-          <p class="text-slate-400">Busca tus proveedores rápidamente</p>
+
+          <div v-else-if="supplierSearchText.length >= 2" class="py-10 flex flex-col items-center text-center gap-2">
+            <p class="m-0 text-[16px] font-extrabold text-[#14153A]">No encontramos coincidencias</p>
+            <p class="m-0 text-[13px] text-[#54587A] mb-2">Intenta con otro nombre o registra uno nuevo</p>
+            <button
+              type="button"
+              @click="openCreateModal"
+              class="h-[44px] px-5 rounded-full border-0 bg-[#23235B] text-white font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <Plus class="w-4 h-4" aria-hidden="true" />
+              <span>Crear proveedor</span>
+            </button>
+          </div>
+
+          <div v-else class="py-10 flex flex-col items-center text-center gap-1.5">
+            <p class="m-0 text-[15px] font-bold text-[#14153A]">Empieza a escribir para buscar</p>
+            <p class="m-0 text-[13px] text-[#54587A]">Ingresa al menos 2 letras del nombre o RUC</p>
+          </div>
         </div>
       </div>
     </Dialog>
 
-    <!-- Modal de Creación -->
-    <Dialog 
-        v-model:visible="showCreateModal" 
-        modal 
-        header="Nuevo Proveedor" 
-        class="w-full max-w-lg"
-        :pt="{
-            header: { class: 'bg-slate-50 border-b border-slate-200' }
-        }"
+    <!-- Modal de creación de proveedor GL -->
+    <Dialog
+      v-model:visible="showCreateModal"
+      modal
+      header="Nuevo proveedor"
+      class="w-full max-w-[92vw] md:max-w-lg gl-dialog"
     >
-        <div class="flex flex-col gap-4 pt-4">
-            <div class="flex flex-col gap-2">
-                <label class="font-bold text-slate-700">Nombre / Razón Social <span class="text-red-500">*</span></label>
-                <InputText v-model="newSupplier.name" placeholder="Ej: Distribuidora ABC" autofocus />
-            </div>
-            <div class="flex flex-col gap-2">
-                <label class="text-slate-700">Teléfono</label>
-                <InputText v-model="newSupplier.phone" placeholder="Ej: 8888-8888" />
-            </div>
-             <div class="flex flex-col gap-2">
-                <label class="text-slate-700">Email</label>
-                <InputText v-model="newSupplier.email" placeholder="contacto@empresa.com" />
-            </div>
-             <div class="flex flex-col gap-2">
-                <label class="text-slate-700">RUC / Identificación</label>
-                <InputText v-model="newSupplier.ruc" placeholder="Ej: 123456789" />
-            </div>
-            <div class="flex flex-col gap-2">
-                <label class="text-slate-700">Dirección</label>
-                <InputText v-model="newSupplier.address" placeholder="Ej: Managua, Nicaragua" />
-            </div>
+      <div class="flex flex-col gap-3.5 tabular-nums">
+        <div class="flex flex-col gap-1.5">
+          <label for="new_sup_name" class="text-[13px] font-bold text-[#14153A]">Nombre / Razón social *</label>
+          <input id="new_sup_name" v-model="newSupplier.name" type="text" placeholder="Ej. Distribuidora ABC" autofocus class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]" />
         </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="flex flex-col gap-1.5">
+            <label for="new_sup_phone" class="text-[13px] font-bold text-[#14153A]">Teléfono</label>
+            <input id="new_sup_phone" v-model="newSupplier.phone" type="text" placeholder="Ej. 8888-8888" class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]" />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="new_sup_ruc" class="text-[13px] font-bold text-[#14153A]">RUC / Identificación</label>
+            <input id="new_sup_ruc" v-model="newSupplier.ruc" type="text" placeholder="Ej. J0310000123456" class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]" />
+          </div>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label for="new_sup_email" class="text-[13px] font-bold text-[#14153A]">Correo electrónico</label>
+          <input id="new_sup_email" v-model="newSupplier.email" type="email" placeholder="contacto@empresa.com" class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]" />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label for="new_sup_addr" class="text-[13px] font-bold text-[#14153A]">Dirección</label>
+          <input id="new_sup_addr" v-model="newSupplier.address" type="text" placeholder="Ej. Managua, Nicaragua" class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]" />
+        </div>
+      </div>
 
-        <template #footer>
-            <Button label="Cancelar" icon="pi pi-times" text @click="showCreateModal = false" class="p-button-secondary" />
-            <Button 
-                label="Guardar Proveedor" 
-                icon="pi pi-check" 
-                @click="handleCreateSupplier" 
-                :loading="isCreating"
-                class="bg-indigo-600 border-indigo-600"
-                :disabled="!newSupplier.name"
-            />
-        </template>
+      <template #footer>
+        <div class="flex justify-end gap-2.5 w-full">
+          <button
+            type="button"
+            @click="showCreateModal = false"
+            class="h-[46px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] cursor-pointer hover:bg-[#F3F5FA]"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            @click="handleCreateSupplier"
+            :disabled="isCreating || !newSupplier.name"
+            class="h-[46px] px-6 rounded-full border-0 bg-[#23235B] text-white font-bold text-[14px] cursor-pointer inline-flex items-center gap-2 disabled:opacity-50"
+          >
+            <i v-if="isCreating" class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+            <span>Guardar proveedor</span>
+          </button>
+        </div>
+      </template>
     </Dialog>
-  </div>
+  </section>
 </template>
 
 <script setup>
 import { ref, watch } from 'vue'
 import { searchSuppliers, createSupplier } from '../../services/proveedores'
 import { showSuccess, handleError } from '../../utils/errorHandler'
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
 import Dialog from 'primevue/dialog'
-import IconField from 'primevue/iconfield'
-import InputIcon from 'primevue/inputicon'
-import Listbox from 'primevue/listbox'
+import { Building2, Search, Plus, X, ChevronRight } from 'lucide-vue-next'
 
 const props = defineProps({
   modelValue: {

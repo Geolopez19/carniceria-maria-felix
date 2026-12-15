@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Móvil · Notificaciones</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit}
+a{color:#23235B}
+</style>
+</helmet>
+<div style="width:390px;height:844px;position:relative;overflow:hidden;background:#F3F5FA;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#14153A">
+  <div style="position:absolute;inset:0;overflow:hidden;box-sizing:border-box;padding:16px 16px 0;display:flex;flex-direction:column;gap:14px">
+
+    <div style="display:flex;align-items:center;gap:6px">
+      <a href="MInicio.html" aria-label="Volver a Inicio" style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#14153A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+      <div style="flex:1;display:flex;flex-direction:column;line-height:1.2">
+        <h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-0.02em">Notificaciones</h1>
+        <span style="font-size:13px;color:#54587A">{{unreadLabel}}</span>
+      </div>
+      <button type="button" onClick="{{readAll}}" style="min-height:44px;padding:0 12px;border:0;background:transparent;color:#23235B;font-weight:700;font-size:13px;cursor:pointer">Marcar leídas</button>
+    </div>
+
+    <div role="group" aria-label="Filtrar notificaciones" style="display:flex;gap:8px">
+      <sc-for list="{{filters}}" as="f" hint-placeholder-count="4">
+        <button type="button" onClick="{{f.pick}}" aria-pressed="{{f.pressed}}" style="height:38px;padding:0 14px;border-radius:999px;border:1px solid {{f.border}};background:{{f.bg}};color:{{f.fg}};font-weight:700;font-size:13px;cursor:pointer">{{f.label}}</button>
+      </sc-for>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <sc-for list="{{items}}" as="n" hint-placeholder-count="6">
+        <div style="background:{{n.rowBg}};border:1px solid #E1E4F0;border-radius:20px;padding:14px;display:flex;gap:12px;align-items:flex-start">
+          <div style="flex:0 0 40px;height:40px;border-radius:13px;background:{{n.tint}};color:{{n.ink}};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">
+            <sc-if value="{{n.isAlert}}" hint-placeholder-val="{{ false }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#8A4B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg></sc-if>
+            <sc-if value="{{n.isSale}}" hint-placeholder-val="{{ false }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#23235B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18l-2 8H6.5L4.5 4H2"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg></sc-if>
+            <sc-if value="{{n.isBuy}}" hint-placeholder-val="{{ false }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#17714A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg></sc-if>
+            <sc-if value="{{n.isTeam}}" hint-placeholder-val="{{ false }}"><span>{{n.av}}</span></sc-if>
+          </div>
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">
+            <span style="font-size:14px;line-height:1.4;font-weight:{{n.weight}}">{{n.text}}</span>
+            <span style="font-size:12px;color:#54587A">{{n.when}}</span>
+          </div>
+          <sc-if value="{{n.unread}}" hint-placeholder-val="{{ false }}">
+            <span aria-label="Sin leer" style="flex:0 0 9px;width:9px;height:9px;margin-top:6px;border-radius:50%;background:#4DA3FF"></span>
+          </sc-if>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const filter = st.filter || 'todas';
+const allRead = !!st.allRead;
+const data = [
+  { kind: 'compras', text: 'Ana Mejía registró la compra #1042', when: 'Hace 12 min', unread: true },
+  { kind: 'alertas', text: 'Stock bajo en Aceite 1L: quedan 4', when: 'Hace 40 min', unread: true },
+  { kind: 'ventas', text: 'Pulpería La María abrió tu oferta OF-28', when: 'Hace 1 h', unread: true },
+  { kind: 'alertas', text: 'Café molido 400 g se agotó', when: 'Hace 2 h', unread: false },
+  { kind: 'equipo', text: 'Sofía Pérez se unió como Vendedora', when: 'Ayer', unread: false, av: 'SP' },
+  { kind: 'ventas', text: 'La factura F-1184 vence en 3 días', when: 'Ayer', unread: false },
+  { kind: 'compras', text: 'Llegó la compra #1039 completa', when: 'Ayer', unread: false }
+];
+const tone = { alertas: ['#FFF1E0', '#8A4B00'], ventas: ['#E8EAF8', '#23235B'], compras: ['#E3F6EC', '#17714A'], equipo: ['#F7C6D6', '#6B1235'] };
+const items = data.filter((d) => filter === 'todas' || d.kind === filter).map((d) => {
+  const unread = d.unread && !allRead;
+  return {
+    text: d.text, when: d.when, unread: unread, av: d.av || '',
+    weight: unread ? '700' : '500', rowBg: unread ? '#FFFFFF' : '#F8F9FC',
+    tint: tone[d.kind][0], ink: tone[d.kind][1],
+    isAlert: d.kind === 'alertas', isSale: d.kind === 'ventas', isBuy: d.kind === 'compras', isTeam: d.kind === 'equipo'
+  };
+});
+const unreadCount = allRead ? 0 : data.filter((d) => d.unread).length;
+const filters = [['todas', 'Todas'], ['alertas', 'Alertas'], ['ventas', 'Ventas'], ['compras', 'Compras']].map(([id, label]) => ({
+  label: label, pressed: filter === id ? 'true' : 'false',
+  bg: filter === id ? '#23235B' : '#FFFFFF', fg: filter === id ? '#FFFFFF' : '#43476B', border: filter === id ? '#23235B' : '#E1E4F0',
+  pick: () => this.setState({ filter: id })
+}));
+return {
+  filters: filters, items: items,
+  unreadLabel: unreadCount === 0 ? 'Estás al día' : unreadCount + ' sin leer',
+  readAll: () => this.setState({ allRead: true })
+};
+}
+}
+</script>
+</body>
+</html>

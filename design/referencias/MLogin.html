@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Móvil · Iniciar sesión</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+a{color:#23235B}
+</style>
+</helmet>
+<div style="width:390px;height:844px;position:relative;overflow:hidden;background:#23235B;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#14153A">
+  <div style="position:absolute;right:-120px;top:-90px;width:360px;height:360px;border-radius:50%;background:radial-gradient(closest-side, rgba(127,216,190,.25), rgba(127,216,190,0))" aria-hidden="true"></div>
+
+  <div style="padding:56px 28px 0;display:flex;flex-direction:column;gap:18px;color:#fff;position:relative">
+    <img src="../logo/gl-icon.png" alt="GL Solutions" style="width:72px;height:61px;object-fit:contain;display:block">
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <span style="font-size:28px;font-weight:800;letter-spacing:-0.02em">GL Solutions</span>
+      <span style="font-size:12px;font-weight:700;letter-spacing:.16em;color:#7FD8BE">PROTECCIÓN Y PRODUCTIVIDAD</span>
+    </div>
+  </div>
+
+  <div style="position:absolute;left:0;right:0;bottom:0;height:584px;box-sizing:border-box;background:#F3F5FA;border-radius:32px 32px 0 0;padding:30px 24px 28px;display:flex;flex-direction:column;gap:20px">
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <h1 style="margin:0;font-size:28px;font-weight:800;letter-spacing:-0.03em">Inicia sesión</h1>
+      <span style="font-size:15px;color:#54587A">Entra con el correo de tu cuenta.</span>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <label for="ml-mail" style="font-size:14px;font-weight:700">Correo electrónico</label>
+      <input id="ml-mail" type="email" value="geovanni@tuempresa.com" style="height:54px;box-sizing:border-box;padding:0 16px;border:1px solid #E1E4F0;border-radius:16px;background:#fff;font-size:16px;color:#14153A;outline:0">
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <label for="ml-pass" style="font-size:14px;font-weight:700">Contraseña</label>
+      <div style="display:flex;align-items:center;height:54px;box-sizing:border-box;padding:0 6px 0 16px;border:2px solid #23235B;border-radius:16px;background:#fff">
+        <input id="ml-pass" type="{{passType}}" value="contrasena123" style="flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:16px;color:#14153A;letter-spacing:.06em">
+        <button type="button" onClick="{{togglePass}}" aria-label="{{passLabel}}" style="width:44px;height:44px;border:0;border-radius:12px;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#43476B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <a href="Recuperar.html" style="align-self:flex-end;min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;text-decoration:none">¿Olvidaste tu contraseña?</a>
+    </div>
+
+    <a href="MInicio.html" style="height:56px;box-sizing:border-box;border-radius:999px;background:#7FD8BE;color:#14153A;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none">Entrar
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14153A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></a>
+
+    <div style="flex:1"></div>
+    <span style="font-size:13px;line-height:1.5;color:#54587A;text-align:center">¿Aún no tienes cuenta? Habla con tu asesor de <strong style="color:#14153A">GL Solutions</strong>.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const shown = !!(this.state && this.state.shown);
+return {
+  passType: shown ? 'text' : 'password',
+  passLabel: shown ? 'Ocultar contraseña' : 'Mostrar contraseña',
+  togglePass: () => this.setState({ shown: !shown })
+};
+}
+}
+</script>
+</body>
+</html>

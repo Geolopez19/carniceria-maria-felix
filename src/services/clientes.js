@@ -40,16 +40,41 @@ export async function searchCustomers(q, limit = 8) {
   }))
 }
 
-export async function listCustomers() {
+export async function listCustomers(options = {}) {
   const supabase = getActiveSupabase()
   const table = getCustomersTable()
-  const { data, error } = await supabase
+  const isMoto = (table === 'clientes')
+  const { search = '', limit = null, offset = 0, withCount = false, signal = null } = options || {}
+
+  const fields = isMoto
+    ? 'id,nombre,telefono,email,direccion,created_at'
+    : 'id,name,phone,email,address,national_id,created_at'
+
+  let query = supabase
     .from(table)
-    .select('*')
+    .select(fields, withCount ? { count: 'exact' } : undefined)
     .order('created_at', { ascending: false })
+
+  if (search && search.trim()) {
+    const s = search.trim().replace(/"/g, '')
+    if (isMoto) {
+      query = query.or(`nombre.ilike."%${s}%",email.ilike."%${s}%",telefono.ilike."%${s}%"`)
+    } else {
+      query = query.or(`name.ilike."%${s}%",email.ilike."%${s}%",phone.ilike."%${s}%",national_id.ilike."%${s}%"`)
+    }
+  }
+
+  if (limit) {
+    query = query.range(offset, offset + limit - 1)
+  }
+  if (signal && typeof query.abortSignal === 'function') {
+    query = query.abortSignal(signal)
+  }
+
+  const { data, error, count } = await query
   if (error) throw error
 
-  return (data || []).map(c => ({
+  const mapped = (data || []).map(c => ({
     id: c.id,
     name: c.nombre || c.name || '',
     phone: c.telefono || c.phone || '',
@@ -58,6 +83,11 @@ export async function listCustomers() {
     national_id: c.national_id || '',
     created_at: c.created_at
   }))
+
+  if (withCount) {
+    return { data: mapped, total: count ?? mapped.length }
+  }
+  return mapped
 }
 
 export async function getCustomer(id) {

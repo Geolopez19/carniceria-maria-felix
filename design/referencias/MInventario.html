@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Móvil · Inventario</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+a{color:#23235B}
+</style>
+</helmet>
+<div style="width:390px;height:844px;position:relative;overflow:hidden;background:#F3F5FA;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#14153A;font-variant-numeric:tabular-nums">
+  <div style="position:absolute;left:0;right:0;top:0;bottom:84px;overflow:hidden;box-sizing:border-box;padding:22px 16px 0;display:flex;flex-direction:column;gap:14px">
+
+    <div style="display:flex;align-items:baseline;gap:10px">
+      <h1 style="flex:1;margin:0;font-size:28px;font-weight:800;letter-spacing:-0.03em">Inventario</h1>
+      <span style="font-size:14px;font-weight:600;color:#54587A">248 productos</span>
+    </div>
+
+    <label style="display:flex;align-items:center;gap:10px;height:48px;box-sizing:border-box;padding:0 18px;background:#fff;border:1px solid #E1E4F0;border-radius:999px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#54587A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input type="text" placeholder="Buscar por nombre o código" aria-label="Buscar producto" style="flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:15px;color:#14153A">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#23235B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 012-2h2"/><path d="M17 3h2a2 2 0 012 2v2"/><path d="M21 17v2a2 2 0 01-2 2h-2"/><path d="M7 21H5a2 2 0 01-2-2v-2"/><path d="M7 12h10"/></svg>
+    </label>
+
+    <div role="group" aria-label="Filtrar productos" style="display:flex;gap:8px">
+      <sc-for list="{{chips}}" as="c" hint-placeholder-count="3">
+        <button type="button" onClick="{{c.pick}}" aria-pressed="{{c.pressed}}" style="height:40px;padding:0 16px;border-radius:999px;border:1px solid {{c.border}};background:{{c.bg}};color:{{c.fg}};font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap">{{c.label}}</button>
+      </sc-for>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+        <div style="background:#fff;border:1px solid #E1E4F0;border-radius:20px;padding:14px 16px;display:flex;align-items:center;gap:12px">
+          <div style="flex:0 0 42px;height:42px;border-radius:14px;background:{{r.tint}};display:flex;align-items:center;justify-content:center">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{r.ink}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg>
+          </div>
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;justify-content:space-between;gap:8px"><span style="font-size:15px;font-weight:800">{{r.name}}</span><span style="font-size:15px;font-weight:800">{{r.price}}</span></div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span style="font-size:12px;font-weight:700;color:{{r.ink}};white-space:nowrap;min-width:74px">{{r.stockLabel}}</span>
+              <div style="flex:1;height:7px;border-radius:4px;background:#E4E7F2"><div style="width:{{r.pct}};height:7px;border-radius:4px;background:{{r.bar}}"></div></div>
+            </div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  <nav aria-label="Navegación principal" style="position:absolute;left:0;right:0;bottom:0;height:84px;box-sizing:border-box;padding:8px 6px 0;background:#fff;border-top:1px solid #E1E4F0;display:flex;justify-content:space-around;align-items:flex-start"><a href="MInicio.html" style="min-width:64px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:#54587A;font-size:11px;font-weight:600"><span style="width:52px;height:30px;border-radius:999px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#54587A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></span>Inicio</a><a href="MVentas.html" style="min-width:64px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:#54587A;font-size:11px;font-weight:600"><span style="width:52px;height:30px;border-radius:999px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#54587A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18l-2 8H6.5L4.5 4H2"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg></span>Ventas</a><a href="MCrear.html" aria-label="Crear venta, oferta, compra o producto" style="width:58px;height:58px;margin-top:-22px;border-radius:50%;background:#7FD8BE;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 24px rgba(35,35,91,.28);border:4px solid #F3F5FA;box-sizing:content-box"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#14153A" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a><a href="MInventario.html" style="min-width:64px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:#23235B;font-size:11px;font-weight:800"><span style="width:52px;height:30px;border-radius:999px;background:#E8EAF8;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#23235B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg></span>Inventario</a><a href="MMas.html" style="min-width:64px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:#54587A;font-size:11px;font-weight:600"><span style="width:52px;height:30px;border-radius:999px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#54587A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg></span>Más</a></nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const f = st.f || 'todos';
+const ok = { tint: '#E3F6EC', ink: '#17714A', bar: '#17714A', k: 'ok' };
+const low = { tint: '#FFF1E0', ink: '#8A4B00', bar: '#C2700C', k: 'bajo' };
+const crit = { tint: '#FDE9E3', ink: '#9B2C1F', bar: '#B5381F', k: 'bajo' };
+const out = { tint: '#FDE9E3', ink: '#9B2C1F', bar: '#B5381F', k: 'agotado' };
+const all = [
+  { name: 'Aceite 1L', price: 'C$ 68', stockLabel: '4 · crítico', pct: '10%', ...crit },
+  { name: 'Café molido 400 g', price: 'C$ 125', stockLabel: 'Agotado', pct: '0%', ...out },
+  { name: 'Arroz 5 lb', price: 'C$ 95', stockLabel: '12 · bajo', pct: '20%', ...low },
+  { name: 'Azúcar 2 lb', price: 'C$ 42', stockLabel: '15 · bajo', pct: '30%', ...low },
+  { name: 'Frijol 1 lb', price: 'C$ 38', stockLabel: '86', pct: '86%', ...ok },
+  { name: 'Sal 1 lb', price: 'C$ 18', stockLabel: '120', pct: '100%', ...ok },
+  { name: 'Leche 1L', price: 'C$ 39', stockLabel: '48', pct: '60%', ...ok }
+];
+const rows = all.filter((r) => f === 'todos' || r.k === f);
+const chips = [['todos', 'Todos'], ['bajo', 'Stock bajo · 7'], ['agotado', 'Agotados · 1']].map(([id, label]) => ({
+  label: label, pressed: f === id ? 'true' : 'false',
+  bg: f === id ? '#23235B' : '#FFFFFF', fg: f === id ? '#FFFFFF' : '#43476B', border: f === id ? '#23235B' : '#E1E4F0',
+  pick: () => this.setState({ f: id })
+}));
+return { chips: chips, rows: rows };
+}
+}
+</script>
+</body>
+</html>

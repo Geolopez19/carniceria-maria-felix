@@ -327,9 +327,20 @@ watch(
   { deep: true }
 );
 
-const onCustomerSearch = async () => {
-  if (customerSearchText.value.length < 2) return;
-  foundCustomers.value = await searchCustomers(customerSearchText.value);
+let customerSearchTimeout = null
+const onCustomerSearch = () => {
+  if (customerSearchTimeout) clearTimeout(customerSearchTimeout)
+  customerSearchTimeout = setTimeout(async () => {
+    if (customerSearchText.value.trim().length < 2) {
+      foundCustomers.value = []
+      return
+    }
+    try {
+      foundCustomers.value = await searchCustomers(customerSearchText.value)
+    } catch (e) {
+      foundCustomers.value = []
+    }
+  }, 250)
 };
 
 const selectCustomer = (e) => {
@@ -347,9 +358,20 @@ const selectCustomer = (e) => {
   foundCustomers.value = [];
 };
 
-const onCustomerSearchAutoComplete = async (event) => {
-  if (event.query.length < 2) return;
-  foundCustomers.value = await searchCustomers(event.query);
+let autocompleteTimeout = null
+const onCustomerSearchAutoComplete = (event) => {
+  if (autocompleteTimeout) clearTimeout(autocompleteTimeout)
+  autocompleteTimeout = setTimeout(async () => {
+    if (!event.query || event.query.trim().length < 2) {
+      foundCustomers.value = []
+      return
+    }
+    try {
+      foundCustomers.value = await searchCustomers(event.query)
+    } catch (e) {
+      foundCustomers.value = []
+    }
+  }, 250)
 };
 
 const onCustomerSelectAutoComplete = (event) => {

@@ -1,0 +1,34 @@
+/* GL Solutions · Noche y Menta — tema para Tailwind CSS v4
+   Uso: en tu CSS principal, después de @import "tailwindcss";  agrega  @import "./design/tailwind-v4.css"; */
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+
+  --color-gl-bg: #F3F5FA;
+  --color-gl-surface: #FFFFFF;
+  --color-gl-brand: #23235B;
+  --color-gl-ink: #14153A;
+  --color-gl-ink2: #43476B;
+  --color-gl-muted: #54587A;
+  --color-gl-border: #E1E4F0;
+  --color-gl-divider: #EAECF5;
+  --color-gl-track: #E4E7F2;
+  --color-gl-tint: #E8EAF8;
+  --color-gl-on-brand-muted: #C9CCEB;
+  --color-gl-accent: #7FD8BE;
+  --color-gl-info: #4DA3FF;
+  --color-gl-alert-dot: #E5484D;
+
+  --color-gl-success-bg: #E3F6EC;  --color-gl-success-fg: #17714A;
+  --color-gl-warning-bg: #FFF1E0;  --color-gl-warning-fg: #8A4B00;
+  --color-gl-danger-bg: #FDE9E3;   --color-gl-danger-fg: #9B2C1F;
+
+  --radius-gl-field: 16px;
+  --radius-gl-card: 28px;
+  --radius-gl-card-m: 20px;
+  --radius-gl-icon: 14px;
+
+  --shadow-gl-float: 0 24px 50px rgba(0, 0, 0, .25);
+  --shadow-gl-fab: 0 10px 24px rgba(35, 35, 91, .28);
+}

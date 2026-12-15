@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { supabase } from '../lib/supabaseClient'
+import { useCompanyStore, getCompanyRouteFallback } from '../stores/companyStore'
 
 const routes = [
   {
@@ -14,7 +15,12 @@ const routes = [
     children: [
       {
         path: '',
-        redirect: '/inventario'
+        redirect: '/inicio'
+      },
+      {
+        path: 'inicio',
+        name: 'Inicio',
+        component: () => import('../pages/Inicio.vue')
       },
       {
         path: 'inventario',
@@ -24,6 +30,7 @@ const routes = [
       {
         path: 'inventario/empaquetar',
         name: 'Empaquetar',
+        meta: { company: 'carniceria' },
         component: () => import('../pages/Empaquetar.vue')
       },
       {
@@ -52,6 +59,7 @@ const routes = [
       {
         path: 'apartados',
         name: 'Apartados',
+        meta: { company: 'mototech' },
         component: () => import('../pages/Apartados.vue')
       },
       {
@@ -75,6 +83,10 @@ const routes = [
         component: () => import('../pages/Configuracion.vue')
       }
     ]
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    redirect: '/inicio'
   }
 ]
 
@@ -85,13 +97,22 @@ const router = createRouter({
 
 router.beforeEach(async (to, from, next) => {
   try {
-    const { data: { session } } = await supabase.auth.getSession()
+    const companyStore = useCompanyStore()
+    let session = companyStore.session
+    if (!companyStore.sessionLoaded) {
+      const { data } = await supabase.auth.getSession()
+      session = data?.session || null
+      companyStore.session = session
+    }
     const requiresAuth = to.matched.some(record => record.meta?.requiresAuth)
+    const companyFallback = getCompanyRouteFallback(to.path, companyStore.activeCompanyId)
 
     if (requiresAuth && !session) {
       next('/login')
     } else if (to.path === '/login' && session && !to.query.recovery) {
       next('/')
+    } else if (companyFallback) {
+      next(companyFallback)
     } else {
       next()
     }

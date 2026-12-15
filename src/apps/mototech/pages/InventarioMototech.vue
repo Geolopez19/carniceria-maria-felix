@@ -1,209 +1,419 @@
 <template>
-  <div class="p-2 sm:p-4 md:p-6">
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
-      <h1 class="text-2xl md:text-3xl font-bold text-gray-800">Inventario</h1>
-      <Button label="Nuevo Producto" icon="pi pi-plus" @click="abrirModal('crear')" class="w-full md:w-auto !text-white" style="color: white !important;" />
+  <div class="max-w-7xl mx-auto flex flex-col gap-6 tabular-nums">
+    <!-- Header GL Solutions · Noche y Menta -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-col gap-0.5">
+        <h1 class="text-[28px] md:text-[32px] font-extrabold tracking-[-0.03em] text-[#14153A] m-0">
+          Inventario
+        </h1>
+        <p class="text-[15px] text-[#54587A] m-0">
+          Catálogo de cascos, accesorios y existencias.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+        <!-- Pestañas píldora GL -->
+        <div role="tablist" aria-label="Vistas de inventario" class="inline-flex items-center p-1 bg-white border border-[#E1E4F0] rounded-full gap-1">
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="activeTab === '0'"
+            @click="activeTab = '0'"
+            class="h-[40px] px-4 rounded-full text-[13px] font-bold border-0 cursor-pointer transition-colors"
+            :class="activeTab === '0' ? 'bg-[#23235B] text-white' : 'bg-transparent text-[#43476B] hover:text-[#14153A]'"
+          >
+            Productos
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="activeTab === '1'"
+            @click="switchToHistorial"
+            class="h-[40px] px-4 rounded-full text-[13px] font-bold border-0 cursor-pointer transition-colors"
+            :class="activeTab === '1' ? 'bg-[#23235B] text-white' : 'bg-transparent text-[#43476B] hover:text-[#14153A]'"
+          >
+            Historial
+          </button>
+        </div>
+
+        <!-- Único botón menta de la pantalla -->
+        <button
+          type="button"
+          @click="abrirModal('crear')"
+          class="h-[50px] px-6 rounded-full bg-[#7FD8BE] text-[#14153A] font-extrabold text-[15px] inline-flex items-center justify-center gap-2 border-0 cursor-pointer transition-opacity hover:opacity-90 flex-1 sm:flex-initial"
+        >
+          <Plus class="w-[18px] h-[18px]" stroke-width="2.8" aria-hidden="true" />
+          Agregar producto
+        </button>
+      </div>
     </div>
 
-    <Tabs value="0">
-      <TabList>
-        <Tab value="0" icon="pi pi-box">Productos</Tab>
-        <Tab value="1" icon="pi pi-history" @click="fetchHistorial">Historial</Tab>
-      </TabList>
-      
-      <TabPanels>
-        <!-- Pestaña de Productos -->
-        <TabPanel value="0">
-          <!-- Métricas para MotoTech -->
-          <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4 mb-6 mt-4">
-            <Card class="bg-blue-50 border-none shadow-sm">
-              <template #title><span class="text-xs md:text-sm font-medium text-blue-600 uppercase">Total Productos</span></template>
-              <template #content><span class="text-xl md:text-2xl font-bold text-blue-900">{{ totalProductos }}</span></template>
-            </Card>
-            <Card class="bg-amber-50 border-none shadow-sm">
-              <template #title><span class="text-xs md:text-sm font-medium text-amber-700 uppercase">Stock Total</span></template>
-              <template #content><span class="text-xl md:text-2xl font-bold text-amber-900">{{ Number(metricas.stockTotal || 0).toLocaleString('es-NI', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) }} <span class="text-xs font-normal text-amber-600">und</span></span></template>
-            </Card>
-            <Card class="bg-purple-50 border-none shadow-sm">
-              <template #title><span class="text-xs md:text-sm font-medium text-purple-700 uppercase">Inversión (Costo)</span></template>
-              <template #content><span class="text-xl md:text-2xl font-bold text-purple-900">C${{ Number(metricas.inversionTotal || 0).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</span></template>
-            </Card>
-            <Card class="bg-emerald-50 border-none shadow-sm">
-              <template #title><span class="text-xs md:text-sm font-medium text-emerald-700 uppercase">Valor Venta</span></template>
-              <template #content><span class="text-xl md:text-2xl font-bold text-emerald-900">C${{ Number(metricas.valorTotal || 0).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</span></template>
-            </Card>
-            <Card class="bg-slate-50 border-none shadow-sm">
-              <template #title><span class="text-xs md:text-sm font-medium text-slate-700 uppercase">Ganancia Proyectada</span></template>
-              <template #content><span class="text-xl md:text-2xl font-bold text-slate-900">C${{ Number(metricas.gananciaProyectada || 0).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</span></template>
-            </Card>
+    <!-- Pestaña 0: Productos -->
+    <template v-if="activeTab === '0'">
+      <!-- Resumen KPIs MotoTech -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="bg-[#23235B] text-white rounded-[24px] p-5 flex flex-col gap-1 col-span-2 lg:col-span-1">
+          <span class="text-[13px] font-semibold text-[#C9CCEB]">Valor del inventario</span>
+          <span v-if="resumenState.isInitialLoading.value" class="gl-sk-dark h-8 w-32 my-0.5"></span>
+          <span v-else class="text-[24px] sm:text-[26px] font-extrabold tracking-[-0.03em] gl-fade-in">
+            {{ formatCurrency(metricas.valorTotal) }}
+          </span>
+        </div>
+
+        <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1">
+          <span class="text-[13px] font-semibold text-[#54587A]">Inversión (Costo)</span>
+          <span v-if="resumenState.isInitialLoading.value" class="gl-sk h-8 w-28 my-0.5"></span>
+          <span v-else class="text-[24px] sm:text-[26px] font-extrabold tracking-[-0.03em] text-[#14153A] gl-fade-in">
+            {{ formatCurrency(metricas.inversionTotal) }}
+          </span>
+        </div>
+
+        <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1">
+          <span class="text-[13px] font-semibold text-[#54587A]">Ganancia proyectada</span>
+          <span v-if="resumenState.isInitialLoading.value" class="gl-sk h-8 w-28 my-0.5"></span>
+          <span v-else class="text-[24px] sm:text-[26px] font-extrabold tracking-[-0.03em] text-[#17714A] gl-fade-in">
+            {{ formatCurrency(metricas.gananciaProyectada) }}
+          </span>
+        </div>
+
+        <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1">
+          <span class="text-[13px] font-semibold text-[#54587A]">Stock total</span>
+          <span v-if="resumenState.isInitialLoading.value" class="gl-sk h-8 w-20 my-0.5"></span>
+          <span v-else class="text-[24px] sm:text-[26px] font-extrabold tracking-[-0.03em] text-[#14153A] gl-fade-in">
+            {{ Number(metricas.stockTotal || 0).toLocaleString('es-NI', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) }} <span class="text-[13px] font-semibold text-[#54587A]">und</span>
+          </span>
+        </div>
+
+        <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1 col-span-2 lg:col-span-1">
+          <span class="text-[13px] font-semibold text-[#54587A]">Productos</span>
+          <span v-if="resumenState.isInitialLoading.value && productosState.isInitialLoading.value" class="gl-sk h-8 w-16 my-0.5"></span>
+          <div v-else class="flex items-center justify-between gap-2 gl-fade-in">
+            <span class="text-[24px] sm:text-[26px] font-extrabold tracking-[-0.03em] text-[#14153A]">{{ totalProductos }}</span>
+            <span v-if="metricas.bajoStock > 0" class="px-3 py-1 rounded-full bg-[#FFF1E0] text-[#8A4B00] text-[12px] font-extrabold">
+              {{ metricas.bajoStock }} bajo
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <QueryBanner
+        v-if="productosState.isError.value"
+        :is-error="true"
+        error-message="No pudimos cargar los productos."
+        @retry="productosQuery.refetch()"
+      />
+
+      <!-- Contenedor principal de productos -->
+      <section class="bg-white border border-[#E1E4F0] rounded-[28px] overflow-hidden">
+        <div class="px-4 sm:px-6 py-4 border-b border-[#EAECF5] flex flex-col gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="flex items-center gap-3 bg-[#F3F5FA] border border-[#E1E4F0] rounded-full px-4 h-[46px] flex-1 min-w-[240px] focus-within:border-2 focus-within:border-[#23235B]">
+              <Search class="w-[18px] h-[18px] text-[#54587A] shrink-0" aria-hidden="true" />
+              <input
+                v-model="busqueda"
+                type="text"
+                placeholder="Buscar producto por nombre, código, marca o modelo..."
+                aria-label="Buscar producto"
+                class="flex-1 min-w-0 border-0 outline-none bg-transparent text-[14px] text-[#14153A] placeholder-[#54587A]"
+              />
+            </label>
+
+            <Select
+              v-model="filtroCategoria"
+              :options="todasLasCategorias"
+              placeholder="Todas las categorías"
+              class="w-full sm:w-56"
+              showClear
+            />
+
+            <QueryBanner v-if="productosState.isRefreshing.value" :is-refreshing="true" />
           </div>
 
-          <!-- Filtros -->
-          <div class="flex flex-col md:flex-row gap-4 mb-4 bg-white p-4 rounded-lg shadow-sm border border-gray-100">
-            <IconField iconPosition="left" class="flex-1 w-full">
-              <InputIcon class="pi pi-search" />
-              <InputText v-model="busqueda" placeholder="Buscar producto por nombre, código, marca o modelo..." class="w-full" />
-            </IconField>
-            <Select v-model="filtroCategoria" :options="todasLasCategorias" placeholder="Todas las categorías" class="w-full md:w-60" showClear />
+          <div v-if="todasLasCategorias.length > 0" class="hidden sm:flex flex-wrap gap-2">
+            <button
+              type="button"
+              @click="filtroCategoria = null"
+              class="h-[36px] px-4 rounded-full border text-[13px] font-bold cursor-pointer transition-colors"
+              :class="!filtroCategoria ? 'bg-[#23235B] border-[#23235B] text-white' : 'bg-[#F3F5FA] border-[#E1E4F0] text-[#43476B] hover:text-[#14153A]'"
+            >
+              Todas
+            </button>
+            <button
+              v-for="cat in todasLasCategorias.slice(0, 7)"
+              :key="cat"
+              type="button"
+              @click="filtroCategoria = filtroCategoria === cat ? null : cat"
+              class="h-[36px] px-4 rounded-full border text-[13px] font-bold cursor-pointer transition-colors"
+              :class="filtroCategoria === cat ? 'bg-[#23235B] border-[#23235B] text-white' : 'bg-[#F3F5FA] border-[#E1E4F0] text-[#43476B] hover:text-[#14153A]'"
+            >
+              {{ cat }}
+            </button>
+          </div>
+        </div>
+
+        <TableSkeleton v-if="productosState.isInitialLoading.value" :rows="8" :columns="8" />
+
+        <template v-else>
+          <!-- Vista Móvil y Tablet (Tarjetas estilo MInventario.html) -->
+          <div class="lg:hidden p-3 flex flex-col gap-2.5 gl-fade-in">
+            <div v-if="productos.length === 0" class="py-10 text-center text-[14px] text-[#54587A]">
+              No se encontraron productos con los filtros actuales.
+            </div>
+            <div
+              v-for="prod in productos"
+              :key="prod.id"
+              class="bg-white border border-[#E1E4F0] rounded-[20px] p-4 flex flex-col gap-3"
+            >
+              <div class="flex items-start gap-3">
+                <div
+                  class="w-[42px] h-[42px] rounded-[14px] flex items-center justify-center shrink-0"
+                  :style="{ background: getStockVisual(prod.stock).tint, color: getStockVisual(prod.stock).ink }"
+                >
+                  <Package class="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-start justify-between gap-2">
+                    <span class="text-[15px] font-extrabold text-[#14153A] truncate">{{ prod.nombre }}</span>
+                    <span class="text-[15px] font-extrabold text-[#14153A] shrink-0">{{ formatCurrency(prod.precio) }}</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-[12px] text-[#54587A]">
+                    <span v-if="prod.marca" class="font-bold text-[#23235B]">{{ prod.marca }}</span>
+                    <span v-if="prod.talla">· Talla {{ prod.talla }}</span>
+                    <span v-if="prod.color">· {{ prod.color }}</span>
+                    <span v-if="prod.codigo" class="font-mono">· {{ prod.codigo }}</span>
+                  </div>
+                  <div class="flex items-center gap-2.5 mt-2">
+                    <span class="text-[12px] font-bold shrink-0" :style="{ color: getStockVisual(prod.stock).ink }">
+                      {{ prod.stock || 0 }} {{ prod.unidad_medida || 'und' }} · {{ getStockVisual(prod.stock).label }}
+                    </span>
+                    <div class="flex-1 h-[7px] rounded bg-[#E4E7F2] overflow-hidden">
+                      <div class="h-full rounded" :style="{ width: getStockVisual(prod.stock).pct, background: getStockVisual(prod.stock).bar }"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-[#EAECF5]">
+                <button type="button" @click="abrirModalEtiqueta(prod)" aria-label="Código QR y barras" class="w-11 h-11 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] flex items-center justify-center cursor-pointer">
+                  <QrCode class="w-4 h-4" />
+                </button>
+                <button type="button" @click="abrirModalEntrada(prod)" aria-label="Agregar stock" class="w-11 h-11 rounded-full border border-[#E1E4F0] bg-[#E3F6EC] text-[#17714A] flex items-center justify-center cursor-pointer">
+                  <Plus class="w-4 h-4" />
+                </button>
+                <button type="button" @click="abrirModal('editar', prod)" aria-label="Editar producto" class="w-11 h-11 rounded-full border border-[#E1E4F0] bg-white text-[#23235B] flex items-center justify-center cursor-pointer">
+                  <Pencil class="w-4 h-4" />
+                </button>
+                <button type="button" @click="confirmarEliminar(prod)" aria-label="Eliminar producto" class="w-11 h-11 rounded-full border border-[#E1E4F0] bg-[#FDE9E3] text-[#9B2C1F] flex items-center justify-center cursor-pointer">
+                  <Trash2 class="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div v-if="totalProductos > rowsPerPage" class="flex items-center justify-between pt-2 px-1 text-[13px] text-[#54587A]">
+              <span>Pág. {{ currentPage + 1 }} de {{ Math.max(1, Math.ceil(totalProductos / rowsPerPage)) }}</span>
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  :disabled="currentPage === 0"
+                  @click="currentPage--"
+                  class="h-[44px] px-4 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[13px] disabled:opacity-40 cursor-pointer"
+                >
+                  Anterior
+                </button>
+                <button
+                  type="button"
+                  :disabled="(currentPage + 1) * rowsPerPage >= totalProductos"
+                  @click="currentPage++"
+                  class="h-[44px] px-4 rounded-full border border-[#E1E4F0] bg-white text-[#14153A] font-bold text-[13px] disabled:opacity-40 cursor-pointer"
+                >
+                  Siguiente
+                </button>
+              </div>
+            </div>
           </div>
 
-          <!-- Tabla de Productos -->
-          <div class="card shadow-md rounded-lg overflow-hidden border border-gray-200 bg-white">
+          <!-- Vista Escritorio (sin scroll horizontal) -->
+          <div class="hidden lg:block gl-fade-in">
             <DataTable 
               :value="productos" 
-              :loading="loading" 
+              :loading="false" 
+              lazy
               paginator
-              :rows="20"
+              :rows="rowsPerPage"
+              :totalRecords="totalProductos"
               :rowsPerPageOptions="[20, 50, 100]"
+              @page="onPage"
+              @sort="onSort"
               paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
               currentPageReportTemplate="{first} a {last} de {totalRecords}"
               stripedRows 
-              scrollable
-              class="p-datatable-sm md:p-datatable-md"
+              class="gl-table"
             >
-              <Column field="codigo" header="Código" sortable>
+              <template #empty>
+                <div class="py-10 text-center text-[14px] text-[#54587A]">No se encontraron productos con los filtros actuales.</div>
+              </template>
+              <Column field="nombre" header="Producto" sortable>
                 <template #body="{ data }">
-                  <span class="font-mono text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                    {{ data.codigo || '—' }}
+                  <div class="flex items-center gap-3 min-w-0 max-w-[230px]">
+                    <div class="w-9 h-9 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+                      <Package class="w-[17px] h-[17px]" aria-hidden="true" />
+                    </div>
+                    <div class="flex flex-col min-w-0">
+                      <span class="font-extrabold text-[14px] text-[#14153A] truncate" :title="data.nombre">{{ data.nombre }}</span>
+                      <span class="text-[11.5px] font-mono text-[#54587A] truncate">
+                        {{ data.codigo || 'Sin código' }}<template v-if="data.modelo"> · {{ data.modelo }}</template>
+                      </span>
+                    </div>
+                  </div>
+                </template>
+              </Column>
+              <Column field="marca" header="Marca · Talla" sortable>
+                <template #body="{ data }">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-[13px] font-bold text-[#14153A]">{{ data.marca || '—' }}</span>
+                    <span v-if="data.talla" class="px-2 py-0.5 rounded-full bg-[#E8EAF8] text-[#23235B] text-[11px] font-extrabold">{{ data.talla }}</span>
+                  </div>
+                  <span v-if="data.color || data.categoria" class="text-[11px] text-[#54587A]">{{ data.color || data.categoria }}</span>
+                </template>
+              </Column>
+              <Column field="stock" header="Existencias" sortable>
+                <template #body="{ data }">
+                  <div class="flex items-center gap-2">
+                    <span class="font-extrabold text-[13.5px] text-[#14153A] whitespace-nowrap">
+                      {{ data.stock || 0 }} <span class="text-[11px] font-semibold text-[#54587A]">{{ data.unidad_medida || 'und' }}</span>
+                    </span>
+                    <div class="w-14 h-2 rounded bg-[#E4E7F2] overflow-hidden shrink-0 hidden xl:block">
+                      <div class="h-full rounded" :style="{ width: getStockVisual(data.stock).pct, background: getStockVisual(data.stock).bar }"></div>
+                    </div>
+                  </div>
+                </template>
+              </Column>
+              <Column field="costo" header="Costo" sortable class="text-right">
+                <template #body="{ data }">
+                  <span class="text-[13px] font-semibold text-[#43476B] whitespace-nowrap">{{ formatCurrency(data.costo || 0) }}</span>
+                </template>
+              </Column>
+              <Column field="precio" header="Precio" sortable class="text-right">
+                <template #body="{ data }">
+                  <span class="font-extrabold text-[13.5px] text-[#14153A] whitespace-nowrap">{{ formatCurrency(data.precio || 0) }}</span>
+                </template>
+              </Column>
+              <Column header="Margen" class="hidden xl:table-cell text-right">
+                <template #body="{ data }">
+                  <span
+                    class="px-2.5 py-1 rounded-full text-[11.5px] font-extrabold whitespace-nowrap"
+                    :class="((data.precio || 0) - (data.costo || 0)) >= 0 ? 'bg-[#E3F6EC] text-[#17714A]' : 'bg-[#FDE9E3] text-[#9B2C1F]'"
+                  >
+                    +{{ formatCurrency((data.precio || 0) - (data.costo || 0)) }}
                   </span>
                 </template>
               </Column>
-              <Column field="nombre" header="Nombre" sortable>
+              <Column header="Estado">
                 <template #body="{ data }">
-                  <div class="flex flex-col">
-                    <span class="font-bold text-slate-800">{{ data.nombre }}</span>
-                    <span v-if="data.modelo" class="text-[11px] text-slate-400 font-medium">Mod: {{ data.modelo }}</span>
-                  </div>
+                  <span
+                    class="px-2.5 py-1 rounded-full text-[11.5px] font-extrabold whitespace-nowrap"
+                    :style="{ background: getStockVisual(data.stock).tint, color: getStockVisual(data.stock).ink }"
+                  >
+                    {{ getStockVisual(data.stock).label }}
+                  </span>
                 </template>
               </Column>
-              
-              <!-- Columnas exclusivas de MotoTech -->
-              <Column field="marca" header="Marca" sortable>
-                <template #body="{ data }">
-                  <span class="font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded text-xs border border-amber-200">{{ data.marca || '—' }}</span>
-                </template>
-              </Column>
-              <Column field="talla" header="Talla" sortable class="text-center">
-                <template #body="{ data }">
-                  <Tag v-if="data.talla" :value="data.talla" severity="info" class="font-bold text-xs" />
-                  <span v-else class="text-slate-400">—</span>
-                </template>
-              </Column>
-              <Column field="color" header="Color" sortable class="hidden md:table-cell">
-                <template #body="{ data }">
-                  <span class="text-xs text-slate-600">{{ data.color || '—' }}</span>
-                </template>
-              </Column>
-
-              <Column field="categoria" header="Categoría" sortable class="hidden md:table-cell">
-                <template #body="{ data }">
-                  <span class="text-xs text-slate-600 bg-slate-50 px-2 py-0.5 rounded">{{ data.categoria || 'General' }}</span>
-                </template>
-              </Column>
-              <Column field="stock" header="Stock" sortable>
-                <template #body="{ data }">
-                  <Badge :value="`${data.stock || 0} ${data.unidad_medida || 'und'}`" :severity="data.stock < 3 ? 'danger' : data.stock > 10 ? 'success' : 'warn'" />
-                </template>
-              </Column>
-              
-              <!-- Precio Compra (Costo) -->
-              <Column field="costo" header="P. Compra (Costo)" sortable>
-                <template #body="{ data }">
-                  <span class="font-mono text-xs font-semibold text-slate-600">{{ formatCurrency(data.costo || 0) }}</span>
-                </template>
-              </Column>
-
-              <!-- Precio Venta -->
-              <Column field="precio" header="P. Venta" sortable>
-                <template #body="{ data }">
-                  <span class="font-bold text-emerald-700">{{ formatCurrency(data.precio || 0) }}</span>
-                </template>
-              </Column>
-
-              <!-- Margen / Ganancia -->
-              <Column header="Margen / Ganancia" sortable class="hidden lg:table-cell">
-                <template #body="{ data }">
-                  <div class="flex items-center gap-1">
-                    <span 
-                      class="font-mono text-xs font-bold px-1.5 py-0.5 rounded"
-                      :class="((data.precio || 0) - (data.costo || 0)) >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'"
-                    >
-                      +{{ formatCurrency((data.precio || 0) - (data.costo || 0)) }}
-                    </span>
-                  </div>
-                </template>
-              </Column>
-
               <Column header="Acciones">
                 <template #body="{ data }">
-                  <div class="flex gap-1 md:gap-2">
-                    <Button icon="pi pi-qrcode" severity="secondary" text rounded @click="abrirModalEtiqueta(data)" title="Ver / Imprimir Código de Barras / QR" />
-                    <Button icon="pi pi-plus" severity="success" text rounded @click="abrirModalEntrada(data)" title="Agregar Stock" />
-                    <Button icon="pi pi-pencil" severity="info" text rounded @click="abrirModal('editar', data)" />
-                    <Button icon="pi pi-trash" severity="danger" text rounded @click="confirmarEliminar(data)" />
+                  <div class="flex items-center justify-end gap-0.5 whitespace-nowrap">
+                    <button type="button" @click="abrirModalEtiqueta(data)" title="Ver / Imprimir Código de Barras / QR" aria-label="Ver código de barras y QR" class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-[#F3F5FA] text-[#43476B] flex items-center justify-center cursor-pointer transition-colors">
+                      <QrCode class="w-4 h-4" />
+                    </button>
+                    <button type="button" @click="abrirModalEntrada(data)" title="Agregar Stock" aria-label="Agregar stock" class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-[#E3F6EC] text-[#17714A] flex items-center justify-center cursor-pointer transition-colors">
+                      <Plus class="w-4 h-4" />
+                    </button>
+                    <button type="button" @click="abrirModal('editar', data)" title="Editar" aria-label="Editar producto" class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-[#E8EAF8] text-[#23235B] flex items-center justify-center cursor-pointer transition-colors">
+                      <Pencil class="w-4 h-4" />
+                    </button>
+                    <button type="button" @click="confirmarEliminar(data)" title="Eliminar" aria-label="Eliminar producto" class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-[#FDE9E3] text-[#9B2C1F] flex items-center justify-center cursor-pointer transition-colors">
+                      <Trash2 class="w-4 h-4" />
+                    </button>
                   </div>
                 </template>
               </Column>
             </DataTable>
           </div>
-        </TabPanel>
+        </template>
+      </section>
+    </template>
 
-        <!-- Pestaña de Historial -->
-        <TabPanel value="1">
-          <div class="card shadow-md rounded-lg overflow-hidden border border-gray-200 bg-white mt-4">
-            <div class="flex flex-col md:flex-row justify-between items-start md:items-center p-4 gap-4 border-b">
-              <h2 class="text-xl font-semibold text-gray-700">Historial de Movimientos</h2>
-              <div class="flex gap-2 w-full md:w-auto">
-                <IconField iconPosition="left" class="flex-1 md:w-64">
-                  <InputIcon class="pi pi-search" />
-                  <InputText v-model="busquedaHistorial" placeholder="Filtrar historial..." class="w-full" />
-                </IconField>
-                <Button icon="pi pi-refresh" text rounded @click="fetchHistorial" :loading="loadingHistorial" />
-              </div>
-            </div>
-            <DataTable 
-              :value="movimientosFiltrados" 
-              :loading="loadingHistorial" 
-              paginator :rows="15"
-              stripedRows 
-              scrollable
-              class="p-datatable-sm"
-              paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-              currentPageReportTemplate="{first} a {last} de {totalRecords}"
+    <!-- Pestaña 1: Historial -->
+    <template v-else>
+      <section class="bg-white border border-[#E1E4F0] rounded-[28px] overflow-hidden gl-fade-in">
+        <div class="px-4 sm:px-6 py-4 border-b border-[#EAECF5] flex flex-wrap items-center justify-between gap-3">
+          <h2 class="m-0 text-[20px] font-extrabold tracking-[-0.02em] text-[#14153A]">Historial de movimientos</h2>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <label class="flex items-center gap-2.5 bg-[#F3F5FA] border border-[#E1E4F0] rounded-full px-4 h-[44px] flex-1 sm:w-64 focus-within:border-2 focus-within:border-[#23235B]">
+              <Search class="w-4 h-4 text-[#54587A] shrink-0" aria-hidden="true" />
+              <input v-model="busquedaHistorial" type="text" placeholder="Filtrar historial..." class="flex-1 min-w-0 border-0 outline-none bg-transparent text-[14px] text-[#14153A] placeholder-[#54587A]" />
+            </label>
+            <button
+              type="button"
+              @click="fetchHistorial"
+              :disabled="loadingHistorial"
+              aria-label="Actualizar historial"
+              class="w-11 h-11 rounded-full border border-[#E1E4F0] bg-white text-[#23235B] hover:bg-[#F3F5FA] flex items-center justify-center cursor-pointer shrink-0"
             >
-              <Column field="created_at" header="Fecha" sortable>
-                <template #body="{ data }">
-                  <span class="text-sm md:text-base">{{ formatFecha(data.created_at) }}</span>
-                </template>
-              </Column>
-              <Column field="producto_nombre" header="Producto" sortable>
-                <template #body="{ data }">
-                  <span class="font-medium">{{ data.producto_nombre }}</span>
-                </template>
-              </Column>
-              <Column field="tipo" header="Tipo" sortable>
-                <template #body="{ data }">
-                  <Badge 
-                    :value="data.tipo === 'entrada' ? 'Entrada' : 'Salida'" 
-                    :severity="data.tipo === 'entrada' ? 'success' : 'danger'" 
-                    class="text-xs uppercase"
-                  />
-                </template>
-              </Column>
-              <Column field="cantidad" header="Cant." sortable class="text-center">
-                <template #body="{ data }">
-                  <span class="font-medium">{{ Number(data.cantidad || 0).toLocaleString('es-NI', { maximumFractionDigits: 4 }) }}</span>
-                </template>
-              </Column>
-              <Column field="stock_nuevo" header="Stock Final" class="text-center font-bold"></Column>
-              <Column field="motivo" header="Motivo" class="hidden lg:table-cell"></Column>
-            </DataTable>
+              <RefreshCw class="w-4 h-4" :class="{ 'animate-spin': loadingHistorial }" />
+            </button>
           </div>
-        </TabPanel>
-      </TabPanels>
-    </Tabs>
+        </div>
+        <TableSkeleton v-if="loadingHistorial && movimientos.length === 0" :rows="8" :columns="6" />
+        <DataTable 
+          v-else
+          :value="movimientosFiltrados" 
+          :loading="false" 
+          paginator :rows="15"
+          stripedRows 
+          scrollable
+          class="gl-table"
+          paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
+          currentPageReportTemplate="{first} a {last} de {totalRecords}"
+        >
+          <template #empty>
+            <div class="py-10 text-center text-[14px] text-[#54587A]">No hay movimientos registrados.</div>
+          </template>
+          <Column field="created_at" header="Fecha" sortable>
+            <template #body="{ data }">
+              <span class="text-[13px] text-[#54587A]">{{ formatFecha(data.created_at) }}</span>
+            </template>
+          </Column>
+          <Column field="producto_nombre" header="Producto" sortable>
+            <template #body="{ data }">
+              <span class="font-bold text-[#14153A]">{{ data.producto_nombre }}</span>
+            </template>
+          </Column>
+          <Column field="tipo" header="Tipo" sortable>
+            <template #body="{ data }">
+              <span
+                class="px-3 py-1 rounded-full text-[11px] font-extrabold uppercase"
+                :class="data.tipo === 'entrada' ? 'bg-[#E3F6EC] text-[#17714A]' : 'bg-[#FDE9E3] text-[#9B2C1F]'"
+              >
+                {{ data.tipo === 'entrada' ? 'Entrada' : 'Salida' }}
+              </span>
+            </template>
+          </Column>
+          <Column field="cantidad" header="Cant." sortable class="text-right">
+            <template #body="{ data }">
+              <span class="font-bold text-[#14153A]">{{ Number(data.cantidad || 0).toLocaleString('es-NI', { maximumFractionDigits: 4 }) }}</span>
+            </template>
+          </Column>
+          <Column field="stock_nuevo" header="Stock Final" class="text-right font-extrabold text-[#14153A]"></Column>
+          <Column field="motivo" header="Motivo" class="hidden lg:table-cell">
+            <template #body="{ data }">
+              <span class="text-[13px] text-[#54587A]">{{ data.motivo || '—' }}</span>
+            </template>
+          </Column>
+        </DataTable>
+      </section>
+    </template>
 
-    <!-- Modal Producto (Componente Reutilizable) -->
+    <!-- Modal 1: Producto (Componente Reutilizable) -->
     <ProductFormDialog
       v-model:visible="modal.visible"
       :mode="modal.modo"
@@ -212,229 +422,47 @@
       @saved="onProductSaved"
     />
 
-    <!-- Modal Entrada de Stock -->
-    <Dialog v-model:visible="modalEntrada.visible" header="Agregar Stock" modal class="w-full max-w-[90vw] md:max-w-sm">
-      <div class="flex flex-col gap-4 py-2" v-if="modalEntrada.producto">
-        <p class="text-sm text-gray-600 mb-2">
-          Producto: <br><span class="font-bold text-gray-800 text-lg">{{ modalEntrada.producto.nombre }}</span>
-        </p>
+    <!-- Modal 2: Entrada rápida de Stock -->
+    <Dialog v-model:visible="modalEntrada.visible" header="Agregar stock" modal class="w-full max-w-[92vw] md:max-w-sm gl-dialog">
+      <div class="flex flex-col gap-4 tabular-nums" v-if="modalEntrada.producto">
+        <div class="bg-[#F3F5FA] border border-[#E1E4F0] rounded-[16px] p-3.5 flex flex-col gap-1">
+          <span class="text-[12px] font-bold text-[#54587A]">Producto</span>
+          <span class="text-[16px] font-extrabold text-[#14153A]">{{ modalEntrada.producto.nombre }}</span>
+          <span class="text-[12px] text-[#54587A]">
+            Stock actual: <strong>{{ modalEntrada.producto.stock || 0 }} {{ modalEntrada.producto.unidad_medida || 'und' }}</strong>
+          </span>
+        </div>
+
         <div class="flex flex-col gap-2">
-          <label for="cantidad_entrada" class="font-semibold">Cantidad a Ingresar</label>
+          <label for="cantidad_entrada" class="text-[14px] font-bold text-[#14153A]">Cantidad a ingresar</label>
           <InputNumber id="cantidad_entrada" v-model="modalEntrada.cantidad" :min="1" autoFocus fluid />
         </div>
-      </div>
-      <template #footer>
-        <div class="flex justify-end gap-2">
-          <Button label="Cancelar" text severity="secondary" @click="modalEntrada.visible = false" />
-          <Button label="Confirmar Entrada" icon="pi pi-check" severity="success" @click="guardarEntradaStock" :loading="guardando" />
-        </div>
-      </template>
-    </Dialog>
 
-    <!-- Modal Etiqueta (Código de Barras y QR) -->
-    <Dialog v-model:visible="modalEtiqueta.visible" header="Etiqueta del Producto" modal class="w-full max-w-[90vw] md:max-w-md">
-      <div class="flex flex-col items-center gap-4 py-4" v-if="modalEtiqueta.producto" id="etiqueta-imprimible">
-        <div class="text-center">
-          <h3 class="font-black text-xl text-slate-800 uppercase tracking-tight">{{ modalEtiqueta.producto.nombre }}</h3>
-          <p class="text-xs text-slate-500 font-medium mt-0.5">{{ companyStore.currentCompany.name }}</p>
-          <div class="text-lg font-bold text-indigo-600 mt-1">
-            {{ formatCurrency(modalEtiqueta.producto.precio) }} / {{ modalEtiqueta.producto.unidad_medida || (companyStore.isMotoTech ? 'und' : 'lb') }}
-          </div>
-        </div>
-
-        <!-- Renderizado Código de Barras -->
-        <div class="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs w-full flex flex-col items-center">
-          <svg id="barcode-canvas" class="max-w-full h-16"></svg>
-        </div>
-
-        <!-- Renderizado Código QR -->
-        <div v-if="modalEtiqueta.qrUrl" class="flex flex-col items-center bg-white p-3 rounded-lg border border-slate-200 shadow-2xs">
-          <img :src="modalEtiqueta.qrUrl" alt="QR" class="w-28 h-28 object-contain" />
-          <span class="text-[10px] font-mono text-slate-400 mt-1">Código QR</span>
-        </div>
-      </div>
-      <template #footer>
-        <div class="flex justify-between items-center w-full">
-          <Button label="Cerrar" text severity="secondary" @click="modalEtiqueta.visible = false" />
-          <Button label="Imprimir Etiqueta" icon="pi pi-print" severity="primary" @click="imprimirEtiqueta" class="!text-white" style="color: white !important;" />
-        </div>
-      </template>
-    </Dialog>
-
-    <!-- Modal Ver Paquetes -->
-    <Dialog v-model:visible="modalPaquetes.visible" :header="`Paquetes - ${modalPaquetes.producto?.nombre || ''}`" modal class="w-full max-w-[90vw] md:max-w-4xl">
-      <div class="flex flex-col gap-4 py-2">
-        <div class="flex justify-between items-center bg-slate-50 p-4 rounded-xl border border-slate-200">
-          <div class="text-sm text-slate-700">
-            <strong>Stock Total:</strong> {{ modalPaquetes.producto?.stock }} {{ modalPaquetes.producto?.unidad_medida }}
-          </div>
-          <div class="text-sm text-slate-700">
-            <strong>Granel:</strong> {{ modalPaquetes.producto?.stock_granel }} {{ modalPaquetes.producto?.unidad_medida }}
-          </div>
-          <div class="text-sm text-slate-700">
-            <strong>Empacado:</strong> {{ modalPaquetes.producto?.stock_empacado }} {{ modalPaquetes.producto?.unidad_medida }}
-          </div>
-        </div>
-
-        <!-- Barra de acciones masivas -->
-        <div class="flex flex-wrap justify-between items-center gap-2 mb-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200" v-if="modalPaquetes.paquetes.length > 0">
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-semibold text-slate-600">
-              {{ selectedPackages.length }} paquetes seleccionados
-            </span>
-            <Button 
-              v-if="selectedPackages.length > 0"
-              label="Imprimir Selección (102x51mm)" 
-              icon="pi pi-print" 
-              severity="primary" 
-              size="small" 
-              @click="imprimirSeleccionados" 
-              class="!text-white"
-              style="color: white !important;"
-            />
-          </div>
-
-          <!-- Botón de Sincronización Masiva al Precio Actual del Producto -->
-          <Button
-            v-if="modalPaquetes.producto"
-            :label="`Sincronizar disponibles a ${formatCurrency(modalPaquetes.producto.precio)} / ${modalPaquetes.producto.unidad_medida || 'lb'}`"
-            icon="pi pi-refresh"
-            severity="warn"
-            size="small"
-            outlined
-            @click="confirmarActualizarPreciosMasivo"
-            :loading="modalPaquetes.syncing"
-          />
-        </div>
-
-        <DataTable v-model:selection="selectedPackages" :value="modalPaquetes.paquetes" :loading="modalPaquetes.loading" class="p-datatable-sm bg-white" stripedRows paginator :rows="10">
-          <Column selectionMode="multiple" headerStyle="width: 3rem"></Column>
-          <Column field="sub_codigo" header="Código" sortable>
-            <template #body="{ data }">
-              <span class="font-mono text-xs font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
-                {{ data.sub_codigo }}
-              </span>
-            </template>
-          </Column>
-          <Column field="codigo_barras" header="Código Barras" sortable class="font-mono text-xs"></Column>
-          <Column field="peso" header="Peso" sortable>
-            <template #body="{ data }">
-              <span class="font-bold font-mono">{{ data.peso }} {{ modalPaquetes.producto?.unidad_medida }}</span>
-            </template>
-          </Column>
-          <Column field="precio_por_unidad" header="Precio Unit." sortable>
-            <template #body="{ data }">
-              <span class="text-slate-700 font-medium">{{ formatCurrency(data.precio_por_unidad) }}</span>
-            </template>
-          </Column>
-          <Column field="precio_total" header="Total" sortable>
-            <template #body="{ data }">
-              <span class="font-bold text-green-600">{{ formatCurrency(data.precio_total) }}</span>
-            </template>
-          </Column>
-          <Column field="estado" header="Estado" sortable>
-            <template #body="{ data }">
-              <Tag :value="data.estado" :severity="getEstadoSeverity(data.estado)" />
-            </template>
-          </Column>
-          <Column header="Acciones">
-            <template #body="{ data }">
-              <div class="flex gap-1">
-                <Button 
-                  v-if="data.estado === 'DISPONIBLE'" 
-                  icon="pi pi-dollar" 
-                  severity="info" 
-                  text 
-                  rounded 
-                  @click="abrirEditarPrecioPaquete(data)" 
-                  title="Modificar Precio" 
-                />
-                <Button icon="pi pi-print" severity="secondary" text rounded @click="imprimirEtiquetaPaquete(data)" title="Imprimir Etiqueta" />
-                <Button v-if="data.estado === 'DISPONIBLE'" icon="pi pi-trash" severity="danger" text rounded @click="confirmarMermaPaquete(data)" title="Reportar como Merma" />
-              </div>
-            </template>
-          </Column>
-        </DataTable>
-      </div>
-      <template #footer>
-        <Button label="Cerrar" text severity="secondary" @click="modalPaquetes.visible = false" />
-      </template>
-    </Dialog>
-
-    <!-- Dialog para registrar Merma del Paquete -->
-    <Dialog v-model:visible="modalMerma.visible" header="Registrar Merma de Paquete" modal class="w-full max-w-[90vw] md:max-w-sm">
-      <div class="flex flex-col gap-4 py-2" v-if="modalMerma.paquete">
-        <p class="text-sm text-slate-600 mb-2">
-          Paquete: <strong>{{ modalMerma.paquete.sub_codigo }}</strong> ({{ modalMerma.paquete.peso }} {{ modalPaquetes.producto?.unidad_medida }})
-        </p>
-        <div class="flex flex-col gap-2">
-          <label for="motivo_merma" class="font-semibold text-sm">Motivo de Merma</label>
-          <Textarea id="motivo_merma" v-model="modalMerma.motivo" placeholder="Ej. Empaque roto, fecha de vencimiento pasada, etc." rows="3" fluid />
-        </div>
-      </div>
-      <template #footer>
-        <div class="flex justify-end gap-2">
-          <Button label="Cancelar" text severity="secondary" @click="modalMerma.visible = false" />
-          <Button label="Registrar Merma" icon="pi pi-check" severity="danger" @click="guardarMermaPaquete" :loading="modalMerma.saving" />
-        </div>
-      </template>
-    </Dialog>
-
-    <!-- Modal Editar Precio de Paquete Individual -->
-    <Dialog v-model:visible="modalEditarPrecio.visible" header="Modificar Precio de Paquete" modal class="w-full max-w-[90vw] md:max-w-md">
-      <div class="flex flex-col gap-4 py-2" v-if="modalEditarPrecio.paquete">
-        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 flex flex-col gap-1 text-sm">
-          <div class="flex justify-between">
-            <span class="text-slate-500">Paquete:</span>
-            <span class="font-mono font-bold text-indigo-700">{{ modalEditarPrecio.paquete.sub_codigo }}</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-500">Peso registrado:</span>
-            <span class="font-mono font-bold">{{ modalEditarPrecio.paquete.peso }} {{ modalPaquetes.producto?.unidad_medida || 'lbs' }}</span>
-          </div>
-        </div>
-
-        <div class="flex flex-col gap-2">
-          <label for="precio_unidad_paquete" class="font-semibold text-sm">
-            Precio por {{ modalPaquetes.producto?.unidad_medida || 'lb' }}
-          </label>
-          <InputNumber 
-            id="precio_unidad_paquete"
-            v-model="modalEditarPrecio.precioPorUnidad"
-            mode="currency"
-            currency="NIO"
-            locale="es-NI"
-            :min="0.01"
-            :minFractionDigits="2"
-            :maxFractionDigits="2"
-            fluid
-            autoFocus
-            @update:modelValue="calcularTotalPaqueteIndividual"
-          />
-        </div>
-
-        <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 flex justify-between items-center">
-          <span class="text-sm font-semibold text-emerald-800">Nuevo Precio Total:</span>
-          <span class="text-lg font-bold text-emerald-700">
-            {{ formatCurrency(modalEditarPrecio.precioTotal) }}
+        <div class="bg-[#E3F6EC] text-[#17714A] rounded-[16px] px-4 py-3 flex items-center justify-between text-[13px] font-bold">
+          <span>Nuevo stock estimado</span>
+          <span class="text-[16px] font-extrabold">
+            {{ (Number(modalEntrada.producto.stock || 0) + Number(modalEntrada.cantidad || 0)).toLocaleString('es-NI', { maximumFractionDigits: 2 }) }} {{ modalEntrada.producto.unidad_medida || 'und' }}
           </span>
         </div>
       </div>
       <template #footer>
-        <div class="flex justify-end gap-2">
-          <Button label="Cancelar" text severity="secondary" @click="modalEditarPrecio.visible = false" />
-          <Button 
-            label="Actualizar Precio" 
-            icon="pi pi-check" 
-            severity="primary" 
-            @click="guardarPrecioPaqueteIndividual" 
-            :loading="modalEditarPrecio.saving" 
-            class="!text-white"
-            style="color: white !important;"
-          />
+        <div class="flex justify-end gap-2.5 w-full">
+          <button type="button" @click="modalEntrada.visible = false" class="h-[46px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] cursor-pointer hover:bg-[#F3F5FA]">
+            Cancelar
+          </button>
+          <button type="button" @click="guardarEntradaStock" :disabled="guardando" class="h-[46px] px-6 rounded-full border-0 bg-[#23235B] text-white font-bold text-[14px] cursor-pointer inline-flex items-center gap-2 disabled:opacity-60">
+            <i v-if="guardando" class="pi pi-spin pi-spinner text-xs"></i>
+            <span>Confirmar entrada</span>
+          </button>
         </div>
       </template>
     </Dialog>
+
+    <!-- Modal 3: Etiqueta (Código de Barras y QR) -->
+    <ProductLabelModal
+      v-model:visible="modalEtiqueta.visible"
+      :producto="modalEtiqueta.producto"
+    />
 
     <!-- Componente de Confirmación Global -->
     <ConfirmDialog></ConfirmDialog>
@@ -442,40 +470,32 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch, computed, nextTick } from 'vue'
+import { ref, watch, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import JsBarcode from 'jsbarcode'
-import QRCode from 'qrcode'
-import { getProductos, updateProducto, deleteProducto } from '../../../services/productos'
+import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/vue-query'
+import { getProductos, getInventarioResumen, updateProducto, deleteProducto } from '../../../services/productos'
+import { resolveQueryState, isAbortError } from '../../../composables/useQueryState'
+import QueryBanner from '../../../components/common/QueryBanner.vue'
+import TableSkeleton from '../../../components/common/TableSkeleton.vue'
 import { getHistorialMovimientos } from '../../../services/inventarioMovimientos'
 import { getPaquetesByProducto, registrarMermaPaquete, updatePaquetePrecio, actualizarPreciosPaquetesProducto } from '../../../services/paquetes'
 import { formatCurrency } from '../../../utils/calculations'
 import { handleError, showSuccess, showWarning } from '../../../utils/errorHandler'
 import { useConfirm } from "primevue/useconfirm"
 import ProductFormDialog from '../../../components/inventory/ProductFormDialog.vue'
+import ProductLabelModal from '../../../components/inventory/ProductLabelModal.vue'
 import { useCompanyStore } from '../../../stores/companyStore'
 
 const companyStore = useCompanyStore()
+const queryClient = useQueryClient()
 
-import Button from 'primevue/button'
+import { Package, Plus, Search, QrCode, Pencil, Trash2, Printer, RefreshCw } from 'lucide-vue-next'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
-import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
-import Card from 'primevue/card'
 import Dialog from 'primevue/dialog'
-import Textarea from 'primevue/textarea'
-import Badge from 'primevue/badge'
-import Tag from 'primevue/tag'
 import Select from 'primevue/select'
-import IconField from 'primevue/iconfield'
-import InputIcon from 'primevue/inputicon'
 import ConfirmDialog from 'primevue/confirmdialog'
-import Tabs from 'primevue/tabs'
-import TabList from 'primevue/tablist'
-import Tab from 'primevue/tab'
-import TabPanels from 'primevue/tabpanels'
-import TabPanel from 'primevue/tabpanel'
 
 // Router
 const router = useRouter()
@@ -484,14 +504,96 @@ const router = useRouter()
 const confirm = useConfirm()
 
 // Estados
-const productos = ref([])
-const totalProductos = ref(0)
+const activeTab = ref('0')
+const switchToHistorial = () => {
+  activeTab.value = '1'
+  fetchHistorial()
+}
+const getStockVisual = (stock) => {
+  const n = Number(stock || 0)
+  if (n <= 0) return { label: 'Agotado', pct: '0%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
+  if (n < 3) return { label: 'Crítico', pct: '15%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
+  if (n <= 6) return { label: 'Stock bajo', pct: '35%', bar: '#C2700C', tint: '#FFF1E0', ink: '#8A4B00' }
+  const pct = Math.min(100, Math.max(25, Math.round((n / 20) * 100)))
+  return { label: 'Disponible', pct: `${pct}%`, bar: '#17714A', tint: '#E3F6EC', ink: '#17714A' }
+}
 const busqueda = ref('')
+const debouncedBusqueda = ref('')
 const filtroCategoria = ref(null)
-const loading = ref(false)
+const currentPage = ref(0)
+const rowsPerPage = ref(20)
+const sortField = ref('created_at')
+const sortOrder = ref(-1)
 const guardando = ref(false)
-const metricas = ref({ stockTotal: 0, valorTotal: 0, bajoStock: 0 })
-const todasLasCategorias = ref([])
+
+let searchDebounceTimer = null
+watch(busqueda, (val) => {
+  if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
+  searchDebounceTimer = setTimeout(() => {
+    debouncedBusqueda.value = val
+    currentPage.value = 0
+  }, 300)
+})
+
+watch(filtroCategoria, () => {
+  currentPage.value = 0
+})
+
+const productosQuery = useQuery({
+  queryKey: ['productos', computed(() => companyStore.activeCompanyId), debouncedBusqueda, filtroCategoria, currentPage, rowsPerPage, sortField, sortOrder],
+  placeholderData: keepPreviousData,
+  queryFn: async ({ signal }) => {
+    try {
+      return await getProductos({
+        search: debouncedBusqueda.value,
+        categoria: filtroCategoria.value,
+        orderBy: sortField.value || 'created_at',
+        ascending: sortOrder.value === 1,
+        limit: rowsPerPage.value,
+        offset: currentPage.value * rowsPerPage.value,
+        signal
+      })
+    } catch (err) {
+      if (!isAbortError(err)) handleError(err, 'No se pudieron cargar los productos')
+      throw err
+    }
+  }
+})
+
+const resumenQuery = useQuery({
+  queryKey: ['inventario-resumen', computed(() => companyStore.activeCompanyId)],
+  placeholderData: keepPreviousData,
+  queryFn: ({ signal }) => getInventarioResumen(3, signal)
+})
+
+const productosRes = productosQuery.data
+const resumenRes = resumenQuery.data
+const productosState = resolveQueryState(productosQuery, { isEmpty: (d) => !d?.data?.length })
+const resumenState = resolveQueryState(resumenQuery, { isEmpty: () => false })
+
+const productos = computed(() => productosRes.value?.data || [])
+const totalProductos = computed(() => productosRes.value?.total ?? resumenRes.value?.totalProductos ?? 0)
+const metricas = computed(() => ({
+  stockTotal: resumenRes.value?.stockTotal || 0,
+  valorTotal: resumenRes.value?.valorTotal || 0,
+  inversionTotal: resumenRes.value?.inversionTotal || 0,
+  gananciaProyectada: resumenRes.value?.gananciaProyectada || 0,
+  bajoStock: resumenRes.value?.bajoStock || 0
+}))
+const todasLasCategorias = computed(() => resumenRes.value?.categorias || [])
+
+const onPage = (event) => {
+  currentPage.value = event.page
+  rowsPerPage.value = event.rows
+}
+
+const onSort = (event) => {
+  if (event.sortField) {
+    sortField.value = event.sortField
+    sortOrder.value = event.sortOrder
+    currentPage.value = 0
+  }
+}
 
 const movimientos = ref([])
 const busquedaHistorial = ref('')
@@ -524,158 +626,13 @@ const modalMerma = ref({
 })
 
 // Estado para Modal de Etiqueta
-const modalEtiqueta = ref({ visible: false, producto: null, qrUrl: '' })
+const modalEtiqueta = ref({ visible: false, producto: null })
 
-const abrirModalEtiqueta = async (producto) => {
+const abrirModalEtiqueta = (producto) => {
   modalEtiqueta.value = {
     visible: true,
-    producto,
-    qrUrl: ''
+    producto
   }
-
-  await nextTick()
-
-  const code = producto.codigo || producto.nombre || '00000'
-  try {
-    JsBarcode("#barcode-canvas", code, {
-      format: "CODE128",
-      lineColor: "#000",
-      width: 2,
-      height: 50,
-      displayValue: true
-    })
-  } catch (e) {
-    console.warn("Error rendering barcode:", e)
-  }
-
-  try {
-    modalEtiqueta.value.qrUrl = await QRCode.toDataURL(code, { width: 200, margin: 1 })
-  } catch (e) {
-    console.warn("Error rendering QR code:", e)
-  }
-}
-
-const imprimirEtiqueta = () => {
-  const prod = modalEtiqueta.value.producto
-  if (!prod) return
-
-  const printWindow = window.open('', '_blank')
-  
-  const html = `
-    <html>
-      <head>
-        <title>Etiqueta ${prod.nombre}</title>
-        <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"><\/script>
-        <style>
-          @page {
-            size: 56.0mm 38.0mm;
-            margin: 0;
-          }
-          * {
-            -webkit-font-smoothing: none;
-            -moz-osx-font-smoothing: grayscale;
-            box-sizing: border-box;
-          }
-          body {
-            margin: 0;
-            padding: 0;
-            background: #fff;
-            color: #000;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-          .label-container {
-            width: 56.0mm;
-            height: 38.0mm;
-            box-sizing: border-box;
-            padding: 1.2mm 2mm;
-            text-align: center;
-            font-family: Arial, Helvetica, sans-serif;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            gap: 1mm;
-          }
-          .business-name {
-            font-size: 8px;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: normal;
-            white-space: nowrap;
-            border-bottom: 1px solid #000;
-            padding-bottom: 1px;
-            margin-bottom: 1px;
-            width: 100%;
-          }
-          .title {
-            font-size: 13px;
-            font-weight: 900;
-            margin: 1px 0 2px 0;
-            text-transform: uppercase;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            width: 100%;
-            color: #000;
-            line-height: 1.1;
-          }
-          .precio {
-            font-size: 16px;
-            font-weight: 900;
-            margin: 1px 0 0 0;
-            color: #000;
-            line-height: 1;
-          }
-          .barcode-wrapper {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            width: 100%;
-            overflow: hidden;
-            margin-top: 1px;
-          }
-          .barcode-svg {
-            height: 28px;
-            max-width: 95%;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="label-container">
-          <div style="width:100%">
-            <div class="business-name">${companyStore.currentCompany.name.toUpperCase()}</div>
-            <h2 class="title">${prod.nombre}</h2>
-            <div class="precio">PRECIO: C$${Number(prod.precio || 0).toFixed(2)}</div>
-          </div>
-          <div class="barcode-wrapper">
-            <svg id="barcode-svg" class="barcode-svg"></svg>
-          </div>
-        </div>
-        <script>
-          window.onload = function() {
-            JsBarcode("#barcode-svg", "${prod.codigo || prod.nombre}", {
-              format: "CODE128",
-              lineColor: "#000",
-              width: 1.8,
-              height: 30,
-              displayValue: true,
-              fontSize: 10,
-              margin: 0
-            });
-            setTimeout(function() {
-              window.print();
-              setTimeout(function() { window.close(); }, 500);
-            }, 300);
-          }
-        <\/script>
-      </body>
-    </html>
-  `
-  printWindow.document.open()
-  printWindow.document.write(html)
-  printWindow.document.close()
 }
 
 // Helpers de Paquetes
@@ -994,20 +951,8 @@ const modal = ref({ visible: false, modo: 'crear', producto: {} })
 const modalEntrada = ref({ visible: false, producto: null, cantidad: 1 })
 
 // Funciones
-const fetchProductos = async () => {
-  try {
-    loading.value = true
-    const res = await getProductos({
-      search: busqueda.value,
-      categoria: filtroCategoria.value
-    })
-    productos.value = res.data
-    totalProductos.value = res.total
-  } catch (err) {
-    handleError(err, 'No se pudieron cargar los productos')
-  } finally {
-    loading.value = false
-  }
+const fetchProductos = () => {
+  queryClient.invalidateQueries({ queryKey: ['productos'] })
 }
 
 const fetchHistorial = async () => {
@@ -1022,24 +967,8 @@ const fetchHistorial = async () => {
   }
 }
 
-const cargarMetricasYCategorias = async () => {
-  try {
-    const res = await getProductos({ limit: 1000 })
-    const todos = res.data
-    const rawStock = todos.reduce((a, b) => a + Number(b.stock || 0), 0)
-    const totalStock = Math.round(rawStock * 100) / 100
-    const valorVenta = todos.reduce((a, b) => a + Number(b.precio || 0) * Number(b.stock || 0), 0)
-    const inversion = todos.reduce((a, b) => a + Number(b.costo || 0) * Number(b.stock || 0), 0)
-
-    metricas.value.stockTotal = totalStock
-    metricas.value.valorTotal = valorVenta
-    metricas.value.inversionTotal = inversion
-    metricas.value.gananciaProyectada = valorVenta - inversion
-    metricas.value.bajoStock = todos.filter(p => (p.stock || 0) < 3).length
-    todasLasCategorias.value = [...new Set(todos.map(p => p.categoria).filter(Boolean))]
-  } catch (err) {
-    console.error(err)
-  }
+const cargarMetricasYCategorias = () => {
+  queryClient.invalidateQueries({ queryKey: ['inventario-resumen'] })
 }
 
 const formatFecha = (fecha) => {
@@ -1135,14 +1064,4 @@ const confirmarEliminar = (producto) => {
   })
 }
 
-// Watchers
-watch([busqueda, filtroCategoria], () => {
-  fetchProductos()
-})
-
-// Init
-onMounted(() => {
-  fetchProductos()
-  cargarMetricasYCategorias()
-})
 </script>

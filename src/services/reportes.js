@@ -1,69 +1,87 @@
 import { supabase } from '../lib/supabaseClient'
 import { useCompanyStore } from '../stores/companyStore'
+import { getLocalDateString } from '../utils/dateUtils'
 
 const getClient = () => {
   const store = useCompanyStore()
   return store.getClient()
 }
 
+const buildPaidDateFilter = (fechaInicio, fechaFin) =>
+  `and(paid_at.gte.${fechaInicio},paid_at.lte.${fechaFin}),and(paid_at.is.null,created_at.gte.${fechaInicio},created_at.lte.${fechaFin})`
+
+const aggregateVentasPorDia = (ventas) => {
+  const porDia = {}
+  ventas.forEach(venta => {
+    const fechaVenta = venta.paid_at || venta.created_at
+    if (!fechaVenta) return
+    const fecha = getLocalDateString(fechaVenta)
+    if (!porDia[fecha]) {
+      porDia[fecha] = { fecha, cantidad: 0, total: 0 }
+    }
+    porDia[fecha].cantidad += 1
+    porDia[fecha].total += Number(venta.total || 0)
+  })
+  return Object.values(porDia).sort((a, b) => a.fecha.localeCompare(b.fecha))
+}
+
+const aggregateComprasPorDia = (compras) => {
+  const porDia = {}
+  compras.forEach(compra => {
+    const fechaCompra = compra.completed_at || compra.created_at
+    if (!fechaCompra) return
+    const fecha = getLocalDateString(fechaCompra)
+    if (!porDia[fecha]) {
+      porDia[fecha] = { fecha, cantidad: 0, total: 0 }
+    }
+    porDia[fecha].cantidad += 1
+    porDia[fecha].total += Number(compra.total || 0)
+  })
+  return Object.values(porDia).sort((a, b) => a.fecha.localeCompare(b.fecha))
+}
+
 export async function getVentasPorFecha(fechaInicio, fechaFin) {
   const store = useCompanyStore()
   const client = getClient()
 
-  let query = client
+  const ventasPromise = client
     .from('sales_orders')
-    .select('*')
+    .select('id, customer_name, status, total, subtotal, discount, tax, paid_at, created_at, payment_method')
     .eq('status', 'paid')
-  
-  const { data: testData } = await client
-    .from('sales_orders')
-    .select('paid_at')
-    .eq('status', 'paid')
-    .limit(1)
-  
-  const tienePaidAt = testData && testData.length > 0 && testData[0].paid_at
-  
-  if (tienePaidAt) {
-    query = query.gte('paid_at', fechaInicio).lte('paid_at', fechaFin).order('paid_at', { ascending: false })
-  } else {
-    query = query.gte('created_at', fechaInicio).lte('created_at', fechaFin).order('created_at', { ascending: false })
-  }
-  
-  const { data, error } = await query
-  if (error) throw error
-  
-  const ventas = [...(data || [])]
+    .or(buildPaidDateFilter(fechaInicio, fechaFin))
+    .order('created_at', { ascending: false })
 
-  // En MotoTech, incluir los ingresos reales cobrados por Primas y Abonos de apartados
-  if (store.isMotoTech) {
-    try {
-      const { data: abonos, error: abonoErr } = await client
+  const abonosPromise = store.isMotoTech
+    ? client
         .from('apartados_abonos')
-        .select('*, apartado:apartados(customer_name, codigo_apartado)')
+        .select('id, monto, numero_abono, payment_method, created_at, apartado:apartados(customer_name, codigo_apartado)')
         .gte('created_at', fechaInicio)
         .lte('created_at', fechaFin)
         .order('created_at', { ascending: false })
+    : Promise.resolve({ data: null, error: null })
 
-      if (!abonoErr && abonos?.length > 0) {
-        abonos.forEach(ab => {
-          ventas.push({
-            id: `abono-${ab.id}`,
-            customer_name: `${ab.apartado?.customer_name || 'Cliente'} (Abono #${ab.numero_abono} - ${ab.apartado?.codigo_apartado || 'AP'})`,
-            status: 'paid',
-            total: Number(ab.monto || 0),
-            subtotal: Number(ab.monto || 0),
-            discount: 0,
-            tax: 0,
-            paid_at: ab.created_at,
-            created_at: ab.created_at,
-            payment_method: ab.payment_method || 'efectivo',
-            is_abono: true
-          })
-        })
-      }
-    } catch (e) {
-      console.warn('Advertencia al consultar abonos para reportes:', e)
-    }
+  const [{ data, error }, { data: abonos, error: abonoErr }] = await Promise.all([ventasPromise, abonosPromise])
+  if (error) throw error
+
+  const ventas = [...(data || [])]
+
+  // En MotoTech, incluir los ingresos reales cobrados por Primas y Abonos de apartados
+  if (store.isMotoTech && !abonoErr && abonos?.length > 0) {
+    abonos.forEach(ab => {
+      ventas.push({
+        id: `abono-${ab.id}`,
+        customer_name: `${ab.apartado?.customer_name || 'Cliente'} (Abono #${ab.numero_abono} - ${ab.apartado?.codigo_apartado || 'AP'})`,
+        status: 'paid',
+        total: Number(ab.monto || 0),
+        subtotal: Number(ab.monto || 0),
+        discount: 0,
+        tax: 0,
+        paid_at: ab.created_at,
+        created_at: ab.created_at,
+        payment_method: ab.payment_method || 'efectivo',
+        is_abono: true
+      })
+    })
   }
 
   return ventas
@@ -72,7 +90,7 @@ export async function getVentasPorFecha(fechaInicio, fechaFin) {
 export async function getComprasPorFecha(fechaInicio, fechaFin) {
   const { data, error } = await getClient()
     .from('purchase_orders')
-    .select('*')
+    .select('id, supplier_name, status, total, completed_at, created_at')
     .eq('status', 'completed')
     .gte('completed_at', fechaInicio)
     .lte('completed_at', fechaFin)
@@ -86,26 +104,22 @@ export async function getItemsVentasPorFecha(fechaInicio, fechaFin) {
   const store = useCompanyStore()
   const client = getClient()
 
-  const { data: testData } = await client
-    .from('sales_orders')
-    .select('paid_at')
-    .eq('status', 'paid')
-    .limit(1)
-  
-  const tienePaidAt = testData && testData.length > 0 && testData[0].paid_at
-  
-  let ordersQuery = client
+  const ordersPromise = client
     .from('sales_orders')
     .select('id')
     .eq('status', 'paid')
-  
-  if (tienePaidAt) {
-    ordersQuery = ordersQuery.gte('paid_at', fechaInicio).lte('paid_at', fechaFin)
-  } else {
-    ordersQuery = ordersQuery.gte('created_at', fechaInicio).lte('created_at', fechaFin)
-  }
-  
-  const { data: orders, error: ordersError } = await ordersQuery
+    .or(buildPaidDateFilter(fechaInicio, fechaFin))
+
+  const aptsPromise = store.isMotoTech
+    ? client
+        .from('apartados')
+        .select('id, items:apartados_items(product_id, product_name, qty, unit_price, line_total)')
+        .gte('created_at', fechaInicio)
+        .lte('created_at', fechaFin)
+        .neq('status', 'cancelado')
+    : Promise.resolve({ data: null })
+
+  const [{ data: orders, error: ordersError }, { data: apts }] = await Promise.all([ordersPromise, aptsPromise])
   if (ordersError) throw ordersError
   
   let allItems = []
@@ -114,7 +128,7 @@ export async function getItemsVentasPorFecha(fechaInicio, fechaFin) {
     const orderIds = orders.map(o => o.id)
     const { data, error } = await client
       .from('sales_order_items')
-      .select('*')
+      .select('product_id, product_name, qty, unit_price, line_total')
       .in('order_id', orderIds)
     
     if (error) throw error
@@ -122,33 +136,20 @@ export async function getItemsVentasPorFecha(fechaInicio, fechaFin) {
   }
 
   // En MotoTech, incluir los items de apartados creados en este período
-  if (store.isMotoTech) {
-    try {
-      const { data: apts } = await client
-        .from('apartados')
-        .select('id, created_at, items:apartados_items(*)')
-        .gte('created_at', fechaInicio)
-        .lte('created_at', fechaFin)
-        .neq('status', 'cancelado')
-
-      if (apts?.length > 0) {
-        apts.forEach(apt => {
-          if (apt.items?.length > 0) {
-            apt.items.forEach(it => {
-              allItems.push({
-                product_id: it.product_id,
-                product_name: it.product_name,
-                qty: Number(it.qty || 1),
-                unit_price: Number(it.unit_price || 0),
-                line_total: Number(it.line_total || 0)
-              })
-            })
-          }
+  if (store.isMotoTech && apts?.length > 0) {
+    apts.forEach(apt => {
+      if (apt.items?.length > 0) {
+        apt.items.forEach(it => {
+          allItems.push({
+            product_id: it.product_id,
+            product_name: it.product_name,
+            qty: Number(it.qty || 1),
+            unit_price: Number(it.unit_price || 0),
+            line_total: Number(it.line_total || 0)
+          })
         })
       }
-    } catch (e) {
-      console.warn('Advertencia al consultar items de apartados para estadísticas:', e)
-    }
+    })
   }
   
   return allItems
@@ -177,15 +178,65 @@ export async function getItemsComprasPorFecha(fechaInicio, fechaFin) {
   return data || []
 }
 
-export async function getProductosStockBajo(umbral = 10) {
-  const { data, error } = await getClient()
+export async function getProductosStockBajo(umbral = 10, signal = null) {
+  let query = getClient()
     .from('productos')
-    .select('*')
+    .select('id, nombre, codigo, categoria, stock, unidad_medida')
     .lte('stock', umbral)
     .order('stock', { ascending: true })
-  
+
+  if (signal && typeof query.abortSignal === 'function') {
+    query = query.abortSignal(signal)
+  }
+
+  const { data, error } = await query
   if (error) throw error
   return data || []
+}
+
+export async function getDashboardSummary(start7d, startToday, end, stockUmbral = 10, signal = null) {
+  const client = getClient()
+  try {
+    let rpcCall = client.rpc('get_dashboard_summary', {
+      p_start_7d: start7d,
+      p_start_today: startToday,
+      p_end: end,
+      p_stock_umbral: stockUmbral
+    })
+    if (signal && typeof rpcCall.abortSignal === 'function') {
+      rpcCall = rpcCall.abortSignal(signal)
+    }
+    const { data, error } = await rpcCall
+    if (!error && data) {
+      return {
+        salesByDay: data.salesByDay || [],
+        topProducts: data.topProducts || [],
+        lowStockProducts: data.lowStockProducts || [],
+        recentPurchases: data.recentPurchases || []
+      }
+    }
+  } catch (err) {
+    if (err?.name === 'AbortError' || String(err?.message).includes('AbortError')) throw err
+    console.warn('RPC get_dashboard_summary no disponible, usando consultas paralelas:', err)
+  }
+
+  const [salesByDay, topProducts, lowStockProducts, recentPurchasesRes] = await Promise.all([
+    getVentasPorDia(start7d, end),
+    getProductosMasVendidos(startToday, end, 4),
+    getProductosStockBajo(stockUmbral),
+    client
+      .from('purchase_orders')
+      .select('id, number, supplier_name, status, total, created_at')
+      .order('created_at', { ascending: false })
+      .limit(8)
+  ])
+
+  return {
+    salesByDay: salesByDay || [],
+    topProducts: topProducts || [],
+    lowStockProducts: lowStockProducts || [],
+    recentPurchases: recentPurchasesRes?.data || []
+  }
 }
 
 export async function getResumenFinanciero(fechaInicio, fechaFin) {
@@ -227,13 +278,17 @@ export async function getResumenFinanciero(fechaInicio, fechaFin) {
   }
 }
 
-export async function getReportesCompletos(fechaInicio, fechaFin) {
+export async function getReportesCompletos(fechaInicio, fechaFin, signal = null) {
   // Intentar usar RPC primero
   try {
-    const { data, error } = await getClient().rpc('get_reportes_completos', {
+    let rpcCall = getClient().rpc('get_reportes_completos', {
       p_fecha_inicio: fechaInicio,
       p_fecha_fin: fechaFin
     })
+    if (signal && typeof rpcCall.abortSignal === 'function') {
+      rpcCall = rpcCall.abortSignal(signal)
+    }
+    const { data, error } = await rpcCall
     
     if (!error && data) {
       const resumenData = data.resumen || {}
@@ -251,18 +306,16 @@ export async function getReportesCompletos(fechaInicio, fechaFin) {
       }
     }
   } catch (err) {
+    if (err?.name === 'AbortError' || String(err?.message).includes('AbortError')) throw err
     console.warn('RPC get_reportes_completos falló, usando cálculo manual:', err)
   }
 
-  // Fallback: Cálculo manual cliente-side
+  // Fallback: Cálculo manual cliente-side reutilizando los arreglos descargados (sin duplicar queries)
   try {
-    const [ventas, compras, ventasPorDia, comprasPorDia, productosMasVendidos, stockBajo] = await Promise.all([
+    const [ventas, compras, productosMasVendidos] = await Promise.all([
       getVentasPorFecha(fechaInicio, fechaFin),
       getComprasPorFecha(fechaInicio, fechaFin),
-      getVentasPorDia(fechaInicio, fechaFin),
-      getComprasPorDia(fechaInicio, fechaFin),
-      getProductosMasVendidos(fechaInicio, fechaFin),
-      getProductosStockBajo(15)
+      getProductosMasVendidos(fechaInicio, fechaFin)
     ])
 
     const ingresos = ventas.reduce((sum, v) => sum + Number(v.total || 0), 0)
@@ -276,8 +329,8 @@ export async function getReportesCompletos(fechaInicio, fechaFin) {
         totalVentas: ventas.length,
         totalCompras: compras.length
       },
-      ventasPorDia,
-      comprasPorDia,
+      ventasPorDia: aggregateVentasPorDia(ventas),
+      comprasPorDia: aggregateComprasPorDia(compras),
       productosMasVendidos
     }
   } catch (error) {
@@ -312,37 +365,14 @@ export async function getProductosMasVendidos(fechaInicio, fechaFin, limit = 10)
     .slice(0, limit)
 }
 
-import { getLocalDateString } from '../utils/dateUtils'
-
 export async function getVentasPorDia(fechaInicio, fechaFin) {
   const ventas = await getVentasPorFecha(fechaInicio, fechaFin)
-  const porDia = {}
-  ventas.forEach(venta => {
-    const fechaVenta = venta.paid_at || venta.created_at
-    if (!fechaVenta) return
-    const fecha = getLocalDateString(fechaVenta)
-    if (!porDia[fecha]) {
-      porDia[fecha] = { fecha, cantidad: 0, total: 0 }
-    }
-    porDia[fecha].cantidad += 1
-    porDia[fecha].total += Number(venta.total || 0)
-  })
-  return Object.values(porDia).sort((a, b) => a.fecha.localeCompare(b.fecha))
+  return aggregateVentasPorDia(ventas)
 }
 
 export async function getComprasPorDia(fechaInicio, fechaFin) {
   const compras = await getComprasPorFecha(fechaInicio, fechaFin)
-  const porDia = {}
-  compras.forEach(compra => {
-    if (!compra.completed_at) return
-    const fecha = getLocalDateString(compra.completed_at)
-    if (!porDia[fecha]) {
-      porDia[fecha] = { fecha, cantidad: 0, total: 0 }
-    }
-    porDia[fecha].cantidad += 1
-    porDia[fecha].total += Number(compra.total || 0)
-  })
-  return Object.values(porDia).sort((a, b) => a.fecha.localeCompare(b.fecha))
+  return aggregateComprasPorDia(compras)
 }
 
 export function getFechaInicioMes(fecha = new Date()) {

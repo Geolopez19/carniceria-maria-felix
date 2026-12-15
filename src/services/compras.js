@@ -2,19 +2,66 @@ import { getActiveSupabase } from '../lib/supabaseClient'
 import { registrarMovimiento } from './inventarioMovimientos'
 import { crearLote, crearPaquete } from './paquetes'
 
+const PURCHASE_SELECT_FULL =
+  'id, number, supplier_id, supplier_name, supplier_phone, supplier_email, supplier_invoice_number, status, total, notes, completed_at, created_at'
+const PURCHASE_SELECT_BASE =
+  'id, number, supplier_id, supplier_name, supplier_phone, supplier_email, status, total, notes, completed_at, created_at'
+
+// ponytail: cachea por esquema si supplier_invoice_number aun no existe en BD; reintenta sin romper si falta la migracion
+const missingOptionalColsByCompany = new Map()
+
+function getMissingSet() {
+  const company = localStorage.getItem('active_company_id') || 'carniceria'
+  if (!missingOptionalColsByCompany.has(company)) {
+    missingOptionalColsByCompany.set(company, new Set())
+  }
+  return missingOptionalColsByCompany.get(company)
+}
+
+function extractMissingColumn(error) {
+  const msg = `${error?.message || ''} ${error?.details || ''} ${error?.hint || ''}`
+  if (error?.code !== '42703' && error?.code !== 'PGRST204' && !/column/i.test(msg)) return null
+  const match = msg.match(/['"`]?([a-z_][a-z0-9_]*)['"`]?\s+(?:column|does not exist|of)/i)
+    || msg.match(/column\s+(?:[a-z_]+\.)?['"`]?([a-z_][a-z0-9_]*)['"`]?/i)
+  return match?.[1] || null
+}
+
 export async function listPurchases(options = {}) {
   const supabase = getActiveSupabase()
-  const { limit = 50, offset = 0 } = typeof options === 'number'
+  const { limit = 50, offset = 0, status = null, withCount = false, signal = null } = typeof options === 'number'
     ? { limit: options }
     : options
 
-  const { data, error } = await supabase
-    .from('purchase_orders')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .range(offset, offset + limit - 1)
+  const missingCols = getMissingSet()
+  const buildQuery = (selectCols) => {
+    let query = supabase
+      .from('purchase_orders')
+      .select(selectCols, withCount ? { count: 'exact' } : undefined)
+      .order('created_at', { ascending: false })
+      .range(offset, offset + limit - 1)
+
+    if (status && status !== 'all') {
+      query = query.eq('status', status)
+    }
+    if (signal && typeof query.abortSignal === 'function') {
+      query = query.abortSignal(signal)
+    }
+    return query
+  }
+
+  const initialCols = missingCols.has('supplier_invoice_number') ? PURCHASE_SELECT_BASE : PURCHASE_SELECT_FULL
+  let { data, error, count } = await buildQuery(initialCols)
+
+  if (error && initialCols === PURCHASE_SELECT_FULL) {
+    const missing = extractMissingColumn(error)
+    if (missing === 'supplier_invoice_number' || /supplier_invoice_number/i.test(error?.message || '')) {
+      missingCols.add('supplier_invoice_number')
+      ;({ data, error, count } = await buildQuery(PURCHASE_SELECT_BASE))
+    }
+  }
 
   if (error) throw error
+  if (withCount) return { data: data || [], total: count ?? (data?.length || 0) }
   return data || []
 }
 
@@ -119,13 +166,30 @@ export async function upsertPurchaseItems(items) {
 
 export async function patchPurchase(purchaseId, patch) {
   const supabase = getActiveSupabase()
-  
-  // Filtrar solo campos existentes en purchase_orders para evitar error PGRST204
-  const allowed = ['supplier_id', 'supplier_name', 'status', 'total', 'completed_at', 'created_at', 'created_by']
+  const missingCols = getMissingSet()
+  const optionalCols = ['supplier_invoice_number', 'notes', 'supplier_phone', 'supplier_email']
+
+  // Incluir campos permitidos excepto columnas opcionales que aún no existan en la BD
+  const allowed = [
+    'supplier_id',
+    'supplier_name',
+    'supplier_phone',
+    'supplier_email',
+    'supplier_invoice_number',
+    'notes',
+    'status',
+    'total',
+    'completed_at',
+    'created_at',
+    'created_by'
+  ]
   const clean = {}
   for (const k of allowed) {
-    if (patch[k] !== undefined) clean[k] = patch[k]
+    if (patch[k] !== undefined && !missingCols.has(k)) {
+      clean[k] = typeof patch[k] === 'string' ? patch[k].trim() : patch[k]
+    }
   }
+  if (clean.supplier_invoice_number === '') clean.supplier_invoice_number = null
 
   // Sanitizar supplier_id: debe ser un UUID válido o null
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -135,18 +199,28 @@ export async function patchPurchase(purchaseId, patch) {
     clean.supplier_id = clean.supplier_id.trim()
   }
 
-  const { data, error } = await supabase
-    .from('purchase_orders')
-    .update(clean)
-    .eq('id', purchaseId)
-    .select()
-    .single()
-    
-  if (error) {
+  // Reintentar descartando solo la columna opcional no migrada si Supabase reporta PGRST204/42703
+  for (let attempt = 0; attempt <= optionalCols.length; attempt++) {
+    const { data, error } = await supabase
+      .from('purchase_orders')
+      .update(clean)
+      .eq('id', purchaseId)
+      .select()
+      .single()
+
+    if (!error) return data
+
+    const missing = extractMissingColumn(error)
+    if (missing && optionalCols.includes(missing) && missing in clean) {
+      missingCols.add(missing)
+      delete clean[missing]
+      console.warn(`[compras] Columna opcional '${missing}' no existe aún en purchase_orders; se omitió al guardar.`)
+      continue
+    }
+
     console.error('Error en patchPurchase:', error)
     throw error
   }
-  return data
 }
 
 export async function finalizePurchase(purchaseId, memoryItems = null, customDate = null) {
@@ -172,25 +246,43 @@ export async function finalizePurchase(purchaseId, memoryItems = null, customDat
       items = await getPurchaseItems(purchaseId)
     }
 
-    for (const item of items) {
-      if (!item.product_id || item.qty <= 0) continue
+    const isMotoTech = (localStorage.getItem('active_company_id') === 'mototech')
+    const validItems = items.filter(i => i.product_id && Number(i.qty) > 0)
+    const productIds = [...new Set(validItems.map(i => i.product_id))]
 
-      // Actualizar el costo del producto al último costo de compra si es válido
-      if (item.unit_cost && Number(item.unit_cost) > 0) {
+    // Precargar todos los productos involucrados en 1 sola consulta (elimina N+1)
+    const prodMap = new Map()
+    if (productIds.length > 0) {
+      const selectQuery = isMotoTech ? 'id, nombre, stock' : 'id, nombre, stock, stock_granel'
+      const { data: prods } = await supabase
+        .from('productos')
+        .select(selectQuery)
+        .in('id', productIds)
+      for (const p of prods || []) prodMap.set(p.id, { ...p })
+    }
+
+    // Actualizar costos en paralelo para evitar espera secuencial
+    const costUpdates = validItems
+      .filter(i => i.unit_cost && Number(i.unit_cost) > 0)
+      .map(async i => {
         try {
           await supabase
             .from('productos')
-            .update({ costo: Number(item.unit_cost) })
-            .eq('id', item.product_id)
+            .update({ costo: Number(i.unit_cost) })
+            .eq('id', i.product_id)
         } catch (cErr) {
           console.warn('⚠️ No se pudo actualizar el costo del producto:', cErr)
         }
-      }
+      })
+    if (costUpdates.length > 0) await Promise.all(costUpdates)
 
+    const bulkMovements = []
+    const bulkStockUpdates = []
+
+    for (const item of validItems) {
       const isPackage = item.tipo_ingreso === 'paquete' || (item.paquetes_list && item.paquetes_list.length > 0)
 
       if (isPackage) {
-        // 1. Crear el Lote
         const loteCode = item.codigo_lote || `LOTE-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`
         const pesoRecibido = Number(item.peso_caja || item.qty || 0)
 
@@ -206,21 +298,21 @@ export async function finalizePurchase(purchaseId, memoryItems = null, customDat
           console.warn('Advertencia al crear lote (posible duplicado de código):', loteErr.message)
         }
 
-        // 2. Crear los Paquetes individuales
         const pkgs = item.paquetes_list || []
-
         if (pkgs.length > 0) {
-          for (const p of pkgs) {
-            await crearPaquete({
-              productoId: item.product_id,
-              loteId: lote?.id || null,
-              peso: Number(p.peso),
-              precioPorUnidad: Number(item.unit_cost || 0),
-              fechaEmpaque: p.fecha_empaque || new Date().toISOString(),
-              fechaVencimiento: p.fecha_vencimiento || null,
-              descontarGranel: false
-            })
-          }
+          await Promise.all(
+            pkgs.map(p =>
+              crearPaquete({
+                productoId: item.product_id,
+                loteId: lote?.id || null,
+                peso: Number(p.peso),
+                precioPorUnidad: Number(item.unit_cost || 0),
+                fechaEmpaque: p.fecha_empaque || new Date().toISOString(),
+                fechaVencimiento: p.fecha_vencimiento || null,
+                descontarGranel: false
+              })
+            )
+          )
         } else {
           await crearPaquete({
             productoId: item.product_id,
@@ -232,47 +324,50 @@ export async function finalizePurchase(purchaseId, memoryItems = null, customDat
             descontarGranel: false
           })
         }
-
       } else {
-        // Ingreso a Granel o por Pieza -> Cargar a stock
-        const isMotoTech = (localStorage.getItem('active_company_id') === 'mototech')
-        const selectQuery = isMotoTech ? 'id, nombre, stock' : 'id, nombre, stock, stock_granel'
-
-        const { data: producto } = await supabase
-          .from('productos')
-          .select(selectQuery)
-          .eq('id', item.product_id)
-          .single()
-
+        const producto = prodMap.get(item.product_id)
         if (producto) {
-          const stockAnterior = isMotoTech ? Number(producto.stock || 0) : Number(producto.stock_granel || producto.stock || 0)
-          const stockNuevo = stockAnterior + Number(item.qty)
+          const qty = Number(item.qty)
+          const stockAnteriorTotal = Number(producto.stock || 0)
+          const stockBase = isMotoTech ? stockAnteriorTotal : Number(producto.stock_granel ?? stockAnteriorTotal)
+          const stockNuevoBase = stockBase + qty
+          const stockNuevoTotal = stockAnteriorTotal + qty
+
+          if (isMotoTech) {
+            producto.stock = stockNuevoBase
+          } else {
+            producto.stock_granel = stockNuevoBase
+            producto.stock = stockNuevoTotal
+          }
 
           const updatePayload = isMotoTech
-            ? { stock: stockNuevo }
-            : { stock_granel: stockNuevo, stock: stockNuevo }
+            ? { stock: stockNuevoBase }
+            : { stock_granel: stockNuevoBase, stock: stockNuevoBase }
 
-          await supabase
-            .from('productos')
-            .update(updatePayload)
-            .eq('id', item.product_id)
-
-          const { data: productoActualizado } = await supabase
-            .from('productos')
-            .select('stock')
-            .eq('id', item.product_id)
-            .single()
-
-          await registrarMovimiento({
+          bulkStockUpdates.push(
+            supabase.from('productos').update(updatePayload).eq('id', item.product_id)
+          )
+          bulkMovements.push({
             producto_id: item.product_id,
             producto_nombre: item.product_name || producto.nombre,
             tipo: 'entrada',
-            cantidad: Number(item.qty),
-            stock_anterior: producto.stock || 0,
-            stock_nuevo: productoActualizado?.stock || stockNuevo,
+            cantidad: qty,
+            stock_anterior: stockAnteriorTotal,
+            stock_nuevo: stockNuevoTotal,
             motivo: `Compra - Orden #${purchaseId}`
           })
         }
+      }
+    }
+
+    if (bulkStockUpdates.length > 0) {
+      await Promise.all(bulkStockUpdates)
+    }
+    if (bulkMovements.length > 0) {
+      try {
+        await supabase.from('inventario_movimientos').insert(bulkMovements)
+      } catch (movErr) {
+        console.warn('⚠️ No se pudieron registrar los movimientos:', movErr)
       }
     }
 
@@ -315,60 +410,69 @@ export async function revertPurchaseToDraft(purchaseId) {
   const supabase = getActiveSupabase()
   const isMotoTech = (localStorage.getItem('active_company_id') === 'mototech')
   const selectQuery = isMotoTech ? 'id, nombre, stock' : 'id, nombre, stock, stock_granel'
-  const items = await getPurchaseItems(purchaseId)
+  const items = (await getPurchaseItems(purchaseId)).filter(i => i.product_id && Number(i.qty) > 0)
+  const productIds = [...new Set(items.map(i => i.product_id))]
 
-  for (const item of items) {
-    if (item.product_id && item.qty > 0) {
-      const { data: producto, error: prodError } = await supabase
-        .from('productos')
-        .select(selectQuery)
-        .eq('id', item.product_id)
-        .single()
+  if (productIds.length > 0) {
+    const { data: prods } = await supabase
+      .from('productos')
+      .select(selectQuery)
+      .in('id', productIds)
 
-      if (prodError || !producto) {
-        console.error('Error al obtener producto para reversión:', item.product_id, prodError)
-        continue
+    const prodMap = new Map((prods || []).map(p => [p.id, { ...p }]))
+    const movements = []
+    const updates = []
+
+    for (const item of items) {
+      const producto = prodMap.get(item.product_id)
+      if (!producto) continue
+
+      const stockAnteriorTotal = Number(producto.stock || 0)
+      const stockBase = isMotoTech ? stockAnteriorTotal : Number(producto.stock_granel ?? stockAnteriorTotal)
+      const qty = Number(item.qty)
+      const stockNuevo = Math.max(0, stockBase - qty)
+
+      if (isMotoTech) {
+        producto.stock = stockNuevo
+      } else {
+        producto.stock_granel = stockNuevo
+        producto.stock = Math.max(0, stockAnteriorTotal - qty)
       }
 
-      const stockAnterior = isMotoTech ? Number(producto.stock || 0) : Number(producto.stock_granel || producto.stock || 0)
-      const qty = Number(item.qty)
-      const stockNuevo = Math.max(0, stockAnterior - qty)
-
-      // Actualizar stock
       const updatePayload = isMotoTech
         ? { stock: stockNuevo }
         : { stock_granel: stockNuevo, stock: stockNuevo }
 
-      const { error: updateError } = await supabase
-        .from('productos')
-        .update(updatePayload)
-        .eq('id', item.product_id)
+      updates.push(
+        supabase.from('productos').update(updatePayload).eq('id', item.product_id).select('stock').single()
+      )
+      movements.push({
+        producto_id: item.product_id,
+        producto_nombre: item.product_name || producto.nombre,
+        tipo: 'salida',
+        cantidad: qty,
+        stock_anterior: stockAnteriorTotal,
+        stock_nuevo: producto.stock,
+        motivo: `Reversión Compra - Orden #${purchaseId}`
+      })
+    }
 
-      if (updateError) {
-        console.error('Error actualizando stock:', updateError)
-        throw updateError
-      }
+    if (updates.length > 0) {
+      const results = await Promise.all(updates)
+      const errRes = results.find(r => r.error)
+      if (errRes?.error) throw errRes.error
+      results.forEach((r, idx) => {
+        if (r.data?.stock !== undefined && movements[idx]) {
+          movements[idx].stock_nuevo = r.data.stock
+        }
+      })
+    }
 
-      // Obtener stock total actualizado
-      const { data: prodActualizado } = await supabase
-        .from('productos')
-        .select('stock')
-        .eq('id', item.product_id)
-        .single()
-
-      // Registrar movimiento de salida
+    if (movements.length > 0) {
       try {
-        await registrarMovimiento({
-          producto_id: item.product_id,
-          producto_nombre: item.product_name || producto.nombre,
-          tipo: 'salida',
-          cantidad: qty,
-          stock_anterior: producto.stock || 0,
-          stock_nuevo: prodActualizado?.stock || 0,
-          motivo: `Reversión Compra - Orden #${purchaseId}`
-        })
+        await supabase.from('inventario_movimientos').insert(movements)
       } catch (movError) {
-        console.warn('Error registrando movimiento de reversión:', movError)
+        console.warn('Error registrando movimientos de reversión:', movError)
       }
     }
   }

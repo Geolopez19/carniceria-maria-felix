@@ -157,7 +157,18 @@ export async function actualizarPreciosPaquetesProducto(productoId, nuevoPrecioP
     throw new Error('El precio por unidad debe ser un número mayor a cero')
   }
 
-  // 1. Obtener todos los paquetes disponibles de este producto
+  // Usar RPC masivo en 1 sola operación SQL si está disponible
+  try {
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc('fn_actualizar_precios_paquetes_producto', {
+      p_producto_id: productoId,
+      p_precio_por_unidad: unitPrice
+    })
+    if (!rpcErr && rpcRes) {
+      return { count: Number(rpcRes.count || 0) }
+    }
+  } catch (_) {}
+
+  // Fallback paralelo por lotes si el RPC aún no fue ejecutado
   const { data: paquetesDisponibles, error: fetchError } = await supabase
     .from('paquetes')
     .select('id, peso')
@@ -173,20 +184,19 @@ export async function actualizarPreciosPaquetesProducto(productoId, nuevoPrecioP
     return { count: 0, updated: [] }
   }
 
-  // 2. Actualizar cada paquete disponible con su nuevo precio_total = round(peso * unitPrice, 2)
-  const updatePromises = paquetesDisponibles.map(pkg => {
-    const nuevoTotal = Number((Number(pkg.peso) * unitPrice).toFixed(2))
-    return supabase
-      .from('paquetes')
-      .update({
-        precio_por_unidad: unitPrice,
-        precio_total: nuevoTotal
-      })
-      .eq('id', pkg.id)
-      .eq('estado', 'DISPONIBLE')
-  })
-
-  const results = await Promise.all(updatePromises)
+  const results = await Promise.all(
+    paquetesDisponibles.map(pkg => {
+      const nuevoTotal = Number((Number(pkg.peso) * unitPrice).toFixed(2))
+      return supabase
+        .from('paquetes')
+        .update({
+          precio_por_unidad: unitPrice,
+          precio_total: nuevoTotal
+        })
+        .eq('id', pkg.id)
+        .eq('estado', 'DISPONIBLE')
+    })
+  )
   const failed = results.filter(r => r.error)
   if (failed.length > 0) {
     console.error('Some packages failed to update:', failed)

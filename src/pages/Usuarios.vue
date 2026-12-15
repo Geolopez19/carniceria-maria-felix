@@ -1,156 +1,355 @@
 <template>
-  <div class="p-2 sm:p-4 md:p-6">
-
-    <div v-if="checkingAuth" class="flex items-center justify-center h-[60vh]">
-      <div class="flex flex-col items-center gap-4">
-        <i class="pi pi-spin pi-spinner text-4xl text-indigo-600"></i>
+  <div class="max-w-7xl mx-auto flex flex-col gap-6 tabular-nums">
+    <!-- Carga de autorización -->
+    <div v-if="checkingAuth" class="flex flex-col gap-6">
+      <div class="flex justify-between items-center">
+        <div class="flex flex-col gap-2">
+          <span class="gl-sk h-8 w-44"></span>
+          <span class="gl-sk h-4 w-64"></span>
+        </div>
+        <span class="gl-sk h-12 w-40 rounded-full"></span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div v-for="i in 3" :key="i" class="bg-white border border-[#E1E4F0] rounded-[28px] p-6 h-48 flex flex-col gap-4">
+          <span class="gl-sk h-14 w-14 rounded-full"></span>
+          <span class="gl-sk h-5 w-40"></span>
+          <span class="gl-sk h-10 w-full rounded-full"></span>
+        </div>
       </div>
     </div>
 
-    <div v-else-if="!isAdmin" class="flex items-center justify-center h-[60vh]">
-      <div class="text-center p-8 bg-white rounded-2xl shadow-sm border border-red-100 max-w-md">
-        <div class="bg-red-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-          <Lock class="w-8 h-8 text-red-500" />
+    <!-- Acceso restringido -->
+    <div v-else-if="!isAdmin" class="flex items-center justify-center py-16">
+      <div class="text-center p-8 bg-white rounded-[28px] border border-[#E1E4F0] max-w-md flex flex-col items-center gap-3">
+        <div class="w-16 h-16 rounded-[20px] bg-[#FDE9E3] text-[#9B2C1F] flex items-center justify-center">
+          <Lock class="w-7 h-7" aria-hidden="true" />
         </div>
-        <h2 class="text-2xl font-bold text-slate-800 mb-2">Acceso Restringido</h2>
-        <p class="text-slate-500 mb-6">Solo los administradores pueden gestionar usuarios del sistema.</p>
-        <Button label="Ir al Inventario" @click="$router.push('/inventario')" />
+        <h2 class="m-0 text-[22px] font-extrabold text-[#14153A]">Acceso restringido</h2>
+        <p class="m-0 text-[14px] text-[#54587A]">Solo los administradores pueden gestionar los usuarios del sistema.</p>
+        <button
+          type="button"
+          @click="$router.push('/inventario')"
+          class="mt-2 h-[46px] px-6 rounded-full border-0 bg-[#23235B] text-white font-bold text-[14px] cursor-pointer"
+        >
+          Ir al inventario
+        </button>
       </div>
     </div>
 
     <template v-else>
-      <div class="flex justify-between items-center mb-6">
-        <h1 class="text-3xl font-bold text-gray-800 flex items-center gap-3">
-          <Users class="w-8 h-8" />
-          Gestión de Usuarios
-        </h1>
-        <Button label="Nuevo Usuario" icon="pi pi-user-plus" @click="openModal('crear')" />
+      <!-- Encabezado GL Solutions · Noche y Menta -->
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-col gap-0.5">
+          <h1 class="text-[28px] md:text-[32px] font-extrabold tracking-[-0.03em] text-[#14153A] m-0">
+            Usuarios
+          </h1>
+          <p class="text-[15px] text-[#54587A] m-0 flex items-center gap-2">
+            <span v-if="isInitialLoading" class="gl-sk h-4 w-48 inline-block"></span>
+            <span v-else>{{ (users || []).length }} {{ (users || []).length === 1 ? 'persona registrada' : 'personas registradas' }} · Accesos y roles.</span>
+          </p>
+        </div>
+
+        <!-- Único botón menta de la pantalla -->
+        <button
+          type="button"
+          @click="openModal('crear')"
+          class="h-[50px] px-6 rounded-full border-0 bg-[#7FD8BE] text-[#14153A] font-extrabold text-[15px] inline-flex items-center justify-center gap-2 cursor-pointer transition-opacity hover:opacity-90 w-full sm:w-auto"
+        >
+          <UserPlus class="w-[18px] h-[18px]" stroke-width="2.5" aria-hidden="true" />
+          <span>Nuevo usuario</span>
+        </button>
       </div>
 
-      <!-- Filtros -->
-      <div class="mb-4 bg-white p-4 rounded-lg shadow-sm border border-gray-100 flex gap-4">
-        <Select v-model="rolFilter" :options="rolOptions" optionLabel="label" optionValue="value" class="w-48" />
+      <!-- Filtros píldora por rol -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" aria-label="Filtrar usuarios por rol" class="inline-flex flex-wrap items-center p-1 bg-white border border-[#E1E4F0] rounded-full gap-1">
+          <button
+            v-for="opt in rolFilterPills"
+            :key="opt.value"
+            type="button"
+            role="tab"
+            :aria-selected="rolFilter === opt.value"
+            @click="rolFilter = opt.value"
+            class="h-[40px] px-4 rounded-full border-0 text-[13px] font-bold cursor-pointer transition-colors"
+            :class="rolFilter === opt.value ? 'bg-[#23235B] text-white' : 'bg-transparent text-[#43476B] hover:text-[#14153A]'"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+
+        <QueryBanner v-if="isRefreshing" :is-refreshing="true" />
       </div>
 
-      <!-- Tabla -->
-      <DataTable 
-        :value="filteredUsers" 
-        :loading="isLoading" 
-        stripedRows 
-        scrollable 
-        class="shadow-md rounded-lg overflow-hidden border border-gray-200"
-      >
-        <Column field="nombre" header="Nombre" sortable></Column>
-        <Column field="email" header="Email" sortable></Column>
-        <Column field="rol" header="Rol" sortable>
-          <template #body="{ data }">
-            <Tag 
-              :value="data.rol === 'admin' ? 'Administrador' : 'Colaborador'" 
-              :severity="data.rol === 'admin' ? 'info' : 'success'" 
-              :icon="data.rol === 'admin' ? 'pi pi-star-fill' : 'pi pi-user'"
-            />
-          </template>
-        </Column>
-        <Column field="activo" header="Estado">
-          <template #body="{ data }">
-            <Tag 
-              :value="data.activo ? 'Activo' : 'Inactivo'" 
-              :severity="data.activo ? 'success' : 'danger'" 
-            />
-          </template>
-        </Column>
-        <Column field="created_at" header="Registro">
-          <template #body="{ data }">{{ new Date(data.created_at).toLocaleDateString() }}</template>
-        </Column>
-        <Column header="Acciones">
-          <template #body="{ data }">
-            <div class="flex gap-2">
-              <Button icon="pi pi-pencil" severity="info" text rounded @click="openModal('editar', data)" />
-              <Button 
-                :icon="data.activo ? 'pi pi-user-minus' : 'pi pi-user-plus'" 
-                :severity="data.activo ? 'warn' : 'success'" 
-                text rounded 
-                @click="toggleStatus(data)" 
-                :title="data.activo ? 'Desactivar' : 'Activar'"
-              />
-              <Button icon="pi pi-trash" severity="danger" text rounded @click="confirmDelete(data)" />
+      <QueryBanner
+        v-if="isError"
+        :is-error="true"
+        error-message="No pudimos cargar la lista de usuarios."
+        @retry="usersQuery.refetch()"
+      />
+
+      <!-- Skeleton de tarjetas (Usuarios.html) -->
+      <div v-if="isInitialLoading" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div v-for="i in 6" :key="i" class="bg-white border border-[#E1E4F0] rounded-[28px] p-6 flex flex-col gap-4">
+          <div class="flex items-center gap-3.5">
+            <span class="gl-sk w-14 h-14 rounded-full shrink-0"></span>
+            <div class="flex-1 flex flex-col gap-2">
+              <span class="gl-sk h-5 w-36"></span>
+              <span class="gl-sk h-3.5 w-48"></span>
             </div>
-          </template>
-        </Column>
-      </DataTable>
+          </div>
+          <div class="flex justify-between">
+            <span class="gl-sk h-7 w-28 rounded-full"></span>
+            <span class="gl-sk h-7 w-20 rounded-full"></span>
+          </div>
+          <span class="gl-sk h-11 w-full rounded-full"></span>
+        </div>
+      </div>
+
+      <!-- Estado vacío -->
+      <div
+        v-else-if="filteredUsers.length === 0"
+        class="bg-white border border-[#E1E4F0] rounded-[28px] p-12 text-center text-[15px] text-[#54587A]"
+      >
+        No hay usuarios que coincidan con este filtro.
+      </div>
+
+      <!-- Cuadrícula de tarjetas GL (estilo Usuarios.html) -->
+      <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 gl-fade-in">
+        <article
+          v-for="(u, idx) in filteredUsers"
+          :key="u.id"
+          class="bg-white border border-[#E1E4F0] rounded-[28px] p-6 flex flex-col gap-4 justify-between"
+        >
+          <div class="flex items-center gap-3.5">
+            <div class="relative shrink-0 w-14 h-14">
+              <div
+                class="w-14 h-14 rounded-full flex items-center justify-center font-extrabold text-[18px]"
+                :style="avatarStyle(idx)"
+              >
+                {{ getInitials(u.nombre) }}
+              </div>
+              <span
+                class="absolute right-0 bottom-0 w-3.5 h-3.5 rounded-full border-[3px] border-white"
+                :class="u.activo ? 'bg-[#17714A]' : 'bg-[#B4B8CC]'"
+                :title="u.activo ? 'Usuario activo' : 'Usuario inactivo'"
+              ></span>
+            </div>
+            <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+              <span class="text-[17px] font-extrabold text-[#14153A] truncate">{{ u.nombre }}</span>
+              <span class="text-[13px] text-[#54587A] truncate">{{ u.email }}</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span
+              class="px-3.5 py-1.5 rounded-full text-[12px] font-extrabold"
+              :class="u.rol === 'admin' ? 'bg-[#E8EAF8] text-[#23235B]' : 'bg-[#F3F5FA] text-[#43476B]'"
+            >
+              {{ u.rol === 'admin' ? 'Administrador' : 'Colaborador' }}
+            </span>
+
+            <div class="flex items-center gap-2">
+              <span
+                class="px-3 py-1 rounded-full text-[11px] font-extrabold"
+                :class="u.activo ? 'bg-[#E3F6EC] text-[#17714A]' : 'bg-[#FDE9E3] text-[#9B2C1F]'"
+              >
+                {{ u.activo ? 'Activo' : 'Inactivo' }}
+              </span>
+              <span class="text-[12px] text-[#54587A]">{{ formatShortDate(u.created_at) }}</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 pt-1 border-t border-[#EAECF5]">
+            <button
+              type="button"
+              @click="openModal('editar', u)"
+              class="flex-1 h-[44px] px-4 rounded-full border border-[#E1E4F0] bg-white text-[#14153A] font-bold text-[13px] cursor-pointer inline-flex items-center justify-center gap-1.5 hover:bg-[#F3F5FA]"
+            >
+              <Pencil class="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Editar</span>
+            </button>
+
+            <button
+              type="button"
+              @click="toggleStatus(u)"
+              :title="u.activo ? 'Desactivar usuario' : 'Activar usuario'"
+              :aria-label="u.activo ? 'Desactivar usuario' : 'Activar usuario'"
+              class="w-11 h-11 rounded-full border border-[#E1E4F0] bg-white cursor-pointer flex items-center justify-center shrink-0"
+              :class="u.activo ? 'text-[#8A4B00] hover:bg-[#FFF1E0]' : 'text-[#17714A] hover:bg-[#E3F6EC]'"
+            >
+              <UserMinus v-if="u.activo" class="w-4 h-4" aria-hidden="true" />
+              <UserCheck v-else class="w-4 h-4" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              @click="confirmDelete(u)"
+              title="Eliminar usuario"
+              aria-label="Eliminar usuario"
+              class="w-11 h-11 rounded-full border-0 bg-[#FDE9E3]/70 hover:bg-[#FDE9E3] text-[#9B2C1F] cursor-pointer flex items-center justify-center shrink-0"
+            >
+              <Trash2 class="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </article>
+      </div>
     </template>
 
-    <!-- Modal Formulario -->
-    <Dialog v-model:visible="modal.visible" :header="modal.modo === 'crear' ? 'Nuevo Usuario' : 'Editar Usuario'" modal class="w-full max-w-md">
-      <div class="flex flex-col gap-4 py-2">
-        <div class="flex flex-col gap-2">
-          <label class="font-semibold text-sm">Nombre *</label>
-          <InputText v-model="formData.nombre" placeholder="Nombre completo" />
+    <!-- Modal Formulario Usuario GL -->
+    <Dialog
+      v-model:visible="modal.visible"
+      :header="modal.modo === 'crear' ? 'Nuevo usuario' : 'Editar usuario'"
+      modal
+      class="w-full max-w-[92vw] md:max-w-md gl-dialog"
+    >
+      <div class="flex flex-col gap-4 tabular-nums">
+        <div class="flex flex-col gap-1.5">
+          <label for="usr_nombre" class="text-[14px] font-bold text-[#14153A]">Nombre completo *</label>
+          <input
+            id="usr_nombre"
+            v-model="formData.nombre"
+            type="text"
+            placeholder="Nombre completo"
+            class="h-[48px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] font-semibold text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+          />
         </div>
-        <div class="flex flex-col gap-2">
-          <label class="font-semibold text-sm">Email *</label>
-          <InputText v-model="formData.email" type="email" placeholder="usuario@ejemplo.com" :disabled="modal.modo === 'editar'" />
+
+        <div class="flex flex-col gap-1.5">
+          <label for="usr_email" class="text-[14px] font-bold text-[#14153A]">Correo electrónico *</label>
+          <input
+            id="usr_email"
+            v-model="formData.email"
+            type="email"
+            placeholder="usuario@ejemplo.com"
+            :disabled="modal.modo === 'editar'"
+            class="h-[48px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] disabled:bg-[#F3F5FA] disabled:text-[#54587A]"
+          />
         </div>
-        <div class="flex flex-col gap-2" v-if="modal.modo === 'crear'">
-          <label class="font-semibold text-sm">Contraseña *</label>
-          <InputText v-model="formData.password" type="password" placeholder="••••••••" />
+
+        <div v-if="modal.modo === 'crear'" class="flex flex-col gap-1.5">
+          <label for="usr_pass" class="text-[14px] font-bold text-[#14153A]">Contraseña *</label>
+          <input
+            id="usr_pass"
+            v-model="formData.password"
+            type="password"
+            placeholder="••••••••"
+            class="h-[48px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+          />
         </div>
-        <div class="flex flex-col gap-2">
-          <label class="font-semibold text-sm">Rol</label>
-          <Select v-model="formData.rol" :options="rolOptions.filter(o => o.value !== 'all')" optionLabel="label" optionValue="value" />
+
+        <div class="flex flex-col gap-1.5">
+          <label for="usr_rol" class="text-[14px] font-bold text-[#14153A]">Rol</label>
+          <Select
+            id="usr_rol"
+            v-model="formData.rol"
+            :options="rolOptions.filter(o => o.value !== 'all')"
+            optionLabel="label"
+            optionValue="value"
+            class="w-full gl-select"
+          />
         </div>
-        
-        <div v-if="modal.modo === 'editar'" class="flex flex-col gap-2 p-3 bg-blue-50 rounded-lg border border-blue-100">
-           <label class="font-bold text-xs text-blue-800 uppercase">Seguridad</label>
-           <Button 
-            label="Enviar Correo de Recuperación" 
-            icon="pi pi-envelope" 
-            severity="info" 
-            outlined 
-            size="small"
-            class="w-full"
+
+        <div v-if="modal.modo === 'editar'" class="flex flex-col gap-2.5 p-4 bg-[#E8EAF8] rounded-[18px] border border-[#C9CCEB]">
+          <span class="text-[12px] font-extrabold uppercase tracking-[0.06em] text-[#23235B]">Seguridad</span>
+          <button
+            type="button"
             @click="sendRecoveryEmail"
-            :loading="isSendingRecovery"
-           />
-           <small class="text-blue-600 leading-tight">Envía un enlace al usuario para que restablezca su contraseña.</small>
+            :disabled="isSendingRecovery"
+            class="h-[44px] px-4 rounded-full border border-[#C9CCEB] bg-white text-[#23235B] font-bold text-[13px] cursor-pointer inline-flex items-center justify-center gap-2 hover:bg-[#F3F5FA] disabled:opacity-60"
+          >
+            <i v-if="isSendingRecovery" class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+            <Mail v-else class="w-4 h-4" aria-hidden="true" />
+            <span>Enviar correo de recuperación</span>
+          </button>
+          <span class="text-[12px] text-[#43476B] leading-snug">
+            Envía un enlace al usuario para que restablezca su contraseña.
+          </span>
         </div>
-        <div class="flex items-center gap-2 mt-2">
-          <Checkbox v-model="formData.activo" :binary="true" inputId="activo" />
-          <label for="activo" class="text-sm">Usuario Activo</label>
+
+        <!-- Interruptor GL 56x32 -->
+        <div class="flex items-center justify-between gap-3 pt-2 border-t border-[#EAECF5]">
+          <div>
+            <span class="text-[14px] font-bold text-[#14153A] block">Usuario activo</span>
+            <span class="text-[12px] text-[#54587A]">Permite iniciar sesión en el sistema</span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="formData.activo"
+            aria-label="Usuario activo"
+            @click="formData.activo = !formData.activo"
+            class="w-[56px] h-[32px] rounded-full border-0 relative cursor-pointer transition-colors shrink-0"
+            :style="{ backgroundColor: formData.activo ? '#23235B' : '#C9CCEB' }"
+          >
+            <span
+              class="absolute top-1 w-6 h-6 rounded-full bg-white shadow transition-all"
+              :style="{ left: formData.activo ? '28px' : '4px' }"
+            ></span>
+          </button>
         </div>
       </div>
+
       <template #footer>
-        <Button label="Cancelar" text severity="secondary" @click="modal.visible = false" />
-        <Button label="Guardar" icon="pi pi-save" :loading="isSaving" @click="saveUser" />
+        <div class="flex justify-end gap-2.5 w-full">
+          <button
+            type="button"
+            @click="modal.visible = false"
+            class="h-[46px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] cursor-pointer hover:bg-[#F3F5FA]"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            :disabled="isSaving"
+            @click="saveUser"
+            class="h-[46px] px-6 rounded-full border-0 bg-[#7FD8BE] text-[#14153A] font-extrabold text-[14px] cursor-pointer inline-flex items-center gap-2 hover:opacity-90 disabled:opacity-60"
+          >
+            <i v-if="isSaving" class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+            <span>Guardar</span>
+          </button>
+        </div>
       </template>
     </Dialog>
+
+    <ConfirmDialog></ConfirmDialog>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { listUsers, deleteUser, toggleUserStatus, isCurrentUserAdmin, createUser, updateUser } from '../services/usuarios'
+import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/vue-query'
+import { listUsers, deleteUser, toggleUserStatus, createUser, updateUser } from '../services/usuarios'
+import { useCompanyStore } from '../stores/companyStore'
+import { resolveQueryState } from '../composables/useQueryState'
+import QueryBanner from '../components/common/QueryBanner.vue'
 import { handleError, showSuccess } from '../utils/errorHandler'
-import { Users, Lock } from 'lucide-vue-next'
+import { useConfirm } from 'primevue/useconfirm'
+import { Lock, UserPlus, Pencil, UserMinus, UserCheck, Trash2, Mail } from 'lucide-vue-next'
 import { supabase } from '../lib/supabaseClient'
 
-import Button from 'primevue/button'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
-import Tag from 'primevue/tag'
 import Select from 'primevue/select'
 import Dialog from 'primevue/dialog'
-import InputText from 'primevue/inputtext'
-import Checkbox from 'primevue/checkbox'
+import ConfirmDialog from 'primevue/confirmdialog'
+
+const companyStore = useCompanyStore()
+const queryClient = useQueryClient()
+const confirm = useConfirm()
 
 // Estados
-const users = ref([])
-const isAdmin = ref(false)
-const checkingAuth = ref(true)
-const isLoading = ref(false)
+const isAdmin = computed(() => companyStore.isAdmin)
+const checkingAuth = ref(!companyStore.userProfile)
 const isSaving = ref(false)
 const isSendingRecovery = ref(false)
 const rolFilter = ref('all')
+
+const usersQuery = useQuery({
+  queryKey: ['users'],
+  placeholderData: keepPreviousData,
+  queryFn: listUsers,
+  enabled: computed(() => !checkingAuth.value && isAdmin.value)
+})
+const { data: users = [] } = usersQuery
+const { isInitialLoading, isRefreshing, isError } = resolveQueryState(usersQuery)
 
 const rolOptions = [
   { label: 'Todos los roles', value: 'all' },
@@ -158,47 +357,63 @@ const rolOptions = [
   { label: 'Colaborador', value: 'colaborador' }
 ]
 
+const rolFilterPills = computed(() => {
+  const list = users.value || []
+  const admins = list.filter(u => u.rol === 'admin').length
+  const colabs = list.filter(u => u.rol === 'colaborador').length
+  return [
+    { label: `Todos (${list.length})`, value: 'all' },
+    { label: `Administradores (${admins})`, value: 'admin' },
+    { label: `Colaboradores (${colabs})`, value: 'colaborador' }
+  ]
+})
+
 const modal = ref({ visible: false, modo: 'crear', user: null })
 const formData = ref({ nombre: '', email: '', password: '', rol: 'colaborador', activo: true })
 
 // Computed
 const filteredUsers = computed(() => {
-  if (rolFilter.value === 'all') return users.value
-  return users.value.filter(u => u.rol === rolFilter.value)
+  const list = users.value || []
+  if (rolFilter.value === 'all') return list
+  return list.filter(u => u.rol === rolFilter.value)
 })
 
-// Funciones
-const loadUsers = async () => {
-  try {
-    isLoading.value = true
-    const data = await listUsers()
-    users.value = data
-  } catch (err) {
-    handleError(err)
-  } finally {
-    isLoading.value = false
-  }
+const AVATAR_PALETTES = [
+  { backgroundColor: '#F4B740', color: '#3A2A00' },
+  { backgroundColor: '#B8E0C8', color: '#0F4A30' },
+  { backgroundColor: '#C9C6F7', color: '#2A2370' },
+  { backgroundColor: '#F7C6D6', color: '#6B1235' },
+  { backgroundColor: '#BFE0F7', color: '#0E3F66' }
+]
+const avatarStyle = (idx) => AVATAR_PALETTES[idx % AVATAR_PALETTES.length]
+
+const getInitials = (name) => {
+  const parts = String(name || 'U').trim().split(/\s+/)
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0][0] + parts[1][0]).toUpperCase()
 }
 
-const checkAdmin = async () => {
-  try {
-    isAdmin.value = await isCurrentUserAdmin()
-  } catch (e) {
-    console.error(e)
-  } finally {
-    // checkingAuth.value = false // Removed to prevent double loading
-  }
+const formatShortDate = (iso) => {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return '—'
+  return d.toLocaleDateString('es-NI', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+// Funciones
+const loadUsers = () => {
+  queryClient.invalidateQueries({ queryKey: ['users'] })
 }
 
 const openModal = (modo, user = null) => {
   modal.value = { visible: true, modo, user }
   if (user) {
-    formData.value = { 
-      nombre: user.nombre, 
-      email: user.email, 
-      rol: user.rol, 
+    formData.value = {
+      nombre: user.nombre,
+      email: user.email,
+      rol: user.rol,
       activo: user.activo,
-      password: '' 
+      password: ''
     }
   } else {
     formData.value = { nombre: '', email: '', password: '', rol: 'colaborador', activo: true }
@@ -234,28 +449,37 @@ const toggleStatus = async (user) => {
   }
 }
 
-const confirmDelete = async (user) => {
-  if (!confirm(`¿Estás seguro de eliminar a ${user.nombre}?`)) return
-  try {
-    await deleteUser(user.id)
-    showSuccess('Usuario eliminado')
-    loadUsers()
-  } catch (err) {
-    handleError(err)
-  }
+const confirmDelete = (user) => {
+  confirm.require({
+    message: `¿Estás seguro de eliminar a ${user.nombre}? Esta acción no se puede deshacer.`,
+    header: 'Eliminar usuario',
+    icon: 'pi pi-exclamation-triangle',
+    acceptLabel: 'Sí, eliminar',
+    rejectLabel: 'Cancelar',
+    acceptClass: 'p-button-danger',
+    accept: async () => {
+      try {
+        await deleteUser(user.id)
+        showSuccess('Usuario eliminado')
+        loadUsers()
+      } catch (err) {
+        handleError(err)
+      }
+    }
+  })
 }
 
 const sendRecoveryEmail = async () => {
   if (!formData.value.email) return
-  
+
   try {
     isSendingRecovery.value = true
     const { error } = await supabase.auth.resetPasswordForEmail(formData.value.email, {
       redirectTo: (import.meta.env.VITE_APP_URL || window.location.origin) + '/login?recovery=true'
     })
-    
+
     if (error) throw error
-    
+
     showSuccess(`Correo de recuperación enviado a ${formData.value.email}`)
   } catch (err) {
     handleError(err)
@@ -265,15 +489,14 @@ const sendRecoveryEmail = async () => {
 }
 
 onMounted(async () => {
-  checkingAuth.value = true
-  try {
-    await checkAdmin()
-    if (isAdmin.value) {
-      await loadUsers()
+  if (!companyStore.userProfile) {
+    try {
+      await companyStore.loadAuthorizedCompanies()
+    } finally {
+      checkingAuth.value = false
     }
-  } finally {
+  } else {
     checkingAuth.value = false
   }
 })
 </script>
-

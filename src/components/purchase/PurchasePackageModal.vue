@@ -2,31 +2,28 @@
   <Dialog
     :visible="visible"
     @update:visible="$emit('update:visible', $event)"
-    header="Configuración de Caja y Paquetes Empacados"
+    header="Configuración de caja y paquetes"
     modal
-    class="w-full max-w-[95vw] md:max-w-2xl"
+    class="w-full max-w-[95vw] md:max-w-2xl gl-dialog"
     :blockScroll="true"
   >
-    <div class="flex flex-col gap-5 py-2" v-if="item">
-      <!-- Info del Producto -->
-      <div class="bg-indigo-50/70 p-4 rounded-xl border border-indigo-100 flex flex-wrap justify-between items-center gap-2">
+    <div class="flex flex-col gap-4 tabular-nums" v-if="item">
+      <!-- Info del producto -->
+      <div class="bg-[#F3F5FA] p-4 rounded-[18px] border border-[#E1E4F0] flex flex-wrap justify-between items-center gap-2">
         <div>
-          <span class="text-xs text-indigo-600 font-bold uppercase tracking-wide block">Producto Seleccionado</span>
-          <h4 class="text-base font-black text-slate-800">{{ item.product_name }}</h4>
+          <span class="text-[12px] text-[#54587A] font-bold block">Producto seleccionado</span>
+          <h4 class="m-0 text-[16px] font-extrabold text-[#14153A]">{{ item.product_name }}</h4>
         </div>
         <div class="text-right">
-          <span class="text-xs text-slate-500 block">Costo Unitario:</span>
-          <span class="font-bold text-indigo-700 font-mono">C${{ (item.unit_cost || 0).toFixed(2) }}</span>
+          <span class="text-[12px] text-[#54587A] block">Costo unitario</span>
+          <span class="font-extrabold text-[15px] text-[#23235B] font-mono">C$ {{ (item.unit_cost || 0).toFixed(2) }}</span>
         </div>
       </div>
 
-      <!-- Datos de la Caja / Lote -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <!-- Peso Exacto de Caja -->
+      <!-- Datos de la caja / lote -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div class="flex flex-col gap-1.5">
-          <label for="peso_caja" class="font-bold text-sm text-slate-700 flex items-center gap-1">
-            <i class="pi pi-box text-indigo-500"></i> Peso Exacto de Caja (lbs) *
-          </label>
+          <label for="peso_caja" class="text-[13px] font-bold text-[#14153A]">Peso exacto de caja (lbs) *</label>
           <InputNumber
             id="peso_caja"
             v-model="pesoCaja"
@@ -37,43 +34,40 @@
             :disabled="readOnly"
             fluid
           />
-          <p class="text-[11px] text-slate-400">Peso nominal o de báscula de la caja completa</p>
         </div>
 
-        <!-- Código de Lote -->
         <div class="flex flex-col gap-1.5">
-          <label for="codigo_lote" class="font-bold text-sm text-slate-700 flex items-center gap-1">
-            <i class="pi pi-barcode text-indigo-500"></i> Código de Lote / Caja
-          </label>
+          <label for="codigo_lote" class="text-[13px] font-bold text-[#14153A]">Código de lote / caja</label>
           <div class="flex gap-2">
-            <InputText
+            <input
               id="codigo_lote"
               v-model="codigoLote"
-              placeholder="Ej. LOTE-20260901-001"
+              type="text"
+              placeholder="Ej. LOTE-20261119-001"
               :disabled="readOnly"
-              class="flex-1 text-sm font-mono"
+              class="flex-1 h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[13px] font-mono text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] disabled:bg-[#F3F5FA]"
             />
-            <Button
+            <button
               v-if="!readOnly"
-              icon="pi pi-refresh"
-              severity="secondary"
+              type="button"
               @click="generarLoteAuto"
-              v-tooltip.top="'Autogenerar lote'"
-              class="shrink-0"
-            />
+              title="Autogenerar lote"
+              aria-label="Autogenerar lote"
+              class="h-[46px] w-[46px] rounded-full border border-[#E1E4F0] bg-white text-[#23235B] flex items-center justify-center cursor-pointer hover:bg-[#F3F5FA] shrink-0"
+            >
+              <RefreshCw class="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
         </div>
       </div>
 
-      <!-- Ingreso Rápido de Paquetes -->
-      <div v-if="!readOnly" class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-        <h5 class="text-sm font-bold text-slate-800 flex items-center gap-2">
-          <i class="pi pi-plus-circle text-emerald-600"></i> Ingresar Paquete por Paquete
-        </h5>
+      <!-- Ingreso rápido de paquetes -->
+      <div v-if="!readOnly" class="bg-[#F3F5FA] p-4 rounded-[18px] border border-[#E1E4F0] flex flex-col gap-3">
+        <h5 class="m-0 text-[14px] font-extrabold text-[#14153A]">Ingresar paquete por paquete</h5>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-          <div class="flex flex-col gap-1 sm:col-span-1">
-            <label for="nuevo_peso_paquete" class="text-xs font-semibold text-slate-600">Peso Paquete (lbs)</label>
+          <div class="flex flex-col gap-1">
+            <label for="nuevo_peso_paquete" class="text-[12px] font-bold text-[#54587A]">Peso paquete (lbs)</label>
             <InputNumber
               id="nuevo_peso_paquete"
               ref="nuevoPesoRef"
@@ -87,128 +81,129 @@
             />
           </div>
 
-          <div class="flex flex-col gap-1 sm:col-span-1">
-            <label for="fecha_venc" class="text-xs font-semibold text-slate-600">Fecha Vencimiento (Opcional)</label>
+          <div class="flex flex-col gap-1">
+            <label for="fecha_venc" class="text-[12px] font-bold text-[#54587A]">Vencimiento (opcional)</label>
             <input
               id="fecha_venc"
               type="date"
               v-model="nuevaFechaVencimiento"
-              class="w-full border border-slate-300 rounded-lg p-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              class="h-[44px] px-3 rounded-[12px] border border-[#E1E4F0] bg-white text-[13px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
             />
           </div>
 
-          <div class="sm:col-span-1">
-            <Button
-              label="Agregar Paquete"
-              icon="pi pi-check"
-              class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 text-xs rounded-lg"
-              :disabled="!nuevoPaquetePeso || nuevoPaquetePeso <= 0"
-              @click.prevent="agregarPaquete"
-              :pt="{ label: { class: 'text-white' }, icon: { class: 'text-white' } }"
-            />
-          </div>
+          <button
+            type="button"
+            :disabled="!nuevoPaquetePeso || nuevoPaquetePeso <= 0"
+            @click.prevent="agregarPaquete"
+            class="h-[44px] px-4 rounded-full border-0 bg-[#23235B] text-white font-bold text-[13px] cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+          >
+            <Plus class="w-4 h-4" aria-hidden="true" />
+            <span>Agregar paquete</span>
+          </button>
         </div>
-        <p class="text-[11px] text-slate-500">Tip: Escriba el peso del paquete y presione <strong>Enter</strong> para agregar rápidamente.</p>
+        <p class="m-0 text-[11px] text-[#54587A]">Escribe el peso del paquete y presiona Enter para añadirlo rápido.</p>
       </div>
 
-      <!-- Tabla de Paquetes Agregados -->
-      <div class="space-y-2">
+      <!-- Tabla de paquetes agregados -->
+      <div class="flex flex-col gap-2">
         <div class="flex justify-between items-center">
-          <h5 class="text-sm font-bold text-slate-800 flex items-center gap-2">
-            <i class="pi pi-tags text-indigo-600"></i> Paquetes Ingresados ({{ paquetes.length }})
-          </h5>
-          <Button
+          <h5 class="m-0 text-[14px] font-extrabold text-[#14153A]">Paquetes ingresados ({{ paquetes.length }})</h5>
+          <button
             v-if="!readOnly && paquetes.length > 0"
-            label="Limpiar Todo"
-            icon="pi pi-trash"
-            severity="danger"
-            text
-            size="small"
-            class="text-xs p-1"
+            type="button"
             @click="limpiarPaquetes"
-          />
+            class="border-0 bg-transparent px-3 py-1 rounded-full text-[12px] font-bold text-[#9B2C1F] hover:bg-[#FDE9E3] cursor-pointer inline-flex items-center gap-1"
+          >
+            <Trash2 class="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Limpiar todo</span>
+          </button>
         </div>
 
-        <div class="border border-slate-200 rounded-xl overflow-hidden max-h-56 overflow-y-auto custom-scrollbar">
-          <table class="w-full text-xs text-left">
-            <thead class="bg-slate-100 text-slate-600 font-bold uppercase border-b border-slate-200">
+        <div class="border border-[#E1E4F0] rounded-[16px] overflow-hidden max-h-52 overflow-y-auto">
+          <table class="w-full text-[12px] text-left">
+            <thead class="bg-[#F3F5FA] text-[#54587A] font-bold border-b border-[#EAECF5]">
               <tr>
-                <th class="p-2 text-center w-10">#</th>
-                <th class="p-2">Identificador</th>
-                <th class="p-2 text-right">Peso (lbs)</th>
-                <th class="p-2 text-right">Subtotal C$</th>
-                <th v-if="!readOnly" class="p-2 text-center w-12"></th>
+                <th class="p-2.5 text-center w-10">#</th>
+                <th class="p-2.5">Identificador</th>
+                <th class="p-2.5 text-right">Peso (lbs)</th>
+                <th class="p-2.5 text-right">Subtotal</th>
+                <th v-if="!readOnly" class="p-2.5 text-center w-12"></th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="(p, index) in paquetes" :key="p.id" class="hover:bg-slate-50 transition-colors">
-                <td class="p-2 text-center font-bold text-slate-400">{{ index + 1 }}</td>
-                <td class="p-2 font-mono font-medium text-slate-700">{{ p.sub_codigo }}</td>
-                <td class="p-2 text-right font-bold text-indigo-900 font-mono">{{ p.peso.toFixed(2) }} lbs</td>
-                <td class="p-2 text-right font-semibold text-slate-800 font-mono">C${{ (p.peso * (item.unit_cost || 0)).toFixed(2) }}</td>
-                <td v-if="!readOnly" class="p-2 text-center">
+            <tbody class="divide-y divide-[#EAECF5]">
+              <tr v-for="(p, index) in paquetes" :key="p.id" class="hover:bg-[#F3F5FA]/60">
+                <td class="p-2.5 text-center font-bold text-[#54587A]">{{ index + 1 }}</td>
+                <td class="p-2.5 font-mono font-bold text-[#23235B]">{{ p.sub_codigo }}</td>
+                <td class="p-2.5 text-right font-bold text-[#14153A] font-mono">{{ p.peso.toFixed(2) }} lbs</td>
+                <td class="p-2.5 text-right font-extrabold text-[#17714A] font-mono">C$ {{ (p.peso * (item.unit_cost || 0)).toFixed(2) }}</td>
+                <td v-if="!readOnly" class="p-2.5 text-center">
                   <button
                     type="button"
                     @click="eliminarPaquete(index)"
-                    class="text-red-500 hover:text-red-700 p-1 rounded hover:bg-red-50"
-                    title="Eliminar paquete"
+                    aria-label="Eliminar paquete"
+                    class="w-7 h-7 rounded-full border-0 bg-transparent text-[#9B2C1F] hover:bg-[#FDE9E3] inline-flex items-center justify-center cursor-pointer"
                   >
-                    <i class="pi pi-times"></i>
+                    <X class="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </td>
               </tr>
               <tr v-if="paquetes.length === 0">
-                <td colspan="5" class="p-6 text-center text-slate-400">
-                  <i class="pi pi-box text-2xl block mb-1"></i>
-                  No se han ingresado paquetes individualmente.
-                </td>
+                <td colspan="5" class="p-6 text-center text-[#54587A]">No se han ingresado paquetes individualmente.</td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      <!-- Resumen y Comparativa de Pesos -->
-      <div class="bg-slate-900 text-white p-4 rounded-xl space-y-2">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-          <div class="bg-white/10 p-2 rounded-lg">
-            <span class="text-[10px] text-slate-300 block uppercase font-medium">Paquetes</span>
-            <span class="text-lg font-black font-mono">{{ paquetes.length }}</span>
+      <!-- Resumen y comparativa de pesos (tarjeta marca GL) -->
+      <div class="bg-[#23235B] text-white p-4 rounded-[20px] flex flex-col gap-2">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+          <div class="bg-white/10 p-2.5 rounded-[14px]">
+            <span class="text-[11px] text-[#C9CCEB] block font-semibold">Paquetes</span>
+            <span class="text-[18px] font-extrabold font-mono">{{ paquetes.length }}</span>
           </div>
-          <div class="bg-white/10 p-2 rounded-lg">
-            <span class="text-[10px] text-slate-300 block uppercase font-medium">Peso Paquetes</span>
-            <span class="text-lg font-black font-mono text-emerald-400">{{ totalPesoPaquetes.toFixed(2) }} lbs</span>
+          <div class="bg-white/10 p-2.5 rounded-[14px]">
+            <span class="text-[11px] text-[#C9CCEB] block font-semibold">Peso paquetes</span>
+            <span class="text-[18px] font-extrabold font-mono text-[#7FD8BE]">{{ totalPesoPaquetes.toFixed(2) }} lbs</span>
           </div>
-          <div class="bg-white/10 p-2 rounded-lg">
-            <span class="text-[10px] text-slate-300 block uppercase font-medium">Peso Exacto Caja</span>
-            <span class="text-lg font-black font-mono text-indigo-300">{{ (pesoCaja || 0).toFixed(2) }} lbs</span>
+          <div class="bg-white/10 p-2.5 rounded-[14px]">
+            <span class="text-[11px] text-[#C9CCEB] block font-semibold">Peso caja</span>
+            <span class="text-[18px] font-extrabold font-mono">{{ (pesoCaja || 0).toFixed(2) }} lbs</span>
           </div>
-          <div class="bg-white/10 p-2 rounded-lg">
-            <span class="text-[10px] text-slate-300 block uppercase font-medium">Diferencia</span>
-            <span :class="['text-lg font-black font-mono', diferenciaPeso === 0 ? 'text-emerald-400' : 'text-amber-400']">
+          <div class="bg-white/10 p-2.5 rounded-[14px]">
+            <span class="text-[11px] text-[#C9CCEB] block font-semibold">Diferencia</span>
+            <span :class="['text-[18px] font-extrabold font-mono', diferenciaPeso === 0 ? 'text-[#7FD8BE]' : 'text-[#FFF1E0]']">
               {{ diferenciaPeso.toFixed(2) }} lbs
             </span>
           </div>
         </div>
 
-        <div v-if="diferenciaPeso !== 0 && pesoCaja > 0" class="text-xs text-amber-300 flex items-center justify-center gap-1 pt-1">
-          <i class="pi pi-exclamation-triangle"></i>
-          <span>Existe una diferencia entre el peso exacto de la caja y la suma de paquetes ingresados.</span>
+        <div v-if="diferenciaPeso !== 0 && pesoCaja > 0" class="text-[12px] text-[#FFF1E0] flex items-center justify-center gap-1.5 pt-1">
+          <AlertTriangle class="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Existe diferencia entre el peso exacto de la caja y la suma de paquetes ingresados.</span>
         </div>
       </div>
     </div>
 
     <template #footer>
-      <div class="flex justify-end gap-2">
-        <Button label="Cancelar" text severity="secondary" @click="$emit('update:visible', false)" />
-        <Button
+      <div class="flex justify-end gap-2.5 w-full">
+        <button
+          type="button"
+          @click="$emit('update:visible', false)"
+          class="h-[46px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] cursor-pointer hover:bg-[#F3F5FA]"
+        >
+          Cancelar
+        </button>
+        <button
           v-if="!readOnly"
-          label="Guardar Configuración"
-          icon="pi pi-check"
-          severity="success"
+          type="button"
           @click="confirmarYGuardar"
           :disabled="!pesoCaja || pesoCaja <= 0"
-        />
+          class="h-[46px] px-6 rounded-full border-0 bg-[#23235B] text-white font-bold text-[14px] cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
+        >
+          <Check class="w-4 h-4" aria-hidden="true" />
+          <span>Guardar configuración</span>
+        </button>
       </div>
     </template>
   </Dialog>
@@ -216,10 +211,9 @@
 
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
-import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import InputNumber from 'primevue/inputnumber'
-import InputText from 'primevue/inputtext'
+import { RefreshCw, Plus, Trash2, X, AlertTriangle, Check } from 'lucide-vue-next'
 
 const props = defineProps({
   visible: {

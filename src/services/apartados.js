@@ -4,7 +4,7 @@ import { getActiveSupabase } from '../lib/supabaseClient'
  * Servicio para la gestión de Apartados y Abonos en JyG MotoTech (schema: mototech)
  */
 
-export async function listApartados({ limit = 100, status = 'all' } = {}) {
+export async function listApartados({ limit = 100, status = 'all', signal = null } = {}) {
   const supabase = getActiveSupabase()
   let query = supabase
     .from('apartados')
@@ -18,6 +18,9 @@ export async function listApartados({ limit = 100, status = 'all' } = {}) {
 
   if (status && status !== 'all') {
     query = query.eq('status', status)
+  }
+  if (signal && typeof query.abortSignal === 'function') {
+    query = query.abortSignal(signal)
   }
 
   const { data, error } = await query
@@ -184,6 +187,44 @@ export async function registrarAbono({
   return data
 }
 
+// Helper compartido para aplicar ajustes de stock en lote (1 SELECT + updates paralelos + 1 INSERT masivo)
+async function applyApartadoStockAdjustments(supabase, adjustments) {
+  if (!adjustments.length) return
+  const productIds = [...new Set(adjustments.map(a => a.productId).filter(Boolean))]
+  if (!productIds.length) return
+
+  const { data: prods } = await supabase
+    .from('productos')
+    .select('id, nombre, stock')
+    .in('id', productIds)
+
+  const prodMap = new Map((prods || []).map(p => [p.id, { ...p }]))
+  const updates = []
+  const movements = []
+
+  for (const adj of adjustments) {
+    const prod = prodMap.get(adj.productId)
+    if (!prod) continue
+    const stockAnterior = Number(prod.stock || 0)
+    const stockNuevo = stockAnterior + adj.delta
+    prod.stock = stockNuevo
+
+    updates.push(supabase.from('productos').update({ stock: stockNuevo }).eq('id', prod.id))
+    movements.push({
+      producto_id: prod.id,
+      producto_nombre: prod.nombre,
+      tipo: adj.delta >= 0 ? 'entrada' : 'salida',
+      cantidad: Math.abs(adj.delta),
+      stock_anterior: stockAnterior,
+      stock_nuevo: stockNuevo,
+      motivo: adj.motivo
+    })
+  }
+
+  if (updates.length) await Promise.all(updates)
+  if (movements.length) await supabase.from('inventario_movimientos').insert(movements)
+}
+
 export async function cancelarApartado(apartadoId, motivo = 'Cancelación / Devolución voluntaria') {
   const supabase = getActiveSupabase()
 
@@ -209,40 +250,19 @@ export async function cancelarApartado(apartadoId, motivo = 'Cancelación / Devo
     }
   }
 
-  // 3. Reincorporar stock de todos los productos del apartado al inventario directamente
-  if (apt.items && apt.items.length > 0) {
-    for (const item of apt.items) {
-      if (!item.product_id) continue
-      try {
-        const { data: prod } = await supabase
-          .from('productos')
-          .select('id, nombre, stock')
-          .eq('id', item.product_id)
-          .single()
-
-        if (prod) {
-          const qty = Number(item.qty || 1)
-          const stockAnterior = Number(prod.stock || 0)
-          const stockNuevo = stockAnterior + qty
-
-          await supabase
-            .from('productos')
-            .update({ stock: stockNuevo })
-            .eq('id', prod.id)
-
-          await supabase.from('inventario_movimientos').insert({
-            producto_id: prod.id,
-            producto_nombre: prod.nombre,
-            tipo: 'entrada',
-            cantidad: qty,
-            stock_anterior: stockAnterior,
-            stock_nuevo: stockNuevo,
-            motivo: `Devolución / Reintegro de Apartado ${apt.status === 'entregado' ? '(Entregado) ' : ''}#${apt.codigo_apartado || ''} - ${motivo}`
-          })
-        }
-      } catch (stockErr) {
-        console.warn(`Error al reincorporar stock de producto ${item.product_id}:`, stockErr)
-      }
+  // 3. Reincorporar stock en lote
+  if (apt.items?.length > 0) {
+    try {
+      const adjustments = apt.items
+        .filter(item => item.product_id)
+        .map(item => ({
+          productId: item.product_id,
+          delta: Number(item.qty || 1),
+          motivo: `Devolución / Reintegro de Apartado ${apt.status === 'entregado' ? '(Entregado) ' : ''}#${apt.codigo_apartado || ''} - ${motivo}`
+        }))
+      await applyApartadoStockAdjustments(supabase, adjustments)
+    } catch (stockErr) {
+      console.warn('Error al reincorporar stock del apartado:', stockErr)
     }
   }
 
@@ -350,43 +370,24 @@ export async function actualizarApartado({
 
   const oldItems = aptActual.items || []
 
-  // 2. Gestionar ajuste de inventario para cascos/accesorios
+  // 2. Gestionar ajuste de inventario para cascos/accesorios en lote
+  const adjustments = []
   for (const oldIt of oldItems) {
     if (!oldIt.product_id) continue
     const matchingNew = items.find(n => n.product_id === oldIt.product_id)
     if (!matchingNew) {
-      // Producto eliminado del apartado -> Reincorporar al stock
-      const { data: prod } = await supabase.from('productos').select('id, nombre, stock').eq('id', oldIt.product_id).single()
-      if (prod) {
-        const nuevoStock = Number(prod.stock || 0) + Number(oldIt.qty || 0)
-        await supabase.from('productos').update({ stock: nuevoStock }).eq('id', prod.id)
-        await supabase.from('inventario_movimientos').insert({
-          producto_id: prod.id,
-          producto_nombre: prod.nombre,
-          tipo: 'entrada',
-          cantidad: Number(oldIt.qty || 0),
-          stock_anterior: prod.stock || 0,
-          stock_nuevo: nuevoStock,
-          motivo: `Devolución a stock por modificación de Apartado #${aptActual.codigo_apartado}`
-        })
-      }
+      adjustments.push({
+        productId: oldIt.product_id,
+        delta: Number(oldIt.qty || 0),
+        motivo: `Devolución a stock por modificación de Apartado #${aptActual.codigo_apartado}`
+      })
     } else if (Number(matchingNew.qty) < Number(oldIt.qty)) {
-      // Se redujo la cantidad -> Devolver la diferencia al stock
       const diff = Number(oldIt.qty) - Number(matchingNew.qty)
-      const { data: prod } = await supabase.from('productos').select('id, nombre, stock').eq('id', oldIt.product_id).single()
-      if (prod) {
-        const nuevoStock = Number(prod.stock || 0) + diff
-        await supabase.from('productos').update({ stock: nuevoStock }).eq('id', prod.id)
-        await supabase.from('inventario_movimientos').insert({
-          producto_id: prod.id,
-          producto_nombre: prod.nombre,
-          tipo: 'entrada',
-          cantidad: diff,
-          stock_anterior: prod.stock || 0,
-          stock_nuevo: nuevoStock,
-          motivo: `Devolución de ${diff} unid. por modificación de Apartado #${aptActual.codigo_apartado}`
-        })
-      }
+      adjustments.push({
+        productId: oldIt.product_id,
+        delta: diff,
+        motivo: `Devolución de ${diff} unid. por modificación de Apartado #${aptActual.codigo_apartado}`
+      })
     }
   }
 
@@ -394,40 +395,22 @@ export async function actualizarApartado({
     if (!newIt.product_id) continue
     const matchingOld = oldItems.find(o => o.product_id === newIt.product_id)
     if (!matchingOld) {
-      // Nuevo producto agregado -> Descontar del stock
-      const { data: prod } = await supabase.from('productos').select('id, nombre, stock').eq('id', newIt.product_id).single()
-      if (prod) {
-        const nuevoStock = Number(prod.stock || 0) - Number(newIt.qty || 0)
-        await supabase.from('productos').update({ stock: nuevoStock }).eq('id', prod.id)
-        await supabase.from('inventario_movimientos').insert({
-          producto_id: prod.id,
-          producto_nombre: prod.nombre,
-          tipo: 'salida',
-          cantidad: Number(newIt.qty || 0),
-          stock_anterior: prod.stock || 0,
-          stock_nuevo: nuevoStock,
-          motivo: `Reserva por adición a Apartado #${aptActual.codigo_apartado}`
-        })
-      }
+      adjustments.push({
+        productId: newIt.product_id,
+        delta: -Number(newIt.qty || 0),
+        motivo: `Reserva por adición a Apartado #${aptActual.codigo_apartado}`
+      })
     } else if (Number(newIt.qty) > Number(matchingOld.qty)) {
-      // Se aumentó la cantidad -> Descontar la diferencia adicional
       const diff = Number(newIt.qty) - Number(matchingOld.qty)
-      const { data: prod } = await supabase.from('productos').select('id, nombre, stock').eq('id', newIt.product_id).single()
-      if (prod) {
-        const nuevoStock = Number(prod.stock || 0) - diff
-        await supabase.from('productos').update({ stock: nuevoStock }).eq('id', prod.id)
-        await supabase.from('inventario_movimientos').insert({
-          producto_id: prod.id,
-          producto_nombre: prod.nombre,
-          tipo: 'salida',
-          cantidad: diff,
-          stock_anterior: prod.stock || 0,
-          stock_nuevo: nuevoStock,
-          motivo: `Reserva adicional de ${diff} unid. en Apartado #${aptActual.codigo_apartado}`
-        })
-      }
+      adjustments.push({
+        productId: newIt.product_id,
+        delta: -diff,
+        motivo: `Reserva adicional de ${diff} unid. en Apartado #${aptActual.codigo_apartado}`
+      })
     }
   }
+
+  await applyApartadoStockAdjustments(supabase, adjustments)
 
   // 3. Reemplazar items en apartados_items
   await supabase.from('apartados_items').delete().eq('apartado_id', apartadoId)

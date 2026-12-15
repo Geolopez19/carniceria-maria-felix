@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Móvil · Compras</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+a{color:#23235B}
+</style>
+</helmet>
+<div style="width:390px;height:844px;position:relative;overflow:hidden;background:#F3F5FA;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#14153A;font-variant-numeric:tabular-nums">
+  <div style="position:absolute;left:0;right:0;top:0;bottom:84px;overflow:hidden;box-sizing:border-box;padding:16px 16px 0;display:flex;flex-direction:column;gap:14px">
+
+    <div style="display:flex;align-items:center;gap:6px">
+      <a href="MMas.html" aria-label="Volver" style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#14153A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+      <h1 style="flex:1;margin:0;font-size:26px;font-weight:800;letter-spacing:-0.03em">Compras</h1>
+      <a href="MCrear.html" style="height:44px;box-sizing:border-box;padding:0 18px;border-radius:999px;background:#7FD8BE;color:#14153A;font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px;text-decoration:none">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14153A" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nueva</a>
+    </div>
+
+    <div style="display:flex;gap:12px">
+      <div style="flex:1;background:#fff;border:1px solid #E1E4F0;border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:4px">
+        <span style="font-size:12px;font-weight:600;color:#54587A">Por recibir</span>
+        <span style="font-size:22px;font-weight:800;color:#8A4B00">3</span>
+        <span style="font-size:12px;color:#54587A">C$ 12,650 en camino</span>
+      </div>
+      <div style="flex:1;background:#fff;border:1px solid #E1E4F0;border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:4px">
+        <span style="font-size:12px;font-weight:600;color:#54587A">Por pagar</span>
+        <span style="font-size:22px;font-weight:800">C$ 8,300</span>
+        <span style="font-size:12px;color:#54587A">2 facturas</span>
+      </div>
+    </div>
+
+    <div role="group" aria-label="Filtrar compras" style="display:flex;gap:4px;background:#fff;border:1px solid #E1E4F0;border-radius:999px;padding:4px">
+      <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3">
+        <button type="button" onClick="{{tb.pick}}" aria-pressed="{{tb.pressed}}" style="flex:1;height:40px;border:0;border-radius:999px;background:{{tb.bg}};color:{{tb.fg}};font-weight:700;font-size:13px;cursor:pointer">{{tb.label}}</button>
+      </sc-for>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+        <div style="background:#fff;border:1px solid #E1E4F0;border-radius:20px;padding:14px 16px;display:flex;align-items:center;gap:12px">
+          <div style="flex:0 0 42px;height:42px;border-radius:14px;background:#E8EAF8;color:#23235B;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">{{r.ini}}</div>
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+            <span style="font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.prov}}</span>
+            <span style="font-size:12px;color:#54587A">{{r.num}} · {{r.date}} · {{r.items}} productos</span>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">
+            <span style="font-size:15px;font-weight:800">{{r.total}}</span>
+            <span style="padding:3px 9px;border-radius:999px;background:{{r.chipBg}};color:{{r.chipFg}};font-size:11px;font-weight:800;white-space:nowrap">{{r.state}}</span>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  <nav aria-label="Navegación principal" style="position:absolute;left:0;right:0;bottom:0;height:84px;box-sizing:border-box;padding:8px 6px 0;background:#fff;border-top:1px solid #E1E4F0;display:flex;justify-content:space-around;align-items:flex-start"><a href="MInicio.html" style="min-width:64px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:#54587A;font-size:11px;font-weight:600"><span style="width:52px;height:30px;border-radius:999px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#54587A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></span>Inicio</a><a href="MVentas.html" style="min-width:64px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:#54587A;font-size:11px;font-weight:600"><span style="width:52px;height:30px;border-radius:999px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#54587A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18l-2 8H6.5L4.5 4H2"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg></span>Ventas</a><a href="MCrear.html" aria-label="Crear venta, oferta, compra o producto" style="width:58px;height:58px;margin-top:-22px;border-radius:50%;background:#7FD8BE;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 24px rgba(35,35,91,.28);border:4px solid #F3F5FA;box-sizing:content-box"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#14153A" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a><a href="MInventario.html" style="min-width:64px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:#54587A;font-size:11px;font-weight:600"><span style="width:52px;height:30px;border-radius:999px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#54587A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg></span>Inventario</a><a href="MMas.html" style="min-width:64px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:#23235B;font-size:11px;font-weight:800"><span style="width:52px;height:30px;border-radius:999px;background:#E8EAF8;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#23235B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg></span>Más</a></nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const tab = st.tab || 'todas';
+const wait = { chipBg: '#FFF1E0', chipFg: '#8A4B00', state: 'Por recibir', k: 'recibir' };
+const done = { chipBg: '#E3F6EC', chipFg: '#17714A', state: 'Recibida', k: 'recibida' };
+const draft = { chipBg: '#E8EAF8', chipFg: '#23235B', state: 'Borrador', k: 'borrador' };
+const all = [
+  { num: '#1043', ini: 'LF', prov: 'Lácteos La Finca', date: '14 nov', items: 6, total: 'C$ 2,150', ...draft },
+  { num: '#1042', ini: 'DN', prov: 'Distribuidora Norte', date: '14 nov', items: 12, total: 'C$ 3,200', ...wait },
+  { num: '#1041', ini: 'GS', prov: 'Granos del Sur', date: '13 nov', items: 8, total: 'C$ 5,100', ...wait },
+  { num: '#1040', ini: 'BP', prov: 'Bebidas del Pacífico', date: '12 nov', items: 15, total: 'C$ 4,350', ...wait },
+  { num: '#1039', ini: 'DN', prov: 'Distribuidora Norte', date: '11 nov', items: 9, total: 'C$ 2,750', ...done },
+  { num: '#1038', ini: 'LT', prov: 'Limpieza Total', date: '10 nov', items: 5, total: 'C$ 1,980', ...done }
+];
+const rows = all.filter((r) => tab === 'todas' || r.k === tab);
+const tabs = [['todas', 'Todas'], ['recibir', 'Por recibir'], ['recibida', 'Recibidas']].map(([id, label]) => ({
+  label: label, pressed: tab === id ? 'true' : 'false',
+  bg: tab === id ? '#23235B' : 'transparent', fg: tab === id ? '#FFFFFF' : '#43476B',
+  pick: () => this.setState({ tab: id })
+}));
+return { tabs: tabs, rows: rows };
+}
+}
+</script>
+</body>
+</html>
