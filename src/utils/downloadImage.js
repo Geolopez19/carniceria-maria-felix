@@ -77,9 +77,10 @@ export function computeVoucherMetrics({ apartado = {}, abono = null, items = [] 
   return {
     displayItems,
     historyAbonos,
+    historySum,
     total,
-    totalAbonado,
-    saldoPendiente,
+    totalAbonado: isCancelado ? 0 : totalAbonado,
+    saldoPendiente: isCancelado ? 0 : saldoPendiente,
     progressPercent,
     numPlazos,
     proximaCuota,
@@ -679,12 +680,18 @@ export async function downloadApartadoVoucherPNG({
         ctx.fillText(formatVoucherCurrency(metrics.total), RX, y + 26)
 
         ctx.textAlign = 'left'
-        ctx.fillStyle = '#17714A'
+        ctx.fillStyle = metrics.isCancelado ? '#9B2C1F' : '#17714A'
         ctx.font = `700 13px ${FONT_FAM}`
-        ctx.fillText('Total abonado acumulado', LX, y + 48)
+        ctx.fillText(metrics.isCancelado ? 'Total reembolsado' : 'Total abonado acumulado', LX, y + 48)
         ctx.textAlign = 'right'
         ctx.font = `800 13px ${FONT_FAM}`
-        ctx.fillText(`- ${formatVoucherCurrency(metrics.totalAbonado)}`, RX, y + 48)
+        ctx.fillText(
+          metrics.isCancelado
+            ? formatVoucherCurrency(metrics.historySum || 0)
+            : `- ${formatVoucherCurrency(metrics.totalAbonado)}`,
+          RX,
+          y + 48
+        )
 
         const box = metrics.isCancelado
           ? { bg: '#FDE9E3', kicker: '#9B2C1F', sub: '#9B2C1F', amt: '#9B2C1F', title: 'APARTADO CANCELADO', subtitle: 'Devolución registrada y stock reincorporado' }

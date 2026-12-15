@@ -54,7 +54,7 @@ export async function getVentasPorFecha(fechaInicio, fechaFin) {
   const abonosPromise = store.isMotoTech
     ? client
         .from('apartados_abonos')
-        .select('id, monto, numero_abono, payment_method, created_at, apartado:apartados(customer_name, codigo_apartado)')
+        .select('id, monto, numero_abono, payment_method, created_at, apartado:apartados(customer_name, codigo_apartado, status)')
         .gte('created_at', fechaInicio)
         .lte('created_at', fechaFin)
         .order('created_at', { ascending: false })
@@ -65,23 +65,25 @@ export async function getVentasPorFecha(fechaInicio, fechaFin) {
 
   const ventas = [...(data || [])]
 
-  // En MotoTech, incluir los ingresos reales cobrados por Primas y Abonos de apartados
+  // En MotoTech, incluir únicamente primas y abonos de apartados no cancelados/devueltos
   if (store.isMotoTech && !abonoErr && abonos?.length > 0) {
-    abonos.forEach(ab => {
-      ventas.push({
-        id: `abono-${ab.id}`,
-        customer_name: `${ab.apartado?.customer_name || 'Cliente'} (Abono #${ab.numero_abono} - ${ab.apartado?.codigo_apartado || 'AP'})`,
-        status: 'paid',
-        total: Number(ab.monto || 0),
-        subtotal: Number(ab.monto || 0),
-        discount: 0,
-        tax: 0,
-        paid_at: ab.created_at,
-        created_at: ab.created_at,
-        payment_method: ab.payment_method || 'efectivo',
-        is_abono: true
+    abonos
+      .filter(ab => ab.apartado?.status !== 'cancelado')
+      .forEach(ab => {
+        ventas.push({
+          id: `abono-${ab.id}`,
+          customer_name: `${ab.apartado?.customer_name || 'Cliente'} (Abono #${ab.numero_abono} - ${ab.apartado?.codigo_apartado || 'AP'})`,
+          status: 'paid',
+          total: Number(ab.monto || 0),
+          subtotal: Number(ab.monto || 0),
+          discount: 0,
+          tax: 0,
+          paid_at: ab.created_at,
+          created_at: ab.created_at,
+          payment_method: ab.payment_method || 'efectivo',
+          is_abono: true
+        })
       })
-    })
   }
 
   return ventas

@@ -243,7 +243,7 @@ export async function cancelarApartado(apartadoId, motivo = 'Cancelación / Devo
       await supabase
         .from('sales_orders')
         .update({ status: 'cancelled' })
-        .ilike('customer_name', `%(${apt.codigo_apartado})%`)
+        .ilike('customer_name', `%${apt.codigo_apartado}%`)
         .eq('status', 'paid')
     } catch (soErr) {
       console.warn('Advertencia al cancelar venta asociada en sales_orders:', soErr)
@@ -266,11 +266,13 @@ export async function cancelarApartado(apartadoId, motivo = 'Cancelación / Devo
     }
   }
 
-  // 4. Actualizar estado del apartado a cancelado
+  // 4. Actualizar estado del apartado a cancelado dejando total_abonado y saldo_pendiente en 0 (el monto reembolsado queda auditado en notas)
   const { data: updatedApt, error: updateErr } = await supabase
     .from('apartados')
     .update({
       status: 'cancelado',
+      total_abonado: 0,
+      saldo_pendiente: 0,
       notas: `${apt.notas ? apt.notas + ' | ' : ''}Devolución completa (${apt.status === 'entregado' ? 'Previamente Entregado' : 'Sin Entrega'}): ${motivo} (Reembolso: C$ ${apt.total_abonado || 0})`,
       updated_at: new Date().toISOString()
     })

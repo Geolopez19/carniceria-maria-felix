@@ -771,6 +771,8 @@ const confirmCancelOrder = () => {
         queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
         queryClient.invalidateQueries({ queryKey: ["sales-offers"] });
         queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
+        queryClient.invalidateQueries({ queryKey: ["reportes-completos"] });
+        queryClient.invalidateQueries({ queryKey: ["productos"] });
       } catch (err) {
         handleError(err);
       }

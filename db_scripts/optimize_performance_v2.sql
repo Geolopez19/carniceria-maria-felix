@@ -309,12 +309,14 @@ BEGIN
               AND COALESCE(paid_at, created_at) BETWEEN p_start_7d AND p_end
             GROUP BY DATE(COALESCE(paid_at, created_at) AT TIME ZONE 'America/Managua')
             UNION ALL
-            SELECT DATE(created_at AT TIME ZONE 'America/Managua')::text AS fecha,
-                   COUNT(id) AS cantidad,
-                   COALESCE(SUM(monto), 0) AS total
-            FROM mototech.apartados_abonos
-            WHERE created_at BETWEEN p_start_7d AND p_end
-            GROUP BY DATE(created_at AT TIME ZONE 'America/Managua')
+            SELECT DATE(ab.created_at AT TIME ZONE 'America/Managua')::text AS fecha,
+                   COUNT(ab.id) AS cantidad,
+                   COALESCE(SUM(ab.monto), 0) AS total
+            FROM mototech.apartados_abonos ab
+            JOIN mototech.apartados a ON a.id = ab.apartado_id
+            WHERE a.status <> 'cancelado'
+              AND ab.created_at BETWEEN p_start_7d AND p_end
+            GROUP BY DATE(ab.created_at AT TIME ZONE 'America/Managua')
         ) combined
         GROUP BY fecha
     ) d;

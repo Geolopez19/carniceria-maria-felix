@@ -776,12 +776,12 @@
                 <span class="text-[15px] font-extrabold text-[#14153A]">{{ formatCurrency(selectedApartado.total) }}</span>
               </div>
               <div class="p-3.5">
-                <span class="text-[11px] font-bold text-[#54587A] block">Pagado</span>
-                <span class="text-[15px] font-extrabold text-[#17714A]">{{ formatCurrency(selectedApartado.total_abonado) }}</span>
+                <span class="text-[11px] font-bold text-[#54587A] block">{{ selectedApartado.status === 'cancelado' ? 'Reembolsado' : 'Pagado' }}</span>
+                <span class="text-[15px] font-extrabold text-[#17714A]">{{ formatCurrency(selectedApartado.status === 'cancelado' ? 0 : selectedApartado.total_abonado) }}</span>
               </div>
               <div class="p-3.5">
                 <span class="text-[11px] font-bold text-[#54587A] block">Saldo</span>
-                <span class="text-[15px] font-extrabold text-[#23235B]">{{ formatCurrency(selectedApartado.saldo_pendiente) }}</span>
+                <span class="text-[15px] font-extrabold text-[#23235B]">{{ formatCurrency(selectedApartado.status === 'cancelado' ? 0 : selectedApartado.saldo_pendiente) }}</span>
               </div>
             </div>
 
@@ -1159,9 +1159,10 @@ onMounted(() => {
 
 const stats = computed(() => {
   const list = apartados.value || []
+  const vigentes = list.filter(a => a.status !== 'cancelado')
   const total = list.length
-  const totalMonto = list.reduce((acc, a) => acc + Number(a.total || 0), 0)
-  const totalAbonado = list.reduce((acc, a) => acc + Number(a.total_abonado || 0), 0)
+  const totalMonto = vigentes.reduce((acc, a) => acc + Number(a.total || 0), 0)
+  const totalAbonado = vigentes.reduce((acc, a) => acc + Number(a.total_abonado || 0), 0)
   const saldoPendiente = list.filter(a => a.status === 'activo').reduce((acc, a) => acc + Number(a.saldo_pendiente || 0), 0)
   const activos = list.filter(a => a.status === 'activo').length
   const liquidados = list.filter(a => a.status === 'liquidado').length
@@ -1527,7 +1528,13 @@ const handleEjecutarDevolucion = async () => {
     await cancelarApartado(devolucionApartado.value.id, motivo)
     showSuccess('Devolución procesada con éxito y stock reincorporado al inventario')
     devolucionModalVisible.value = false
-    await fetchApartados()
+    await Promise.all([
+      fetchApartados(),
+      queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] }),
+      queryClient.invalidateQueries({ queryKey: ['reportes-completos'] }),
+      queryClient.invalidateQueries({ queryKey: ['sales-orders'] }),
+      queryClient.invalidateQueries({ queryKey: ['productos'] })
+    ])
   } catch (err) {
     handleError(err, 'Error al procesar la devolución')
   } finally {
@@ -1587,7 +1594,9 @@ const abonoPct = computed(() => {
   return { now: pctOf(paid, a.total), after: pctOf(paid + Number(abonoForm.value.monto || 0), a.total) }
 })
 
-const detallePct = computed(() => pctOf(selectedApartado.value?.total_abonado, selectedApartado.value?.total))
+const detallePct = computed(() => selectedApartado.value?.status === 'cancelado'
+  ? 0
+  : pctOf(selectedApartado.value?.total_abonado, selectedApartado.value?.total))
 
 const SOON_DAYS = 14
 
@@ -1611,10 +1620,11 @@ const daysUntil = (ds) => {
 }
 
 const rowsView = computed(() => filteredApartados.value.map(a => {
+  const isCancelado = a.status === 'cancelado'
   const total = Number(a.total || 0)
-  const paid = Number(a.total_abonado || 0)
-  const saldo = Math.max(0, Number(a.saldo_pendiente ?? total - paid))
-  const pct = Math.min(100, Math.round((paid / (total || 1)) * 100))
+  const paid = isCancelado ? 0 : Number(a.total_abonado || 0)
+  const saldo = isCancelado ? 0 : Math.max(0, Number(a.saldo_pendiente ?? total - paid))
+  const pct = isCancelado ? 0 : Math.min(100, Math.round((paid / (total || 1)) * 100))
   const enPagos = a.status === 'activo'
   const days = daysUntil(a.fecha_limite)
   const isSoon = enPagos && days !== null && days <= SOON_DAYS
