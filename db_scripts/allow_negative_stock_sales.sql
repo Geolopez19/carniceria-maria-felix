@@ -5,7 +5,11 @@
 -- Ejecutar en el SQL Editor de Supabase.
 -- ==============================================================================
 
--- 1. Eliminar restricciones CHECK (stock >= 0 / stock_granel >= 0) en public.productos y mototech.productos
+-- 1. Eliminar restricciones CHECK sobre stock / stock_granel en public.productos y mototech.productos
+ALTER TABLE public.productos DROP CONSTRAINT IF EXISTS productos_stock_check;
+ALTER TABLE public.productos DROP CONSTRAINT IF EXISTS productos_stock_granel_check;
+ALTER TABLE mototech.productos DROP CONSTRAINT IF EXISTS productos_stock_check;
+
 DO $$
 DECLARE
     r RECORD;
@@ -18,7 +22,9 @@ BEGIN
         WHERE con.contype = 'c'
           AND cls.relname = 'productos'
           AND ns.nspname IN ('public', 'mototech')
-          AND pg_get_constraintdef(con.oid) ~* 'stock(_granel)?\s*>=\s*0'
+          AND pg_get_constraintdef(con.oid) ~* '\y(stock|stock_granel)\y'
+          AND pg_get_constraintdef(con.oid) ~ '>='
+          AND pg_get_constraintdef(con.oid) !~* 'stock_empacado'
     LOOP
         EXECUTE format('ALTER TABLE %I.%I DROP CONSTRAINT IF EXISTS %I', r.nspname, r.relname, r.conname);
     END LOOP;
@@ -89,7 +95,7 @@ BEGIN
             v_stock_anterior := COALESCE(v_prod.stock, 0);
 
             UPDATE public.productos
-            SET stock_granel = COALESCE(stock_granel, 0) - v_item.qty
+            SET stock_granel = COALESCE(stock_granel, stock, 0) - v_item.qty
             WHERE id = v_item.product_id;
 
             SELECT stock INTO v_stock_nuevo FROM public.productos WHERE id = v_item.product_id;

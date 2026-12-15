@@ -941,7 +941,7 @@ const executeFinalizeOrder = async () => {
       change_given: changeGiven.value,
     });
   } catch (err) {
-    if (err.message && err.message.includes('INSUFFICIENT_STOCK')) {
+    if (err?.message && err.message.includes('INSUFFICIENT_STOCK')) {
       const matches = err.message.match(/for product ([a-f0-9-]+) \(need (\d+(\.\d+)?), have (-?\d+(\.\d+)?)\)/);
       if (matches) {
         const productId = matches[1];
@@ -953,8 +953,10 @@ const executeFinalizeOrder = async () => {
       } else {
         showWarning('No tienes suficiente stock para realizar esta venta en la base de datos.');
       }
+    } else if (err?.code === '23514' || /productos_stock/i.test(err?.message || '')) {
+      showWarning('La base de datos todavía bloquea el stock negativo. Ejecuta el script allow_negative_stock_sales.sql actualizado en Supabase.');
     } else {
-      handleError(err);
+      handleError(err, 'No se pudo finalizar la factura');
     }
   } finally {
     isSaving.value = false;
