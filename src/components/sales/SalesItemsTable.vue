@@ -178,6 +178,7 @@
     <ProductSearchModal
       v-model:visible="showProductModal"
       theme="purple"
+      context="sale"
       @select="processProductSelection"
     />
 

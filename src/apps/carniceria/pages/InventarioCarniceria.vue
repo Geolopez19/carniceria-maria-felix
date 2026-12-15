@@ -714,7 +714,8 @@ const switchToHistorial = () => {
 }
 const getStockVisual = (stock) => {
   const n = Number(stock || 0)
-  if (n <= 0) return { label: 'Agotado', pct: '0%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
+  if (n < 0) return { label: 'Stock negativo', pct: '0%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
+  if (n === 0) return { label: 'Agotado', pct: '0%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
   if (n <= 5) return { label: 'Crítico', pct: '12%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
   if (n < 10) return { label: 'Stock bajo', pct: '28%', bar: '#C2700C', tint: '#FFF1E0', ink: '#8A4B00' }
   const pct = Math.min(100, Math.max(20, Math.round(n)))

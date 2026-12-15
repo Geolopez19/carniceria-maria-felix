@@ -162,6 +162,7 @@
     <ProductSearchModal
       v-model:visible="showProductModal"
       theme="indigo"
+      context="purchase"
       @select="addProduct"
     />
 

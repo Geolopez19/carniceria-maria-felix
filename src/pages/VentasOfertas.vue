@@ -942,16 +942,16 @@ const executeFinalizeOrder = async () => {
     });
   } catch (err) {
     if (err.message && err.message.includes('INSUFFICIENT_STOCK')) {
-      const matches = err.message.match(/for product ([a-f0-9-]+) \(need (\d+(\.\d+)?), have (\d+(\.\d+)?)\)/);
+      const matches = err.message.match(/for product ([a-f0-9-]+) \(need (\d+(\.\d+)?), have (-?\d+(\.\d+)?)\)/);
       if (matches) {
         const productId = matches[1];
         const needed = parseFloat(matches[2]);
         const have = parseFloat(matches[4]);
         const productItem = items.value.find((i) => i.product_id === productId);
         const productName = productItem ? productItem.product_name : 'Producto desconocido';
-        showWarning(`Stock insuficiente para "${productName}": Necesitas ${needed}, tienes ${have}`);
+        showWarning(`Stock insuficiente para "${productName}" (necesitas ${needed}, tienes ${have}). Ejecuta allow_negative_stock_sales.sql en Supabase para permitir ventas con stock en 0.`);
       } else {
-        showWarning('No tienes suficiente stock para realizar esta venta.');
+        showWarning('No tienes suficiente stock para realizar esta venta en la base de datos.');
       }
     } else {
       handleError(err);

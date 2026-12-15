@@ -201,11 +201,11 @@
             <!-- Existencia inline cuando es un solo campo -->
             <div v-if="companyStore.isMotoTech" class="flex flex-col gap-1">
               <label for="stock" class="text-[12.5px] font-bold text-[#14153A]">Stock ({{ form.unidad_medida || 'und' }})</label>
-              <InputNumber id="stock" v-model="form.stock" :minFractionDigits="0" :maxFractionDigits="0" placeholder="0" fluid />
+              <InputNumber id="stock" v-model="form.stock" :min="mode === 'crear' ? 0 : undefined" :minFractionDigits="0" :maxFractionDigits="0" placeholder="0" fluid />
             </div>
             <div v-else-if="mode !== 'editar'" class="flex flex-col gap-1">
               <label for="stock" class="text-[12.5px] font-bold text-[#14153A]">Stock inicial ({{ form.unidad_medida || 'lbs' }})</label>
-              <InputNumber id="stock" v-model="form.stock" :minFractionDigits="0" :maxFractionDigits="2" placeholder="0.00" fluid />
+              <InputNumber id="stock" v-model="form.stock" :min="0" :minFractionDigits="0" :maxFractionDigits="2" placeholder="0.00" fluid />
             </div>
 
             <div
@@ -216,6 +216,13 @@
               <span class="text-[15px] font-extrabold">{{ marginLabel }}</span>
             </div>
           </div>
+
+          <p v-if="mode === 'crear' && context === 'purchase'" class="m-0 text-[12px] font-semibold text-[#23235B] bg-[#E8EAF8] px-3 py-2 rounded-[12px]">
+            Puedes crearlo con stock en 0 (y precio pendiente si aún no lo defines): la cantidad comprada se sumará al completar la compra.
+          </p>
+          <p v-else-if="mode === 'crear' && context === 'sale'" class="m-0 text-[12px] font-semibold text-[#54587A]">
+            Si lo dejas en stock 0 y lo vendes ahora, quedará en negativo temporalmente hasta que registres la compra.
+          </p>
 
           <!-- Stock dual para Carnicería en modo edición -->
           <div v-if="!companyStore.isMotoTech && mode === 'editar'" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -319,6 +326,10 @@ const props = defineProps({
   mode: {
     type: String,
     default: 'crear', // 'crear' | 'editar'
+  },
+  context: {
+    type: String,
+    default: 'inventory', // 'inventory' | 'purchase' | 'sale'
   },
   initialData: {
     type: Object,
@@ -446,7 +457,7 @@ watch(() => props.initialData, (val) => {
       ...val 
     }
   } else {
-    resetForm()
+    resetForm(val)
   }
 }, { immediate: true })
 
@@ -465,11 +476,14 @@ watch(() => form.value.codigo, async (newCode) => {
 
 watch(visible, (isShown) => {
   if (isShown && props.mode === 'crear') {
-    resetForm()
+    resetForm(props.initialData)
   }
 })
 
-function resetForm() {
+function resetForm(overrides = {}) {
+  const cleanOverrides = overrides && typeof overrides === 'object'
+    ? Object.fromEntries(Object.entries(overrides).filter(([, v]) => v !== undefined))
+    : {}
   form.value = { 
     codigo: '',
     nombre: '', 
@@ -486,7 +500,8 @@ function resetForm() {
     costo: 0,
     precio: 0,
     precio_taller: 0,
-    descripcion: '' 
+    descripcion: '',
+    ...cleanOverrides
   }
   qrDataUrl.value = ''
 }
@@ -503,7 +518,7 @@ async function save() {
     return
   }
 
-  if (!form.value.precio || Number(form.value.precio) <= 0) {
+  if (props.context !== 'purchase' && (!form.value.precio || Number(form.value.precio) <= 0)) {
     handleError(new Error('El precio de venta del producto debe ser mayor a 0'))
     return
   }

@@ -151,12 +151,8 @@ BEGIN
         IF v_item.product_id IS NOT NULL THEN
             SELECT * INTO v_prod FROM mototech.productos WHERE id = v_item.product_id FOR UPDATE;
             IF FOUND THEN
-                IF v_prod.stock < v_item.qty THEN
-                    RAISE EXCEPTION 'INSUFFICIENT_STOCK for product % (need %, have %)', v_item.product_id, v_item.qty, v_prod.stock;
-                END IF;
-
-                v_stock_anterior := v_prod.stock;
-                v_stock_nuevo := v_prod.stock - v_item.qty;
+                v_stock_anterior := COALESCE(v_prod.stock, 0);
+                v_stock_nuevo := v_stock_anterior - v_item.qty;
 
                 UPDATE mototech.productos SET stock = v_stock_nuevo WHERE id = v_item.product_id;
 

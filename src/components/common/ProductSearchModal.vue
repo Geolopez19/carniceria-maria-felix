@@ -181,6 +181,7 @@
     <ProductFormDialog
       v-model:visible="showCreateModal"
       mode="crear"
+      :context="context"
       :initial-data="initialCreateData"
       @saved="onProductCreated"
     />
@@ -205,6 +206,11 @@ const props = defineProps({
     type: String,
     default: 'indigo', // 'indigo' or 'purple'
     validator: (value) => ['indigo', 'purple'].includes(value)
+  },
+  context: {
+    type: String,
+    default: 'inventory', // 'inventory' | 'purchase' | 'sale'
+    validator: (value) => ['inventory', 'purchase', 'sale'].includes(value)
   }
 })
 

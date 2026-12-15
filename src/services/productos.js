@@ -99,7 +99,7 @@ export async function addProducto(producto) {
   if (!producto.nombre) throw new Error('El producto debe tener nombre')
 
   const supabase = getActiveSupabase()
-  const stockInicial = producto.stock ? Number(producto.stock) : 0
+  const stockInicial = Number(producto.stock || 0)
   
   const payload = {
     nombre: producto.nombre.trim(),
@@ -123,10 +123,10 @@ export async function addProducto(producto) {
     if (producto.costo !== undefined) payload.costo = Number(producto.costo || 0)
     if (producto.precio_taller !== undefined) payload.precio_taller = Number(producto.precio_taller || 0)
   }
-  if (producto.stock !== undefined) payload.stock = stockInicial
+  payload.stock = stockInicial
   if (!isMotoTech) {
-    if (producto.stock_granel !== undefined) payload.stock_granel = stockInicial
-    if (producto.stock_empacado !== undefined) payload.stock_empacado = 0
+    payload.stock_granel = stockInicial
+    payload.stock_empacado = 0
   }
 
   const { data, error } = await supabase

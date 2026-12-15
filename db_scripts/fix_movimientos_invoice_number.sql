@@ -87,14 +87,10 @@ BEGIN
                 RAISE EXCEPTION 'PRODUCT_NOT_FOUND';
             END IF;
 
-            IF v_prod.stock_granel < v_item.qty THEN
-                RAISE EXCEPTION 'INSUFFICIENT_STOCK for product % (need %, have %)', v_prod.id, v_item.qty, v_prod.stock_granel;
-            END IF;
-
-            v_stock_anterior := v_prod.stock;
+            v_stock_anterior := COALESCE(v_prod.stock, 0);
 
             UPDATE public.productos
-            SET stock_granel = stock_granel - v_item.qty
+            SET stock_granel = COALESCE(stock_granel, 0) - v_item.qty
             WHERE id = v_item.product_id;
 
             SELECT stock INTO v_stock_nuevo FROM public.productos WHERE id = v_item.product_id;
