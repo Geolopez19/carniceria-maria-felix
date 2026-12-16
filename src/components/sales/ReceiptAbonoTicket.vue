@@ -1,5 +1,6 @@
 <template>
-  <div class="receipt-container hidden print:block bg-white text-black font-mono text-sm leading-snug">
+  <Teleport to="body">
+    <div class="receipt-container hidden print:block bg-white text-black font-mono text-sm leading-snug">
     <!-- Header -->
     <div class="text-center mb-3">
       <div class="flex justify-center mb-2" v-if="activeLogo">
@@ -162,7 +163,8 @@
       <p v-if="business?.website" class="text-[11px]">Visítenos en: {{ business.website }}</p>
       <p class="mt-2 text-[10px] text-black font-medium">Desarrollado por: GL Solutions</p>
     </div>
-  </div>
+    </div>
+  </Teleport>
 </template>
 
 <script setup>

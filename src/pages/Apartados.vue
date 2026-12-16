@@ -1,6 +1,12 @@
 <template>
   <div class="max-w-7xl mx-auto flex flex-col gap-6 tabular-nums">
-    <!-- Ticket Térmico Imprimible Oculto -->
+    <!-- Ticket Térmico Imprimible Oculto (teletransportado a body para impresión limpia) -->
+    <ReceiptAbonoTicket
+      :apartado="printData.apartado"
+      :abono="printData.abono"
+      :items="printData.items"
+      :business="businessStore.settings"
+    />
 
     <!-- Encabezado GL Solutions · Noche y Menta -->
     <div class="flex flex-wrap items-center justify-between gap-4">

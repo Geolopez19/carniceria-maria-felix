@@ -108,7 +108,8 @@ import {
   Settings,
   LayoutGrid,
   LogOut,
-  BookmarkCheck
+  BookmarkCheck,
+  Calculator
 } from 'lucide-vue-next'
 
 const isMoreOpen = ref(false)
@@ -142,6 +143,7 @@ const navigation = computed(() => {
       title: 'Administración',
       items: [
         { name: 'Reportes', path: '/reportes', icon: BarChart3 },
+        { name: 'Cierre de caja', short: 'Cierre', path: '/cierre-caja', icon: Calculator },
         { name: 'Usuarios', path: '/usuarios', icon: Users },
         { name: 'Configuración', path: '/configuracion', icon: Settings },
       ]

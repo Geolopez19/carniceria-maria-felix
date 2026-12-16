@@ -72,7 +72,7 @@
           <span class="text-[13px] font-semibold text-[#54587A]">Stock total</span>
           <span v-if="resumenState.isInitialLoading.value" class="gl-sk h-9 w-24 my-0.5"></span>
           <span v-else class="text-[26px] sm:text-[30px] font-extrabold tracking-[-0.03em] text-[#14153A] gl-fade-in">
-            {{ Number(metricas.stockTotal || 0).toLocaleString('es-NI', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) }}
+            {{ formatStock(metricas.stockTotal) }}
           </span>
         </div>
 
@@ -179,14 +179,14 @@
                   </div>
                   <div class="flex items-center gap-2.5 mt-2">
                     <span class="text-[12px] font-bold shrink-0" :style="{ color: getStockVisual(prod.stock).ink }">
-                      {{ prod.stock || 0 }} {{ prod.unidad_medida || 'lbs' }} · {{ getStockVisual(prod.stock).label }}
+                      {{ formatStock(prod.stock) }} {{ prod.unidad_medida || 'lbs' }} · {{ getStockVisual(prod.stock).label }}
                     </span>
                     <div class="flex-1 h-[7px] rounded bg-[#E4E7F2] overflow-hidden">
                       <div class="h-full rounded" :style="{ width: getStockVisual(prod.stock).pct, background: getStockVisual(prod.stock).bar }"></div>
                     </div>
                   </div>
                   <div v-if="prod.tipo_venta === 'PAQUETE'" class="text-[11px] text-[#54587A] font-mono mt-1">
-                    Granel: {{ prod.stock_granel || 0 }} · Emp: {{ prod.stock_empacado || 0 }}
+                    Granel: {{ formatStock(prod.stock_granel) }} · Emp: {{ formatStock(prod.stock_empacado) }}
                   </div>
                 </div>
               </div>
@@ -287,15 +287,18 @@
                 <template #body="{ data }">
                   <div class="flex flex-col gap-1">
                     <div class="flex items-center gap-2">
-                      <span class="font-extrabold text-[13.5px] text-[#14153A] whitespace-nowrap">
-                        {{ data.stock || 0 }} <span class="text-[11px] font-semibold text-[#54587A]">{{ data.unidad_medida || 'lbs' }}</span>
+                      <span
+                        class="font-extrabold text-[13.5px] whitespace-nowrap"
+                        :class="Number(data.stock || 0) <= 0 ? 'text-[#9B2C1F]' : 'text-[#14153A]'"
+                      >
+                        {{ formatStock(data.stock) }} <span class="text-[11px] font-semibold text-[#54587A]">{{ data.unidad_medida || 'lbs' }}</span>
                       </span>
                       <div class="w-14 h-2 rounded bg-[#E4E7F2] overflow-hidden shrink-0 hidden xl:block">
                         <div class="h-full rounded" :style="{ width: getStockVisual(data.stock).pct, background: getStockVisual(data.stock).bar }"></div>
                       </div>
                     </div>
                     <span v-if="data.tipo_venta === 'PAQUETE'" class="text-[11px] text-[#54587A] font-mono whitespace-nowrap">
-                      G: {{ data.stock_granel || 0 }} · E: {{ data.stock_empacado || 0 }}
+                      G: {{ formatStock(data.stock_granel) }} · E: {{ formatStock(data.stock_empacado) }}
                     </span>
                   </div>
                 </template>
@@ -314,7 +317,7 @@
               <Column header="Estado">
                 <template #body="{ data }">
                   <span
-                    class="px-2.5 py-1 rounded-full text-[11.5px] font-extrabold whitespace-nowrap"
+                    class="inline-block px-2.5 py-1 rounded-full text-[11.5px] font-extrabold leading-tight"
                     :style="{ background: getStockVisual(data.stock).tint, color: getStockVisual(data.stock).ink }"
                   >
                     {{ getStockVisual(data.stock).label }}
@@ -437,20 +440,33 @@
         <div class="bg-[#F3F5FA] border border-[#E1E4F0] rounded-[16px] p-3.5 flex flex-col gap-1">
           <span class="text-[12px] font-bold text-[#54587A]">Producto</span>
           <span class="text-[16px] font-extrabold text-[#14153A]">{{ modalEntrada.producto.nombre }}</span>
-          <span class="text-[12px] text-[#54587A]">
-            Stock actual: <strong>{{ modalEntrada.producto.stock || 0 }} {{ modalEntrada.producto.unidad_medida || 'lbs' }}</strong>
+          <span class="text-[12px]" :class="Number(modalEntrada.producto.stock || 0) < 0 ? 'text-[#9B2C1F] font-bold' : 'text-[#54587A]'">
+            Stock actual: <strong>{{ formatStock(modalEntrada.producto.stock) }} {{ modalEntrada.producto.unidad_medida || 'lbs' }}</strong>
           </span>
         </div>
 
+        <div v-if="Number(modalEntrada.producto.stock || 0) < 0" class="bg-[#FFF1E0] text-[#8A4B00] rounded-[14px] px-3.5 py-2.5 text-[12px] font-semibold">
+          Este producto tiene saldo negativo por ventas previas; el ingreso compensará primero ese saldo.
+        </div>
+
         <div class="flex flex-col gap-2">
-          <label for="cantidad_entrada" class="text-[14px] font-bold text-[#14153A]">Cantidad a ingresar</label>
-          <InputNumber id="cantidad_entrada" v-model="modalEntrada.cantidad" :min="0.01" :maxFractionDigits="2" autoFocus fluid />
+          <label for="cantidad_entrada" class="text-[14px] font-bold text-[#14153A]">Cantidad a ingresar ({{ modalEntrada.producto.unidad_medida || 'lbs' }})</label>
+          <InputNumber
+            id="cantidad_entrada"
+            v-model="modalEntrada.cantidad"
+            :min="0.001"
+            :minFractionDigits="0"
+            :maxFractionDigits="3"
+            :step="isFractionalUnit(modalEntrada.producto) ? 0.5 : 1"
+            autoFocus
+            fluid
+          />
         </div>
 
         <div class="bg-[#E3F6EC] text-[#17714A] rounded-[16px] px-4 py-3 flex items-center justify-between text-[13px] font-bold">
           <span>Nuevo stock estimado</span>
           <span class="text-[16px] font-extrabold">
-            {{ (Number(modalEntrada.producto.stock || 0) + Number(modalEntrada.cantidad || 0)).toLocaleString('es-NI', { maximumFractionDigits: 2 }) }} {{ modalEntrada.producto.unidad_medida || 'lbs' }}
+            {{ formatStock(Number(modalEntrada.producto.stock || 0) + Number(modalEntrada.cantidad || 0)) }} {{ modalEntrada.producto.unidad_medida || 'lbs' }}
           </span>
         </div>
       </div>
@@ -474,7 +490,7 @@
     />
 
     <!-- Modal 4: Ver Paquetes -->
-    <Dialog v-model:visible="modalPaquetes.visible" :header="`Paquetes · ${modalPaquetes.producto?.nombre || ''}`" modal class="w-full max-w-[95vw] md:max-w-4xl gl-dialog">
+    <Dialog v-model:visible="modalPaquetes.visible" :header="`Paquetes · ${modalPaquetes.producto?.nombre || ''}`" modal class="w-full max-w-[95vw] md:max-w-5xl gl-dialog">
       <div class="flex flex-col gap-4 tabular-nums">
         <div class="grid grid-cols-3 gap-3">
           <div class="bg-[#F3F5FA] border border-[#E1E4F0] rounded-[16px] p-3.5 flex flex-col gap-0.5">
@@ -560,15 +576,26 @@
           </Column>
           <Column header="Acciones">
             <template #body="{ data }">
-              <div class="flex gap-1">
+              <div class="flex items-center gap-1.5">
                 <button v-if="data.estado === 'DISPONIBLE'" type="button" @click="abrirEditarPrecioPaquete(data)" title="Modificar Precio" aria-label="Modificar precio" class="w-9 h-9 rounded-full border-0 bg-transparent hover:bg-[#E8EAF8] text-[#23235B] flex items-center justify-center cursor-pointer">
-                  <DollarSign class="w-4 h-4" />
+                  <DollarSign class="w-4 h-4" aria-hidden="true" />
                 </button>
                 <button type="button" @click="imprimirEtiquetaPaquete(data)" title="Imprimir Etiqueta" aria-label="Imprimir etiqueta" class="w-9 h-9 rounded-full border-0 bg-transparent hover:bg-[#F3F5FA] text-[#43476B] flex items-center justify-center cursor-pointer">
-                  <Printer class="w-4 h-4" />
+                  <Printer class="w-4 h-4" aria-hidden="true" />
                 </button>
                 <button v-if="data.estado === 'DISPONIBLE'" type="button" @click="confirmarMermaPaquete(data)" title="Reportar como Merma" aria-label="Reportar como merma" class="w-9 h-9 rounded-full border-0 bg-transparent hover:bg-[#FDE9E3] text-[#9B2C1F] flex items-center justify-center cursor-pointer">
-                  <Trash2 class="w-4 h-4" />
+                  <Trash2 class="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  v-if="data.estado === 'DISPONIBLE'"
+                  type="button"
+                  @click="abrirAnularPaquete(data)"
+                  title="Anular paquete por error"
+                  aria-label="Anular paquete"
+                  class="min-w-[44px] h-11 px-3 rounded-full border border-[#F3D3A8] bg-[#FFF1E0] hover:bg-[#FDE4C4] text-[#8A4B00] font-bold text-[12px] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  <RotateCcw class="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Anular</span>
                 </button>
               </div>
             </template>
@@ -667,6 +694,109 @@
       </template>
     </Dialog>
 
+    <!-- Modal 7: Anular Paquete Disponible -->
+    <Dialog v-model:visible="modalAnularPaquete.visible" header="Anular paquete" modal class="w-full max-w-[92vw] md:max-w-md gl-dialog">
+      <div class="flex flex-col gap-4 tabular-nums" v-if="modalAnularPaquete.paquete">
+        <div class="bg-[#F3F5FA] border border-[#E1E4F0] rounded-[16px] p-3.5 flex items-center justify-between gap-3 text-[13.5px]">
+          <div class="flex flex-col gap-0.5">
+            <span class="text-[11px] font-bold uppercase tracking-[0.06em] text-[#54587A]">Paquete seleccionado</span>
+            <span class="font-mono font-extrabold text-[#23235B]">{{ modalAnularPaquete.paquete.sub_codigo }}</span>
+          </div>
+          <div class="text-right flex flex-col gap-0.5">
+            <span class="font-mono font-extrabold text-[#14153A]">
+              {{ modalAnularPaquete.paquete.peso }} {{ modalPaquetes.producto?.unidad_medida || 'lbs' }}
+            </span>
+            <span class="text-[12px] font-bold text-[#17714A]">
+              {{ formatCurrency(modalAnularPaquete.paquete.precio_total) }}
+            </span>
+          </div>
+        </div>
+
+        <fieldset class="border-0 p-0 m-0 flex flex-col gap-2.5">
+          <legend class="text-[14px] font-bold text-[#14153A] mb-1">¿Qué ocurrió con este paquete?</legend>
+
+          <label
+            for="anular_mal_ingreso"
+            class="flex items-start gap-3 p-3.5 min-h-[44px] rounded-[16px] border cursor-pointer transition-colors"
+            :class="!modalAnularPaquete.devolverGranel ? 'bg-[#FFF1E0] border-[#8A4B00]' : 'bg-white border-[#E1E4F0] hover:bg-[#F3F5FA]'"
+          >
+            <input
+              id="anular_mal_ingreso"
+              type="radio"
+              name="anular_paquete_modo"
+              :value="false"
+              v-model="modalAnularPaquete.devolverGranel"
+              class="mt-1 w-4 h-4 accent-[#23235B] shrink-0 cursor-pointer"
+            />
+            <div class="flex flex-col gap-0.5">
+              <span class="text-[14px] font-extrabold text-[#14153A]">Mal ingreso / error de carga</span>
+              <span class="text-[12.5px] text-[#54587A]">
+                Elimina el paquete y resta su peso del stock empacado y del stock total sin sumar al stock a granel.
+              </span>
+            </div>
+          </label>
+
+          <label
+            for="anular_empacado_error"
+            class="flex items-start gap-3 p-3.5 min-h-[44px] rounded-[16px] border cursor-pointer transition-colors"
+            :class="modalAnularPaquete.devolverGranel ? 'bg-[#E8EAF8] border-[#23235B]' : 'bg-white border-[#E1E4F0] hover:bg-[#F3F5FA]'"
+          >
+            <input
+              id="anular_empacado_error"
+              type="radio"
+              name="anular_paquete_modo"
+              :value="true"
+              v-model="modalAnularPaquete.devolverGranel"
+              class="mt-1 w-4 h-4 accent-[#23235B] shrink-0 cursor-pointer"
+            />
+            <div class="flex flex-col gap-0.5">
+              <span class="text-[14px] font-extrabold text-[#14153A]">Empacado por error</span>
+              <span class="text-[12.5px] text-[#54587A]">
+                Elimina el paquete, resta su peso del stock empacado y devuelve el peso al stock a granel.
+              </span>
+            </div>
+          </label>
+        </fieldset>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="motivo_anulacion" class="text-[14px] font-bold text-[#14153A]">Motivo (opcional)</label>
+          <textarea
+            id="motivo_anulacion"
+            v-model="modalAnularPaquete.motivo"
+            placeholder="Ej. Peso digitado incorrectamente, paquete duplicado..."
+            rows="2"
+            class="p-3.5 rounded-[16px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+          ></textarea>
+        </div>
+
+        <div class="bg-[#FDE9E3] border border-[#F5C2B4] text-[#9B2C1F] rounded-[16px] px-3.5 py-2.5 flex items-start gap-2.5 text-[12.5px] font-semibold">
+          <AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>Esta acción elimina el paquete del inventario y registra el ajuste en el Kardex.</span>
+        </div>
+      </div>
+
+      <template #footer>
+        <div class="flex justify-end gap-2.5 w-full">
+          <button
+            type="button"
+            @click="modalAnularPaquete.visible = false"
+            class="h-[46px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] cursor-pointer hover:bg-[#F3F5FA]"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            @click="confirmarAnularPaquete"
+            :disabled="modalAnularPaquete.saving"
+            class="h-[46px] px-6 rounded-full border-0 bg-[#9B2C1F] text-white font-bold text-[14px] cursor-pointer inline-flex items-center gap-2 disabled:opacity-60"
+          >
+            <i v-if="modalAnularPaquete.saving" class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+            <span>Confirmar anulación</span>
+          </button>
+        </div>
+      </template>
+    </Dialog>
+
     <!-- Componente de Confirmación Global -->
     <ConfirmDialog></ConfirmDialog>
   </div>
@@ -681,7 +811,7 @@ import { resolveQueryState, isAbortError } from '../../../composables/useQuerySt
 import QueryBanner from '../../../components/common/QueryBanner.vue'
 import TableSkeleton from '../../../components/common/TableSkeleton.vue'
 import { getHistorialMovimientos } from '../../../services/inventarioMovimientos'
-import { getPaquetesByProducto, registrarMermaPaquete, updatePaquetePrecio, actualizarPreciosPaquetesProducto } from '../../../services/paquetes'
+import { getPaquetesByProducto, registrarMermaPaquete, updatePaquetePrecio, actualizarPreciosPaquetesProducto, anularPaquete } from '../../../services/paquetes'
 import { formatCurrency } from '../../../utils/calculations'
 import { handleError, showSuccess, showWarning } from '../../../utils/errorHandler'
 import { useConfirm } from "primevue/useconfirm"
@@ -692,7 +822,7 @@ import { useCompanyStore } from '../../../stores/companyStore'
 const companyStore = useCompanyStore()
 const queryClient = useQueryClient()
 
-import { Package, Plus, Search, QrCode, Boxes, Tag as TagIcon, Pencil, Trash2, Printer, RefreshCw, DollarSign } from 'lucide-vue-next'
+import { Package, Plus, Search, QrCode, Boxes, Tag as TagIcon, Pencil, Trash2, Printer, RefreshCw, DollarSign, RotateCcw, AlertTriangle } from 'lucide-vue-next'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import InputNumber from 'primevue/inputnumber'
@@ -712,9 +842,17 @@ const switchToHistorial = () => {
   activeTab.value = '1'
   fetchHistorial()
 }
+const formatStock = (val) =>
+  Number(val || 0).toLocaleString('es-NI', { minimumFractionDigits: 0, maximumFractionDigits: 3 })
+
+const isFractionalUnit = (prod) => {
+  const unit = (prod?.unidad_medida || '').toLowerCase()
+  return ['PESO', 'PAQUETE'].includes(prod?.tipo_venta) || ['lbs', 'kg', 'g', 'gr', 'oz', 'l', 'lt', 'ml', 'm', 'mt'].includes(unit)
+}
+
 const getStockVisual = (stock) => {
   const n = Number(stock || 0)
-  if (n < 0) return { label: 'Stock negativo', pct: '0%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
+  if (n < 0) return { label: 'Stock negativo (pendiente compra)', pct: '0%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
   if (n === 0) return { label: 'Agotado', pct: '0%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
   if (n <= 5) return { label: 'Crítico', pct: '12%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
   if (n < 10) return { label: 'Stock bajo', pct: '28%', bar: '#C2700C', tint: '#FFF1E0', ink: '#8A4B00' }
@@ -828,6 +966,14 @@ const modalMerma = ref({
   saving: false
 })
 
+const modalAnularPaquete = ref({
+  visible: false,
+  paquete: null,
+  devolverGranel: false,
+  motivo: '',
+  saving: false
+})
+
 // Estado para Modal de Etiqueta
 const modalEtiqueta = ref({ visible: false, producto: null })
 
@@ -886,6 +1032,60 @@ const confirmarMermaPaquete = (paquete) => {
   modalMerma.value.motivo = ''
   modalMerma.value.saving = false
   modalMerma.value.visible = true
+}
+
+const abrirAnularPaquete = (paquete) => {
+  modalAnularPaquete.value = {
+    visible: true,
+    paquete,
+    devolverGranel: false,
+    motivo: '',
+    saving: false
+  }
+}
+
+const confirmarAnularPaquete = async () => {
+  const pkg = modalAnularPaquete.value.paquete
+  if (!pkg || modalAnularPaquete.value.saving) return
+
+  const devolverGranel = Boolean(modalAnularPaquete.value.devolverGranel)
+  const motivo = modalAnularPaquete.value.motivo?.trim() || (
+    devolverGranel ? 'Empacado por error' : 'Mal ingreso / error de carga'
+  )
+
+  try {
+    modalAnularPaquete.value.saving = true
+    const res = await anularPaquete(pkg.id, { devolverGranel, motivo })
+
+    if (modalPaquetes.value.producto && res) {
+      if (res.stock_nuevo !== undefined) modalPaquetes.value.producto.stock = res.stock_nuevo
+      if (res.stock_granel !== undefined) modalPaquetes.value.producto.stock_granel = res.stock_granel
+      if (res.stock_empacado !== undefined) modalPaquetes.value.producto.stock_empacado = res.stock_empacado
+    }
+
+    selectedPackages.value = selectedPackages.value.filter(p => p.id !== pkg.id)
+    modalAnularPaquete.value.visible = false
+
+    await Promise.all([
+      cargarPaquetes(),
+      queryClient.invalidateQueries({ queryKey: ['productos'] }),
+      queryClient.invalidateQueries({ queryKey: ['paquetes'] }),
+      queryClient.invalidateQueries({ queryKey: ['inventario-resumen'] })
+    ])
+    if (activeTab.value === '1') {
+      fetchHistorial()
+    }
+
+    showSuccess(
+      devolverGranel
+        ? `Paquete ${pkg.sub_codigo} anulado y devuelto a stock a granel.`
+        : `Paquete ${pkg.sub_codigo} anulado correctamente.`
+    )
+  } catch (err) {
+    handleError(err, 'Error al anular paquete')
+  } finally {
+    modalAnularPaquete.value.saving = false
+  }
 }
 
 const abrirEditarPrecioPaquete = (paquete) => {
@@ -1209,19 +1409,20 @@ const guardarEntradaStock = async () => {
     const id = modalEntrada.value.producto.id
     const prod = modalEntrada.value.producto
     
-    // Al agregar stock manual: si es mototech incrementamos stock general, si es carnicería stock_granel
+    // Al agregar stock manual: en Carnicería actualizamos solo stock_granel (trg_sync_total_stock recalcula stock total)
     const cantidad = Number(modalEntrada.value.cantidad)
     const updateData = { ...prod }
 
     if (companyStore.isMotoTech) {
-      updateData.stock = Number(prod.stock || 0) + cantidad
+      updateData.stock = Math.round((Number(prod.stock || 0) + cantidad) * 1000) / 1000
     } else {
-      updateData.stock_granel = Number(prod.stock_granel || 0) + cantidad
+      delete updateData.stock
+      updateData.stock_granel = Math.round((Number(prod.stock_granel || 0) + cantidad) * 1000) / 1000
     }
     
     await updateProducto(id, updateData)
     
-    showSuccess(`Se agregaron ${modalEntrada.value.cantidad} unidades a ${modalEntrada.value.producto.nombre}`)
+    showSuccess(`Se agregaron ${formatStock(cantidad)} ${prod.unidad_medida || 'unidades'} a ${prod.nombre}`)
     modalEntrada.value.visible = false
     fetchProductos()
     cargarMetricasYCategorias()

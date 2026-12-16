@@ -27,6 +27,7 @@
           <InputNumber
             id="peso_caja"
             v-model="pesoCaja"
+            @update:modelValue="pesoCajaEditado = true"
             :min="0.01"
             :minFractionDigits="2"
             :maxFractionDigits="2"
@@ -59,6 +60,55 @@
             </button>
           </div>
         </div>
+      </div>
+
+      <!-- Generar lote rápido (paquetes iguales) -->
+      <div v-if="!readOnly" class="bg-[#F3F5FA] p-4 rounded-[18px] border border-[#E1E4F0] flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <h5 class="m-0 text-[14px] font-extrabold text-[#14153A]">Generar lote rápido (paquetes iguales)</h5>
+          <span class="px-2.5 py-0.5 rounded-full bg-[#E8EAF8] text-[#23235B] text-[11px] font-extrabold">1 clic</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div class="flex flex-col gap-1">
+            <label for="lote_cantidad_paquetes" class="text-[12px] font-bold text-[#54587A]">Cantidad de paquetes</label>
+            <InputNumber
+              id="lote_cantidad_paquetes"
+              v-model="loteCantidad"
+              :min="1"
+              :max="500"
+              :useGrouping="false"
+              placeholder="Ej. 10"
+              @keydown.enter.prevent="generarLoteRapido"
+              fluid
+            />
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="lote_peso_unitario" class="text-[12px] font-bold text-[#54587A]">Peso c/u (lbs)</label>
+            <InputNumber
+              id="lote_peso_unitario"
+              v-model="lotePesoUnitario"
+              :min="0.01"
+              :minFractionDigits="2"
+              :maxFractionDigits="3"
+              placeholder="Ej. 2.50"
+              @keydown.enter.prevent="generarLoteRapido"
+              fluid
+            />
+          </div>
+
+          <button
+            type="button"
+            :disabled="!loteCantidad || loteCantidad < 1 || !lotePesoUnitario || lotePesoUnitario <= 0"
+            @click.prevent="generarLoteRapido"
+            class="h-[44px] min-h-[44px] px-4 rounded-full border-0 bg-[#23235B] text-white font-bold text-[13px] cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+          >
+            <Layers class="w-4 h-4" aria-hidden="true" />
+            <span>Generar</span>
+          </button>
+        </div>
+        <p class="m-0 text-[11px] text-[#54587A]">Crea múltiples paquetes uniformes en un solo paso usando la fecha de vencimiento seleccionada.</p>
       </div>
 
       <!-- Ingreso rápido de paquetes -->
@@ -112,7 +162,7 @@
             v-if="!readOnly && paquetes.length > 0"
             type="button"
             @click="limpiarPaquetes"
-            class="border-0 bg-transparent px-3 py-1 rounded-full text-[12px] font-bold text-[#9B2C1F] hover:bg-[#FDE9E3] cursor-pointer inline-flex items-center gap-1"
+            class="border-0 bg-transparent px-3 min-h-[44px] rounded-full text-[12px] font-bold text-[#9B2C1F] hover:bg-[#FDE9E3] cursor-pointer inline-flex items-center gap-1"
           >
             <Trash2 class="w-3.5 h-3.5" aria-hidden="true" />
             <span>Limpiar todo</span>
@@ -127,7 +177,7 @@
                 <th class="p-2.5">Identificador</th>
                 <th class="p-2.5 text-right">Peso (lbs)</th>
                 <th class="p-2.5 text-right">Subtotal</th>
-                <th v-if="!readOnly" class="p-2.5 text-center w-12"></th>
+                <th v-if="!readOnly" class="p-2.5 text-center w-14"></th>
               </tr>
             </thead>
             <tbody class="divide-y divide-[#EAECF5]">
@@ -136,14 +186,14 @@
                 <td class="p-2.5 font-mono font-bold text-[#23235B]">{{ p.sub_codigo }}</td>
                 <td class="p-2.5 text-right font-bold text-[#14153A] font-mono">{{ p.peso.toFixed(2) }} lbs</td>
                 <td class="p-2.5 text-right font-extrabold text-[#17714A] font-mono">C$ {{ (p.peso * (item.unit_cost || 0)).toFixed(2) }}</td>
-                <td v-if="!readOnly" class="p-2.5 text-center">
+                <td v-if="!readOnly" class="p-1.5 text-center">
                   <button
                     type="button"
                     @click="eliminarPaquete(index)"
                     aria-label="Eliminar paquete"
-                    class="w-7 h-7 rounded-full border-0 bg-transparent text-[#9B2C1F] hover:bg-[#FDE9E3] inline-flex items-center justify-center cursor-pointer"
+                    class="w-11 h-11 rounded-full border-0 bg-transparent text-[#9B2C1F] hover:bg-[#FDE9E3] inline-flex items-center justify-center cursor-pointer"
                   >
-                    <X class="w-3.5 h-3.5" aria-hidden="true" />
+                    <X class="w-4 h-4" aria-hidden="true" />
                   </button>
                 </td>
               </tr>
@@ -152,6 +202,16 @@
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <div
+          v-if="!readOnly && paquetes.length === 0"
+          class="bg-[#FFF1E0] text-[#8A4B00] border border-[#F5D0A9] rounded-[16px] px-4 py-3 text-[12.5px] font-bold flex items-start gap-2.5"
+        >
+          <AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            Debes generar o agregar al menos un paquete para guardar en formato Paquete / Caja. Si no necesitas paquetes individuales, cierra esta ventana y usa el formato Granel (lbs).
+          </span>
         </div>
       </div>
 
@@ -198,7 +258,7 @@
           v-if="!readOnly"
           type="button"
           @click="confirmarYGuardar"
-          :disabled="!pesoCaja || pesoCaja <= 0"
+          :disabled="paquetes.length === 0 || !pesoCaja || pesoCaja <= 0"
           class="h-[46px] px-6 rounded-full border-0 bg-[#23235B] text-white font-bold text-[14px] cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
         >
           <Check class="w-4 h-4" aria-hidden="true" />
@@ -213,7 +273,7 @@
 import { ref, computed, watch, nextTick } from 'vue'
 import Dialog from 'primevue/dialog'
 import InputNumber from 'primevue/inputnumber'
-import { RefreshCw, Plus, Trash2, X, AlertTriangle, Check } from 'lucide-vue-next'
+import { RefreshCw, Plus, Trash2, X, AlertTriangle, Check, Layers } from 'lucide-vue-next'
 
 const props = defineProps({
   visible: {
@@ -233,8 +293,12 @@ const props = defineProps({
 const emit = defineEmits(['update:visible', 'save'])
 
 const pesoCaja = ref(null)
+const pesoCajaEditado = ref(false)
 const codigoLote = ref('')
 const paquetes = ref([])
+
+const loteCantidad = ref(null)
+const lotePesoUnitario = ref(null)
 
 const nuevoPaquetePeso = ref(null)
 const nuevaFechaVencimiento = ref('')
@@ -258,8 +322,12 @@ const cargarDatos = () => {
   if (!props.item) return
 
   pesoCaja.value = props.item.peso_caja ? Number(props.item.peso_caja) : (props.item.qty || null)
+  pesoCajaEditado.value = Boolean(props.item.peso_caja)
   codigoLote.value = props.item.codigo_lote || ''
   paquetes.value = props.item.paquetes_list ? [...props.item.paquetes_list] : []
+  loteCantidad.value = null
+  lotePesoUnitario.value = null
+  nuevoPaquetePeso.value = null
 
   if (!codigoLote.value) {
     generarLoteAuto()
@@ -287,6 +355,39 @@ const focusInput = () => {
   }
 }
 
+const buildFechaVencimientoIso = () => {
+  return nuevaFechaVencimiento.value ? new Date(nuevaFechaVencimiento.value).toISOString() : null
+}
+
+const syncPesoCajaIfUnedited = () => {
+  if (!pesoCajaEditado.value) {
+    pesoCaja.value = Number(totalPesoPaquetes.value.toFixed(2))
+  }
+}
+
+const generarLoteRapido = () => {
+  const count = Math.floor(Number(loteCantidad.value) || 0)
+  const peso = Number(Number(lotePesoUnitario.value || 0).toFixed(3))
+  if (count < 1 || !peso || peso <= 0) return
+
+  const fechaVenc = buildFechaVencimientoIso()
+  const baseIdx = paquetes.value.length
+
+  for (let i = 0; i < count; i++) {
+    const num = baseIdx + i + 1
+    paquetes.value.push({
+      id: crypto.randomUUID(),
+      sub_codigo: `PAQ-${String(num).padStart(3, '0')}`,
+      peso,
+      fecha_vencimiento: fechaVenc
+    })
+  }
+
+  syncPesoCajaIfUnedited()
+  loteCantidad.value = null
+  lotePesoUnitario.value = null
+}
+
 const agregarPaquete = () => {
   const w = Number(nuevoPaquetePeso.value)
   if (!w || w <= 0) return
@@ -298,9 +399,10 @@ const agregarPaquete = () => {
     id: crypto.randomUUID(),
     sub_codigo: subCode,
     peso: w,
-    fecha_vencimiento: nuevaFechaVencimiento.value ? new Date(nuevaFechaVencimiento.value).toISOString() : null
+    fecha_vencimiento: buildFechaVencimientoIso()
   })
 
+  syncPesoCajaIfUnedited()
   nuevoPaquetePeso.value = null
   nextTick(() => {
     focusInput()
@@ -313,6 +415,7 @@ const eliminarPaquete = (index) => {
   paquetes.value.forEach((p, idx) => {
     p.sub_codigo = `PAQ-${String(idx + 1).padStart(3, '0')}`
   })
+  syncPesoCajaIfUnedited()
 }
 
 const limpiarPaquetes = () => {
@@ -320,9 +423,9 @@ const limpiarPaquetes = () => {
 }
 
 const confirmarYGuardar = () => {
-  // El peso final que representa la cantidad de este ítem en la compra
-  // Si hay paquetes, usamos el total acumulado de paquetes o pesoCaja si no hay paquetes
-  const qtyFinal = totalPesoPaquetes.value > 0 ? totalPesoPaquetes.value : Number(pesoCaja.value || 0)
+  if (paquetes.value.length === 0 || !pesoCaja.value || pesoCaja.value <= 0) return
+
+  const qtyFinal = Number(totalPesoPaquetes.value.toFixed(3))
 
   emit('save', {
     peso_caja: Number(pesoCaja.value || 0),

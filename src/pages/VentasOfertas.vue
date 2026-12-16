@@ -1,9 +1,7 @@
 <template>
   <div class="max-w-7xl mx-auto">
-    <!-- Receipt Ticket (Hidden on screen, visible on print) -->
-    <div class="hidden print:block fixed inset-0 bg-white z-[9999] print-container">
-       <ReceiptTicket :order="printingOrder" :items="printingItems" :business="businessStore.settings" />
-    </div>
+    <!-- Ticket térmico (teletransportado a body para impresión limpia) -->
+    <ReceiptTicket :order="printingOrder" :items="printingItems" :business="activeBusiness" />
 
     <!-- Header GL Solutions · Noche y Menta -->
     <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
@@ -204,6 +202,8 @@
                 severity="info"
                 text
                 rounded
+                aria-label="Editar oferta"
+                class="w-11 h-11 min-w-[44px] min-h-[44px]"
                 @click="
                   (e) => {
                     e.preventDefault();
@@ -220,6 +220,8 @@
                 severity="secondary"
                 text
                 rounded
+                aria-label="Ver detalles"
+                class="w-11 h-11 min-w-[44px] min-h-[44px]"
                 @click="
                   (e) => {
                     e.preventDefault();
@@ -236,26 +238,30 @@
                 severity="help"
                 text
                 rounded
+                aria-label="Imprimir cotización o factura"
+                class="w-11 h-11 min-w-[44px] min-h-[44px]"
                 @click="
                   (e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    handlePrint(data, e);
+                    handlePrint(data, e, false);
                   }
                 "
                 v-tooltip.top="'Imprimir'"
               />
-               <Button
+              <Button
                 type="button"
                 icon="pi pi-receipt"
                 severity="info"
                 text
                 rounded
+                aria-label="Imprimir ticket"
+                class="w-11 h-11 min-w-[44px] min-h-[44px]"
                 @click="
                   (e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    handlePrintTicket(data, e);
+                    handlePrintTicket(data, e, false);
                   }
                 "
                 v-if="data.status === 'paid'"
@@ -263,15 +269,34 @@
               />
               <Button
                 type="button"
-                icon="pi pi-download"
-                severity="success"
+                icon="pi pi-image"
+                severity="secondary"
                 text
                 rounded
+                aria-label="Descargar imagen"
+                class="w-11 h-11 min-w-[44px] min-h-[44px] text-[#23235B]"
                 @click="
                   (e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    handleDownloadPDF(data, e);
+                    handleDownloadImage(data, e, false);
+                  }
+                "
+                v-tooltip.top="'Descargar Imagen'"
+              />
+              <Button
+                type="button"
+                icon="pi pi-download"
+                severity="success"
+                text
+                rounded
+                aria-label="Descargar PDF"
+                class="w-11 h-11 min-w-[44px] min-h-[44px]"
+                @click="
+                  (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleDownloadPDF(data, e, false);
                   }
                 "
                 v-tooltip.top="'Descargar PDF'"
@@ -430,7 +455,7 @@
           <!-- Resumen de Totales -->
           <SalesTotals 
             :totals="totals" 
-            :applyTax="applyTax" 
+            :applyTax="applyTax || totals.tax_total > 0" 
             :isGym="isGym"
           />
         </div>
@@ -478,14 +503,15 @@
               label="Imprimir"
               icon="pi pi-print"
               size="small"
+              aria-label="Imprimir cotización o factura"
               @click="
                 (e) => {
                   e.preventDefault();
-                  handlePrint(currentOrder, e);
+                  handlePrint(currentOrder, e, true);
                 }
               "
-              v-if="currentOrder?.id"
-              class="bg-blue-500 hover:bg-blue-600 border-0 !text-white"
+              v-if="currentOrder?.id || items.length > 0"
+              class="min-h-[44px] bg-blue-500 hover:bg-blue-600 border-0 !text-white"
               style="color: white !important"
             />
             <Button
@@ -493,14 +519,31 @@
               label="Ticket"
               icon="pi pi-receipt"
               size="small"
+              aria-label="Imprimir ticket térmico"
               @click="
                 (e) => {
                   e.preventDefault();
-                  handlePrintTicket(currentOrder, e);
+                  handlePrintTicket(currentOrder, e, true);
                 }
               "
               v-if="currentOrder?.id && currentOrder?.status === 'paid'"
-              class="bg-cyan-600 hover:bg-cyan-700 border-0 !text-white shadow-md mx-2"
+              class="min-h-[44px] bg-cyan-600 hover:bg-cyan-700 border-0 !text-white shadow-md mx-2"
+              style="color: white !important"
+            />
+            <Button
+              type="button"
+              label="Imagen"
+              icon="pi pi-image"
+              size="small"
+              aria-label="Descargar imagen de cotización o factura"
+              @click="
+                (e) => {
+                  e.preventDefault();
+                  handleDownloadImage(currentOrder, e, true);
+                }
+              "
+              v-if="currentOrder?.id || items.length > 0"
+              class="min-h-[44px] bg-[#23235B] hover:opacity-90 border-0 !text-white shadow-md"
               style="color: white !important"
             />
             <Button
@@ -508,14 +551,15 @@
               label="PDF"
               icon="pi pi-download"
               size="small"
+              aria-label="Descargar PDF"
               @click="
                 (e) => {
                   e.preventDefault();
-                  handleDownloadPDF(currentOrder, e);
+                  handleDownloadPDF(currentOrder, e, true);
                 }
               "
-              v-if="currentOrder?.id"
-              class="bg-blue-600 !text-white hover:bg-blue-700 border-0 shadow-md"
+              v-if="currentOrder?.id || items.length > 0"
+              class="min-h-[44px] bg-blue-600 !text-white hover:bg-blue-700 border-0 shadow-md"
               style="color: white !important"
             />
           </div>
@@ -546,6 +590,7 @@ import TableSkeleton from "../components/common/TableSkeleton.vue";
 import {
   listOffers,
   getOrderItems,
+  getProductsStockMap,
   createDraftOrder,
   upsertItems,
   deleteOrderItemsNotInList,
@@ -557,8 +602,10 @@ import { createCustomer } from "../services/clientes";
 import { formatCurrency, calculateOrderTotals } from "../utils/calculations";
 import { handleError, showSuccess, showWarning } from "../utils/errorHandler";
 import { useBusinessStore } from "../stores/businessStore";
+import { useCompanyStore } from "../stores/companyStore";
 import { printInvoice } from "../utils/printInvoice";
 import { downloadInvoicePDF } from "../utils/downloadPDF";
+import { downloadQuoteVoucherPNG } from "../utils/downloadImage";
 import { formatDateTime } from "../utils/dateUtils";
 
 import SalesCustomerForm from "../components/sales/SalesCustomerForm.vue";
@@ -585,9 +632,50 @@ import Select from "primevue/select";
 import { IVA_PORCENTAJE } from "../constants";
 
 const businessStore = useBusinessStore();
+const companyStore = useCompanyStore();
 const queryClient = useQueryClient();
 const confirm = useConfirm();
 const vTooltip = Tooltip;
+
+const isMotoTechCompany = computed(
+  () => companyStore.isMotoTech || localStorage.getItem("active_company_id") === "mototech"
+);
+
+const activeBusiness = computed(() => {
+  const isMT = isMotoTechCompany.value;
+  const company = companyStore.currentCompany || {};
+  const raw = businessStore.settings || {};
+  const isStaleCarniceriaDefault =
+    isMT &&
+    (raw.name === "Carnicería María Félix" ||
+      raw.email === "info@carniceriamariafelix.com" ||
+      raw.logo === "/logo.png");
+
+  const fallbackLogo = company.logo || (isMT ? "/mototech_logo.png" : "/logo.png");
+  const fallbackName = company.name || (isMT ? "JyG MotoTech" : "Carnicería María Félix");
+  const fallbackAddress = isMT ? "Managua, Nicaragua" : raw.address || "";
+
+  return {
+    ...raw,
+    name: (!isStaleCarniceriaDefault && raw.name) || fallbackName,
+    logo: (!isStaleCarniceriaDefault && raw.logo) || fallbackLogo,
+    address: (!isStaleCarniceriaDefault && raw.address) || fallbackAddress,
+    phone: raw.phone || "+505 0000-0000",
+    email: isStaleCarniceriaDefault ? "contacto@jygmototech.com" : raw.email || "",
+    ruc: isStaleCarniceriaDefault ? "" : raw.ruc || "",
+    website: isStaleCarniceriaDefault ? "" : raw.website || "",
+    currency: raw.currency || "C$",
+  };
+});
+
+const ensureBusinessSettings = async () => {
+  try {
+    await businessStore.fetchSettings();
+  } catch (_) {
+    // Usar respaldo seguro de activeBusiness
+  }
+  return activeBusiness.value;
+};
 
 // Opciones de métodos de pago
 const paymentMethodOptions = [
@@ -711,9 +799,30 @@ const printingItems = ref([]);
 
 const readOnly = computed(() => currentOrder.value?.status !== "draft");
 
-// Totales calculados incluyendo comisión POS (5.3%) si el método de pago es tarjeta
+// Totales calculados incluyendo IVA por ítem (si aplica) y comisión POS (5.3%) si el método de pago es tarjeta
 const posFeePercent = computed(() => (paymentMethod.value === "tarjeta" ? 5.3 : 0));
-const totals = computed(() => calculateOrderTotals(items.value, 0, posFeePercent.value));
+const totals = computed(() => {
+  const baseTotals = calculateOrderTotals(items.value, 0, posFeePercent.value);
+  const itemTaxTotal = (items.value || []).reduce((acc, item) => {
+    const qty = Number(item.qty) || 0;
+    const price = Number(item.unit_price) || 0;
+    const itemDiscount = Number(item.discount) || 0;
+    const base = Math.max(0, qty * price - itemDiscount);
+    const rate = Number(item.tax_rate) || 0;
+    return acc + (rate > 0 ? base * (rate / 100) : 0);
+  }, 0);
+  if (itemTaxTotal <= 0) {
+    return baseTotals;
+  }
+  const taxableBase = Math.max(0, baseTotals.subtotal - baseTotals.discount_total) + itemTaxTotal;
+  const posFeeTotal = taxableBase * ((posFeePercent.value || 0) / 100);
+  return {
+    ...baseTotals,
+    tax_total: Math.round(itemTaxTotal * 100) / 100,
+    pos_fee_total: Math.round(posFeeTotal * 100) / 100,
+    total: Math.round((taxableBase + posFeeTotal) * 100) / 100,
+  };
+});
 
 // Funciones
 const statusLabel = (s) =>
@@ -777,14 +886,50 @@ const openOffer = async (order) => {
     isGym.value = Boolean(order.is_gym);
 
     drawerVisible.value = true;
-    items.value = await getOrderItems(order.id);
+    const loadedItems = await getOrderItems(order.id);
+    if (
+      (order.apply_tax === undefined || order.apply_tax === null) &&
+      !applyTax.value &&
+      loadedItems.some((it) => Number(it.tax_rate || 0) > 0)
+    ) {
+      applyTax.value = true;
+    }
+    if (order.status === "draft" && loadedItems.length > 0) {
+      try {
+        const isMotoTech = localStorage.getItem("active_company_id") === "mototech";
+        const stockMap = await getProductsStockMap(loadedItems.map((i) => i.product_id));
+        items.value = loadedItems.map((it) => {
+          const p = stockMap.get(it.product_id);
+          if (!p || it.package_id) return it;
+          return {
+            ...it,
+            unidad_medida: p.unidad_medida || it.unidad_medida,
+            tipo_venta: p.tipo_venta || it.tipo_venta,
+            stock_actual: isMotoTech ? Number(p.stock ?? 0) : Number(p.stock_granel ?? p.stock ?? 0),
+          };
+        });
+      } catch (_) {
+        items.value = loadedItems;
+      }
+    } else {
+      items.value = loadedItems;
+    }
   } catch (err) {
     handleError(err);
   }
 };
 
+const getCustomerNameString = () => {
+  const rawName = customer.value?.name;
+  if (rawName && typeof rawName === "object") {
+    return String(rawName.name || "").trim();
+  }
+  return String(rawName || "").trim();
+};
+
 const saveOffer = async (options = { closeDrawerOnSuccess: true }) => {
-  if (!customer.value.name) {
+  const resolvedCustomerName = getCustomerNameString();
+  if (!resolvedCustomerName) {
     showWarning("Selecciona un cliente");
     return false;
   }
@@ -816,10 +961,10 @@ const saveOffer = async (options = { closeDrawerOnSuccess: true }) => {
   try {
     isSaving.value = true;
     
-    if (!customerId.value && customer.value.name) {
+    if (!customerId.value && resolvedCustomerName) {
       try {
         const newCust = await createCustomer({ 
-          name: customer.value.name, 
+          name: resolvedCustomerName, 
           phone: customer.value.phone, 
           email: customer.value.email 
         });
@@ -835,7 +980,7 @@ const saveOffer = async (options = { closeDrawerOnSuccess: true }) => {
     if (!orderId) {
       const created = await createDraftOrder();
       orderId = created.id;
-      currentOrder.value.id = orderId;
+      currentOrder.value = { ...created, ...currentOrder.value, id: orderId };
     }
 
     // Sincronizar ítems: eliminar de la BD los ítems que fueron removidos de la oferta
@@ -844,7 +989,7 @@ const saveOffer = async (options = { closeDrawerOnSuccess: true }) => {
 
     await upsertItems(items.value.map((i) => ({ ...i, order_id: orderId })));
 
-    const isMotoTech = localStorage.getItem('active_company_id') === 'mototech';
+    const isMotoTech = isMotoTechCompany.value;
 
     const patchPayload = {
       subtotal: Number(totals.value.subtotal) || 0,
@@ -852,11 +997,11 @@ const saveOffer = async (options = { closeDrawerOnSuccess: true }) => {
       tax_total: Number(totals.value.tax_total) || 0,
       total: Number(totals.value.total) || 0,
       customer_id: customerId.value && typeof customerId.value === 'string' && customerId.value.length > 10 ? customerId.value : null,
-      customer_name: customer.value.name?.trim() || 'Cliente General',
+      customer_name: resolvedCustomerName || 'Cliente General',
       customer_phone: customer.value.phone?.trim() || null,
       customer_email: customer.value.email?.trim() || null,
       payment_method: paymentMethod.value || null,
-      apply_tax: Boolean(applyTax.value),
+      apply_tax: Boolean(applyTax.value || totals.value.tax_total > 0),
       amount_received: Number(amountReceived.value) || 0,
       change_given: Number(changeGiven.value) || 0,
     };
@@ -888,9 +1033,13 @@ const saveOffer = async (options = { closeDrawerOnSuccess: true }) => {
     }
 
     currentOrder.value = {
+      ...currentOrder.value,
+      ...patchPayload,
       ...updated,
-      amount_received: amountReceived.value,
-      change_given: changeGiven.value,
+      pos_fee: Number(totals.value.pos_fee_total) || 0,
+      pos_fee_total: Number(totals.value.pos_fee_total) || 0,
+      amount_received: Number(amountReceived.value) || 0,
+      change_given: Number(changeGiven.value) || 0,
     };
     showSuccess("Oferta guardada correctamente");
     await queryClient.invalidateQueries({ queryKey: ["sales-offers"] });
@@ -925,21 +1074,27 @@ const executeFinalizeOrder = async () => {
     const saved = await saveOffer({ closeDrawerOnSuccess: false });
     if (!saved) return;
 
-    await finalizeOrder(currentOrder.value.id);
+    const finalized = await finalizeOrder(currentOrder.value.id);
+    const finalizedOrder = {
+      ...currentOrder.value,
+      ...(finalized && typeof finalized === "object" ? finalized : {}),
+      status: "paid",
+      amount_received: Number(amountReceived.value) || 0,
+      change_given: Number(changeGiven.value) || 0,
+    };
+    currentOrder.value = finalizedOrder;
+
     showSuccess("Venta facturada exitosamente");
     cashDialogVisible.value = false;
     drawerVisible.value = false;
     queryClient.invalidateQueries({ queryKey: ["sales-offers"] });
     queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
     queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
+    queryClient.invalidateQueries({ queryKey: ["productos"] });
+    queryClient.invalidateQueries({ queryKey: ["inventario-resumen"] });
 
-    // Ofrecer impresión automática del ticket con vuelto
-    handlePrintTicket({
-      ...currentOrder.value,
-      status: 'paid',
-      amount_received: amountReceived.value,
-      change_given: changeGiven.value,
-    });
+    // Ofrecer impresión automática del ticket con vuelto e invoice_number recién asignado
+    await handlePrintTicket(finalizedOrder, null, false, items.value);
   } catch (err) {
     if (err?.message && err.message.includes('INSUFFICIENT_STOCK')) {
       const matches = err.message.match(/for product ([a-f0-9-]+) \(need (\d+(\.\d+)?), have (-?\d+(\.\d+)?)\)/);
@@ -949,12 +1104,12 @@ const executeFinalizeOrder = async () => {
         const have = parseFloat(matches[4]);
         const productItem = items.value.find((i) => i.product_id === productId);
         const productName = productItem ? productItem.product_name : 'Producto desconocido';
-        showWarning(`Stock insuficiente para "${productName}" (necesitas ${needed}, tienes ${have}). Ejecuta allow_negative_stock_sales.sql en Supabase para permitir ventas con stock en 0.`);
+        showWarning(`Stock insuficiente para "${productName}" (necesitas ${needed}, tienes ${have}). Ejecuta prevent_product_duplicates_and_fix_stock.sql en Supabase para permitir ventas con stock en 0.`);
       } else {
-        showWarning('No tienes suficiente stock para realizar esta venta en la base de datos.');
+        showWarning('La base de datos todavía bloquea ventas sin stock. Ejecuta prevent_product_duplicates_and_fix_stock.sql en Supabase.');
       }
     } else if (err?.code === '23514' || /productos_stock/i.test(err?.message || '')) {
-      showWarning('La base de datos todavía bloquea el stock negativo. Ejecuta el script allow_negative_stock_sales.sql actualizado en Supabase.');
+      showWarning('La base de datos todavía bloquea el stock negativo. Ejecuta el script prevent_product_duplicates_and_fix_stock.sql en Supabase.');
     } else {
       handleError(err, 'No se pudo finalizar la factura');
     }
@@ -1011,10 +1166,17 @@ const handleFacturar = async () => {
     return;
   }
 
+  const hasNegativeProjection = items.value.some(
+    (i) => !i.package_id && i.stock_actual !== undefined && i.stock_actual !== null && (Number(i.stock_actual) - Number(i.qty || 0)) < 0
+  );
+  const negativeNote = hasNegativeProjection
+    ? " Algunos productos quedarán en stock negativo temporal hasta que registres la compra."
+    : "";
+
   // Si el método es CRÉDITO (Pendiente de pago)
   if (paymentMethod.value === "credito") {
     confirm.require({
-      message: "¿Facturar esta venta al CRÉDITO (Pendiente de Pago)? Se descontará del inventario.",
+      message: `¿Facturar esta venta al CRÉDITO (Pendiente de Pago)? Se descontará del inventario.${negativeNote}`,
       header: "Confirmar Venta al Crédito",
       icon: "pi pi-clock",
       acceptLabel: "Sí, facturar crédito",
@@ -1029,7 +1191,7 @@ const handleFacturar = async () => {
 
   // Si no es efectivo ni crédito (tarjeta, transferencia, etc.), confirmar directamente
   confirm.require({
-    message: "¿Convertir esta oferta en factura? Se descontará del stock.",
+    message: `¿Convertir esta oferta en factura? Se descontará del stock.${negativeNote}`,
     header: "Confirmar Facturación",
     icon: "pi pi-exclamation-triangle",
     acceptLabel: "Sí, facturar",
@@ -1066,19 +1228,159 @@ const handleCancelar = async () => {
   });
 };
 
-const handlePrintTicket = async (order, event) => {
+const normalizeItemsSnapshot = (rawItems = []) =>
+  (rawItems || []).map((it) => {
+    const qty = Number(it.qty) || 0;
+    const unitPrice = Number(it.unit_price) || 0;
+    const discount = Number(it.discount) || 0;
+    const taxRate = Number(it.tax_rate) || 0;
+    const base = Math.max(0, qty * unitPrice - discount);
+    const computedLine = Math.round((base + base * (taxRate / 100)) * 100) / 100;
+    const rawLine = Number(it.line_total);
+    return {
+      ...it,
+      product_name: it.product_name || "Producto",
+      qty,
+      unit_price: unitPrice,
+      discount,
+      tax_rate: taxRate,
+      line_total: Number.isFinite(rawLine) && rawLine > 0 ? rawLine : computedLine,
+    };
+  });
+
+const hydrateOrderSnapshot = (baseOrder = {}, normalizedItems = []) => {
+  const itemsSubtotal = normalizedItems.reduce((acc, it) => {
+    const base = Math.max(0, (Number(it.qty) || 0) * (Number(it.unit_price) || 0) - (Number(it.discount) || 0));
+    return acc + base;
+  }, 0);
+  const itemsTax = normalizedItems.reduce((acc, it) => {
+    const base = Math.max(0, (Number(it.qty) || 0) * (Number(it.unit_price) || 0) - (Number(it.discount) || 0));
+    return acc + (Number(it.tax_rate) > 0 ? base * (Number(it.tax_rate) / 100) : 0);
+  }, 0);
+
+  const rawSubtotal = Number(baseOrder.subtotal);
+  const subtotal = Number.isFinite(rawSubtotal) && rawSubtotal > 0
+    ? rawSubtotal
+    : Math.round(itemsSubtotal * 100) / 100;
+
+  const discountPercent = Number(baseOrder.discount_percent || 0) || 0;
+  let discountTotal = Number(baseOrder.discount_total ?? baseOrder.discount ?? 0) || 0;
+  if (discountTotal <= 0 && discountPercent > 0 && subtotal > 0) {
+    discountTotal = Math.round(subtotal * (discountPercent / 100) * 100) / 100;
+  }
+
+  const rawTax = baseOrder.tax_total ?? baseOrder.tax;
+  const taxTotal = rawTax !== undefined && rawTax !== null && Number.isFinite(Number(rawTax)) && Number(rawTax) > 0
+    ? Number(rawTax)
+    : Math.round(itemsTax * 100) / 100;
+
+  const baseAfterDiscountAndTax = Math.max(0, subtotal - discountTotal) + taxTotal;
+  const rawOrderTotal = Number(baseOrder.total || 0);
+  const isTarjeta = String(baseOrder.payment_method || "").toLowerCase() === "tarjeta";
+
+  let posFee = Number(baseOrder.pos_fee ?? baseOrder.pos_fee_total ?? 0) || 0;
+  if (posFee <= 0 && isTarjeta) {
+    if (rawOrderTotal > baseAfterDiscountAndTax + 0.01) {
+      posFee = Math.round((rawOrderTotal - baseAfterDiscountAndTax) * 100) / 100;
+    } else if (rawOrderTotal <= 0 && baseAfterDiscountAndTax > 0) {
+      posFee = Math.round(baseAfterDiscountAndTax * 0.053 * 100) / 100;
+    }
+  }
+
+  const total = rawOrderTotal > 0
+    ? rawOrderTotal
+    : Math.round((baseAfterDiscountAndTax + posFee) * 100) / 100;
+
+  return {
+    ...baseOrder,
+    status: baseOrder.status || "draft",
+    invoice_number: baseOrder.invoice_number ?? null,
+    number: baseOrder.number ?? null,
+    customer_name: String(baseOrder.customer_name || "").trim() || "Cliente General",
+    customer_phone: baseOrder.customer_phone || "",
+    customer_email: baseOrder.customer_email || "",
+    payment_method: baseOrder.payment_method || null,
+    apply_tax: baseOrder.apply_tax !== undefined && baseOrder.apply_tax !== null
+      ? Boolean(baseOrder.apply_tax)
+      : taxTotal > 0,
+    is_gym: Boolean(baseOrder.is_gym),
+    subtotal,
+    discount_total: discountTotal,
+    discount: discountTotal,
+    discount_percent: discountPercent,
+    tax_total: taxTotal,
+    pos_fee: posFee,
+    pos_fee_total: posFee,
+    total,
+    amount_received: Number(baseOrder.amount_received || 0) || 0,
+    change_given: Number(baseOrder.change_given || 0) || 0,
+    notes: baseOrder.notes || "",
+  };
+};
+
+const resolveOrderDocumentData = async (order, fromDrawer = false, preloadedItems = null) => {
+  const business = await ensureBusinessSettings();
+  const base = order || currentOrder.value || {};
+
+  const isEditableDrawer = Boolean(fromDrawer && drawerVisible.value && !readOnly.value);
+
+  let rawItems = Array.isArray(preloadedItems) ? preloadedItems : null;
+  if (!rawItems) {
+    if (isEditableDrawer) {
+      rawItems = items.value;
+    } else if (fromDrawer && drawerVisible.value) {
+      rawItems = items.value.length > 0 ? items.value : (base.id ? await getOrderItems(base.id) : []);
+    } else {
+      rawItems = base.id ? await getOrderItems(base.id) : [];
+    }
+  }
+
+  const itemsSnapshot = normalizeItemsSnapshot(rawItems);
+
+  if (isEditableDrawer) {
+    const liveCustomerName = getCustomerNameString() || base.customer_name || "Cliente General";
+    const orderSnapshot = {
+      ...(currentOrder.value || {}),
+      ...base,
+      status: currentOrder.value?.status || base.status || "draft",
+      invoice_number: currentOrder.value?.invoice_number ?? base.invoice_number ?? null,
+      number: currentOrder.value?.number ?? base.number ?? null,
+      created_at: currentOrder.value?.created_at || base.created_at || new Date().toISOString(),
+      customer_id: customerId.value ?? currentOrder.value?.customer_id ?? base.customer_id ?? null,
+      customer_name: liveCustomerName,
+      customer_phone: String(customer.value?.phone || "").trim(),
+      customer_email: String(customer.value?.email || "").trim(),
+      payment_method: paymentMethod.value || null,
+      apply_tax: Boolean(applyTax.value || totals.value.tax_total > 0),
+      is_gym: Boolean(isGym.value),
+      subtotal: Number(totals.value.subtotal) || 0,
+      discount_total: Number(totals.value.discount_total) || 0,
+      discount: Number(totals.value.discount_total) || 0,
+      discount_percent: Number(totals.value.discount_percent) || 0,
+      tax_total: Number(totals.value.tax_total) || 0,
+      pos_fee: Number(totals.value.pos_fee_total) || 0,
+      pos_fee_total: Number(totals.value.pos_fee_total) || 0,
+      total: Number(totals.value.total) || 0,
+      amount_received: Number(amountReceived.value) || 0,
+      change_given: Number(changeGiven.value) || 0,
+      notes: currentOrder.value?.notes || base.notes || "",
+    };
+    return { orderSnapshot, itemsSnapshot, business };
+  }
+
+  const orderSnapshot = hydrateOrderSnapshot(base, itemsSnapshot);
+  return { orderSnapshot, itemsSnapshot, business };
+};
+
+const handlePrintTicket = async (order, event, fromDrawer = false, preloadedItems = null) => {
   if (event) {
     event.preventDefault();
     event.stopPropagation();
   }
   try {
-    printingOrder.value = order;
-    
-    // Si estamos editando y tenemos items en memoria (caso oferta nueva no guardada), usarlos?
-    // Por simplicidad, asumimos que se imprime lo guardado o lo que trae la orden.
-    // Para ofertas/facturas, obtenemos items de BD.
-    const its = await getOrderItems(order.id);
-    printingItems.value = its;
+    const { orderSnapshot, itemsSnapshot } = await resolveOrderDocumentData(order, fromDrawer, preloadedItems);
+    printingOrder.value = orderSnapshot;
+    printingItems.value = itemsSnapshot;
 
     await nextTick();
     window.print();
@@ -1088,30 +1390,64 @@ const handlePrintTicket = async (order, event) => {
   }
 };
 
-const handlePrint = async (order, event) => {
+const handlePrint = async (order, event, fromDrawer = false) => {
   if (event) {
     event.preventDefault();
     event.stopPropagation();
   }
   try {
-    const its = await getOrderItems(order.id);
-    await printInvoice({ order, items: its, business: businessStore.settings });
+    const { orderSnapshot, itemsSnapshot, business } = await resolveOrderDocumentData(order, fromDrawer);
+    if (itemsSnapshot.length === 0) {
+      showWarning("Agrega productos antes de imprimir.");
+      return;
+    }
+    await printInvoice({ order: orderSnapshot, items: itemsSnapshot, business });
   } catch (err) {
     handleError(err);
   }
 };
 
-const handleDownloadPDF = async (order, event) => {
+const handleDownloadPDF = async (order, event, fromDrawer = false) => {
   if (event) {
     event.preventDefault();
     event.stopPropagation();
   }
   try {
-    const its = await getOrderItems(order.id);
-    await downloadInvoicePDF({ order, items: its, business: businessStore.settings });
+    const { orderSnapshot, itemsSnapshot, business } = await resolveOrderDocumentData(order, fromDrawer);
+    if (itemsSnapshot.length === 0) {
+      showWarning("Agrega productos antes de descargar el PDF.");
+      return;
+    }
+    await downloadInvoicePDF({ order: orderSnapshot, items: itemsSnapshot, business });
     showSuccess("PDF descargado correctamente");
   } catch (err) {
     handleError(err);
+  }
+};
+
+const handleDownloadImage = async (order, event, fromDrawer = false) => {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  let startedDownload = false;
+  try {
+    const { orderSnapshot, itemsSnapshot, business } = await resolveOrderDocumentData(order, fromDrawer);
+    if (itemsSnapshot.length === 0) {
+      showWarning("Agrega productos antes de descargar la imagen.");
+      return;
+    }
+    startedDownload = true;
+    await downloadQuoteVoucherPNG({
+      order: orderSnapshot,
+      items: itemsSnapshot,
+      business,
+      isMotoTech: isMotoTechCompany.value,
+    });
+  } catch (err) {
+    if (!startedDownload) {
+      handleError(err);
+    }
   }
 };
 </script>

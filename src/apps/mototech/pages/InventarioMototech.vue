@@ -80,7 +80,7 @@
           <span class="text-[13px] font-semibold text-[#54587A]">Stock total</span>
           <span v-if="resumenState.isInitialLoading.value" class="gl-sk h-8 w-20 my-0.5"></span>
           <span v-else class="text-[24px] sm:text-[26px] font-extrabold tracking-[-0.03em] text-[#14153A] gl-fade-in">
-            {{ Number(metricas.stockTotal || 0).toLocaleString('es-NI', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) }} <span class="text-[13px] font-semibold text-[#54587A]">und</span>
+            {{ formatStock(metricas.stockTotal) }} <span class="text-[13px] font-semibold text-[#54587A]">und</span>
           </span>
         </div>
 
@@ -184,7 +184,7 @@
                   </div>
                   <div class="flex items-center gap-2.5 mt-2">
                     <span class="text-[12px] font-bold shrink-0" :style="{ color: getStockVisual(prod.stock).ink }">
-                      {{ prod.stock || 0 }} {{ prod.unidad_medida || 'und' }} · {{ getStockVisual(prod.stock).label }}
+                      {{ formatStock(prod.stock) }} {{ prod.unidad_medida || 'und' }} · {{ getStockVisual(prod.stock).label }}
                     </span>
                     <div class="flex-1 h-[7px] rounded bg-[#E4E7F2] overflow-hidden">
                       <div class="h-full rounded" :style="{ width: getStockVisual(prod.stock).pct, background: getStockVisual(prod.stock).bar }"></div>
@@ -279,8 +279,11 @@
               <Column field="stock" header="Existencias" sortable>
                 <template #body="{ data }">
                   <div class="flex items-center gap-2">
-                    <span class="font-extrabold text-[13.5px] text-[#14153A] whitespace-nowrap">
-                      {{ data.stock || 0 }} <span class="text-[11px] font-semibold text-[#54587A]">{{ data.unidad_medida || 'und' }}</span>
+                    <span
+                      class="font-extrabold text-[13.5px] whitespace-nowrap"
+                      :class="Number(data.stock || 0) <= 0 ? 'text-[#9B2C1F]' : 'text-[#14153A]'"
+                    >
+                      {{ formatStock(data.stock) }} <span class="text-[11px] font-semibold text-[#54587A]">{{ data.unidad_medida || 'und' }}</span>
                     </span>
                     <div class="w-14 h-2 rounded bg-[#E4E7F2] overflow-hidden shrink-0 hidden xl:block">
                       <div class="h-full rounded" :style="{ width: getStockVisual(data.stock).pct, background: getStockVisual(data.stock).bar }"></div>
@@ -311,7 +314,7 @@
               <Column header="Estado">
                 <template #body="{ data }">
                   <span
-                    class="px-2.5 py-1 rounded-full text-[11.5px] font-extrabold whitespace-nowrap"
+                    class="inline-block px-2.5 py-1 rounded-full text-[11.5px] font-extrabold leading-tight"
                     :style="{ background: getStockVisual(data.stock).tint, color: getStockVisual(data.stock).ink }"
                   >
                     {{ getStockVisual(data.stock).label }}
@@ -428,20 +431,33 @@
         <div class="bg-[#F3F5FA] border border-[#E1E4F0] rounded-[16px] p-3.5 flex flex-col gap-1">
           <span class="text-[12px] font-bold text-[#54587A]">Producto</span>
           <span class="text-[16px] font-extrabold text-[#14153A]">{{ modalEntrada.producto.nombre }}</span>
-          <span class="text-[12px] text-[#54587A]">
-            Stock actual: <strong>{{ modalEntrada.producto.stock || 0 }} {{ modalEntrada.producto.unidad_medida || 'und' }}</strong>
+          <span class="text-[12px]" :class="Number(modalEntrada.producto.stock || 0) < 0 ? 'text-[#9B2C1F] font-bold' : 'text-[#54587A]'">
+            Stock actual: <strong>{{ formatStock(modalEntrada.producto.stock) }} {{ modalEntrada.producto.unidad_medida || 'und' }}</strong>
           </span>
         </div>
 
+        <div v-if="Number(modalEntrada.producto.stock || 0) < 0" class="bg-[#FFF1E0] text-[#8A4B00] rounded-[14px] px-3.5 py-2.5 text-[12px] font-semibold">
+          Este producto tiene saldo negativo por ventas previas; el ingreso compensará primero ese saldo.
+        </div>
+
         <div class="flex flex-col gap-2">
-          <label for="cantidad_entrada" class="text-[14px] font-bold text-[#14153A]">Cantidad a ingresar</label>
-          <InputNumber id="cantidad_entrada" v-model="modalEntrada.cantidad" :min="1" autoFocus fluid />
+          <label for="cantidad_entrada" class="text-[14px] font-bold text-[#14153A]">Cantidad a ingresar ({{ modalEntrada.producto.unidad_medida || 'und' }})</label>
+          <InputNumber
+            id="cantidad_entrada"
+            v-model="modalEntrada.cantidad"
+            :min="0.001"
+            :minFractionDigits="0"
+            :maxFractionDigits="3"
+            :step="isFractionalUnit(modalEntrada.producto) ? 0.5 : 1"
+            autoFocus
+            fluid
+          />
         </div>
 
         <div class="bg-[#E3F6EC] text-[#17714A] rounded-[16px] px-4 py-3 flex items-center justify-between text-[13px] font-bold">
           <span>Nuevo stock estimado</span>
           <span class="text-[16px] font-extrabold">
-            {{ (Number(modalEntrada.producto.stock || 0) + Number(modalEntrada.cantidad || 0)).toLocaleString('es-NI', { maximumFractionDigits: 2 }) }} {{ modalEntrada.producto.unidad_medida || 'und' }}
+            {{ formatStock(Number(modalEntrada.producto.stock || 0) + Number(modalEntrada.cantidad || 0)) }} {{ modalEntrada.producto.unidad_medida || 'und' }}
           </span>
         </div>
       </div>
@@ -509,9 +525,17 @@ const switchToHistorial = () => {
   activeTab.value = '1'
   fetchHistorial()
 }
+const formatStock = (val) =>
+  Number(val || 0).toLocaleString('es-NI', { minimumFractionDigits: 0, maximumFractionDigits: 3 })
+
+const isFractionalUnit = (prod) => {
+  const unit = (prod?.unidad_medida || '').toLowerCase()
+  return ['PESO', 'PAQUETE'].includes(prod?.tipo_venta) || ['lbs', 'kg', 'g', 'gr', 'oz', 'l', 'lt', 'ml', 'm', 'mt'].includes(unit)
+}
+
 const getStockVisual = (stock) => {
   const n = Number(stock || 0)
-  if (n < 0) return { label: 'Stock negativo', pct: '0%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
+  if (n < 0) return { label: 'Stock negativo (pendiente compra)', pct: '0%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
   if (n === 0) return { label: 'Agotado', pct: '0%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
   if (n < 3) return { label: 'Crítico', pct: '15%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
   if (n <= 6) return { label: 'Stock bajo', pct: '35%', bar: '#C2700C', tint: '#FFF1E0', ink: '#8A4B00' }
@@ -1007,19 +1031,19 @@ const guardarEntradaStock = async () => {
     const id = modalEntrada.value.producto.id
     const prod = modalEntrada.value.producto
     
-    // Al agregar stock manual: si es mototech incrementamos stock general, si es carnicería stock_granel
     const cantidad = Number(modalEntrada.value.cantidad)
     const updateData = { ...prod }
 
     if (companyStore.isMotoTech) {
-      updateData.stock = Number(prod.stock || 0) + cantidad
+      updateData.stock = Math.round((Number(prod.stock || 0) + cantidad) * 1000) / 1000
     } else {
-      updateData.stock_granel = Number(prod.stock_granel || 0) + cantidad
+      delete updateData.stock
+      updateData.stock_granel = Math.round((Number(prod.stock_granel || 0) + cantidad) * 1000) / 1000
     }
     
     await updateProducto(id, updateData)
     
-    showSuccess(`Se agregaron ${modalEntrada.value.cantidad} unidades a ${modalEntrada.value.producto.nombre}`)
+    showSuccess(`Se agregaron ${formatStock(cantidad)} ${prod.unidad_medida || 'unidades'} a ${prod.nombre}`)
     modalEntrada.value.visible = false
     fetchProductos()
     cargarMetricasYCategorias()

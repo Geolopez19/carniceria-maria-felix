@@ -238,13 +238,27 @@ export async function cancelarApartado(apartadoId, motivo = 'Cancelación / Devo
   if (fetchErr) throw fetchErr
 
   // 2. Si el apartado estaba en 'entregado', cancelar la venta asociada en sales_orders si existe
-  if (apt.status === 'entregado' && apt.codigo_apartado) {
+  if (apt.status === 'entregado') {
     try {
-      await supabase
+      let cancelledByApartadoId = false
+      const { data: cancelledRows, error: byIdErr } = await supabase
         .from('sales_orders')
         .update({ status: 'cancelled' })
-        .ilike('customer_name', `%${apt.codigo_apartado}%`)
+        .eq('apartado_id', apartadoId)
         .eq('status', 'paid')
+        .select('id')
+
+      if (!byIdErr && cancelledRows?.length > 0) {
+        cancelledByApartadoId = true
+      }
+
+      if (!cancelledByApartadoId && apt.codigo_apartado) {
+        await supabase
+          .from('sales_orders')
+          .update({ status: 'cancelled' })
+          .ilike('customer_name', `%${apt.codigo_apartado}%`)
+          .eq('status', 'paid')
+      }
     } catch (soErr) {
       console.warn('Advertencia al cancelar venta asociada en sales_orders:', soErr)
     }
@@ -323,21 +337,41 @@ export async function marcarEntregado(apartadoId) {
 
     const nextInvoiceNumber = Number(lastInvRow?.invoice_number || 0) + 1
 
-    const { data: saleOrder, error: saleErr } = await supabase
+    const salePayload = {
+      invoice_number: nextInvoiceNumber,
+      customer_id: apt.customer_id || null,
+      customer_name: `${apt.customer_name} (Apartado ${apt.codigo_apartado || 'AP'})`,
+      status: 'paid',
+      subtotal: Number(apt.total || 0),
+      discount: 0,
+      tax: 0,
+      total: Number(apt.total || 0),
+      paid_at: new Date().toISOString(),
+      apartado_id: apt.id,
+      notes: `Venta generada por entrega de apartado ${apt.codigo_apartado || apt.id}`
+    }
+
+    let { data: saleOrder, error: saleErr } = await supabase
       .from('sales_orders')
-      .insert({
-        invoice_number: nextInvoiceNumber,
-        customer_id: apt.customer_id || null,
-        customer_name: `${apt.customer_name} (Apartado ${apt.codigo_apartado || 'AP'})`,
-        status: 'paid',
-        subtotal: Number(apt.total || 0),
-        discount: 0,
-        tax: 0,
-        total: Number(apt.total || 0),
-        paid_at: new Date().toISOString()
-      })
+      .insert(salePayload)
       .select()
       .single()
+
+    // Fallback resiliente si apartado_id (o notes) aún no existen en mototech.sales_orders
+    if (saleErr && (saleErr.code === 'PGRST204' || saleErr.code === '42703')) {
+      const msg = `${saleErr.message || ''} ${saleErr.details || ''} ${saleErr.hint || ''}`
+      const fallbackPayload = { ...salePayload }
+      if (/apartado_id/i.test(msg)) delete fallbackPayload.apartado_id
+      if (/notes/i.test(msg)) delete fallbackPayload.notes
+      if (Object.keys(fallbackPayload).length === Object.keys(salePayload).length) {
+        delete fallbackPayload.apartado_id
+      }
+      ;({ data: saleOrder, error: saleErr } = await supabase
+        .from('sales_orders')
+        .insert(fallbackPayload)
+        .select()
+        .single())
+    }
 
     if (!saleErr && saleOrder && apt.items?.length > 0) {
       const orderItems = apt.items.map(item => ({

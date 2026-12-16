@@ -73,6 +73,11 @@ const routes = [
         component: () => import('../pages/Reportes.vue')
       },
       {
+        path: 'cierre-caja',
+        name: 'CierreCaja',
+        component: () => import('../pages/CierreCaja.vue')
+      },
+      {
         path: 'usuarios',
         name: 'Usuarios',
         component: () => import('../pages/Usuarios.vue')

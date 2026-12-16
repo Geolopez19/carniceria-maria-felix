@@ -93,7 +93,7 @@
             role="tab"
             :aria-selected="statusFilter === opt.value"
             @click="statusFilter = opt.value"
-            class="h-[40px] px-4 rounded-full border-0 text-[13px] font-bold cursor-pointer transition-colors"
+            class="h-[44px] min-h-[44px] px-4 rounded-full border-0 text-[13px] font-bold cursor-pointer transition-colors"
             :class="statusFilter === opt.value ? 'bg-[#23235B] text-white' : 'bg-[#F3F5FA] text-[#43476B] hover:text-[#14153A]'"
           >
             {{ opt.label }}
@@ -114,7 +114,7 @@
             type="button"
             @click="searchQuery = ''"
             aria-label="Limpiar búsqueda"
-            class="border-0 bg-transparent p-0 text-[#54587A] hover:text-[#14153A] cursor-pointer flex items-center"
+            class="border-0 bg-transparent w-11 h-11 min-w-[44px] min-h-[44px] -mr-2 rounded-full text-[#54587A] hover:text-[#14153A] cursor-pointer flex items-center justify-center shrink-0"
           >
             <X class="w-4 h-4" aria-hidden="true" />
           </button>
@@ -236,7 +236,7 @@
               </template>
             </Column>
 
-            <Column header="Acciones" headerClass="text-center" bodyClass="text-center" style="width: 110px">
+            <Column header="Acciones" headerClass="text-center" bodyClass="text-center" style="width: 120px">
               <template #body="{ data }">
                 <div class="flex justify-center gap-1">
                   <button
@@ -244,7 +244,7 @@
                     @click.stop="openPurchase(data)"
                     :aria-label="data.status === 'draft' ? 'Editar compra' : 'Ver compra'"
                     :title="data.status === 'draft' ? 'Editar borrador' : 'Ver detalle'"
-                    class="w-9 h-9 rounded-full border-0 bg-transparent hover:bg-[#E8EAF8] text-[#23235B] flex items-center justify-center cursor-pointer"
+                    class="w-11 h-11 rounded-full border-0 bg-transparent hover:bg-[#E8EAF8] text-[#23235B] flex items-center justify-center cursor-pointer"
                   >
                     <Pencil v-if="data.status === 'draft'" class="w-4 h-4" aria-hidden="true" />
                     <Eye v-else class="w-4 h-4" aria-hidden="true" />
@@ -254,7 +254,7 @@
                     @click.stop="handlePrint(data)"
                     aria-label="Imprimir compra"
                     title="Imprimir comprobante"
-                    class="w-9 h-9 rounded-full border-0 bg-transparent hover:bg-[#F3F5FA] text-[#43476B] flex items-center justify-center cursor-pointer"
+                    class="w-11 h-11 rounded-full border-0 bg-transparent hover:bg-[#F3F5FA] text-[#43476B] flex items-center justify-center cursor-pointer"
                   >
                     <Printer class="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -382,7 +382,11 @@
             </section>
 
             <div class="lg:col-span-5">
-              <PurchaseTotals :totals="totals" />
+              <PurchaseTotals
+                :totals="totals"
+                v-model:paidFromCash="paidFromCash"
+                :readOnly="readOnly"
+              />
             </div>
           </div>
         </div>
@@ -487,6 +491,7 @@ import { formatCurrency, calculatePurchaseTotals } from '../utils/calculations'
 import { handleError, showSuccess, showWarning } from '../utils/errorHandler'
 import { useConfirm } from 'primevue/useconfirm'
 import { useBusinessStore } from '../stores/businessStore'
+import { useCompanyStore } from '../stores/companyStore'
 import { printPurchase } from '../utils/printPurchase'
 
 import DataTable from 'primevue/datatable'
@@ -589,6 +594,7 @@ const filteredPurchases = computed(() => {
 })
 
 const businessStore = useBusinessStore()
+const companyStore = useCompanyStore()
 // Estados del detalle
 const drawerVisible = ref(false)
 const currentPurchase = ref(null)
@@ -598,6 +604,7 @@ const supplierId = ref(null)
 const supplierInvoiceNumber = ref('')
 const purchaseDate = ref(new Date())
 const notes = ref('')
+const paidFromCash = ref(false)
 const isSaving = ref(false)
 
 const readOnly = computed(() => currentPurchase.value?.status !== 'draft')
@@ -645,6 +652,7 @@ const createPurchase = () => {
   supplierInvoiceNumber.value = ''
   purchaseDate.value = new Date()
   notes.value = ''
+  paidFromCash.value = false
   drawerVisible.value = true
 }
 
@@ -660,6 +668,7 @@ const openPurchase = async (p) => {
     supplierInvoiceNumber.value = p.supplier_invoice_number || ''
     purchaseDate.value = p.completed_at ? new Date(p.completed_at) : (p.created_at ? new Date(p.created_at) : new Date())
     notes.value = p.notes || ''
+    paidFromCash.value = Boolean(p.paid_from_cash)
     drawerVisible.value = true
     
     // Cargar items
@@ -689,7 +698,7 @@ const savePurchase = async (options = {}) => {
       currentPurchase.value = created
     }
     
-    await upsertPurchaseItems(items.value.map(i => ({ ...i, purchase_id: purchaseId })))
+    await upsertPurchaseItems(items.value.map(i => ({ ...i, purchase_id: purchaseId })), purchaseId)
     
     const updated = await patchPurchase(purchaseId, {
       total: totals.value.total,
@@ -699,7 +708,9 @@ const savePurchase = async (options = {}) => {
       supplier_email: supplier.value.email,
       supplier_invoice_number: supplierInvoiceNumber.value?.trim() || null,
       created_at: customDateIso,
-      notes: notes.value
+      notes: notes.value,
+      paid_from_cash: Boolean(paidFromCash.value),
+      payment_method: paidFromCash.value ? 'efectivo' : (currentPurchase.value?.payment_method === 'efectivo' ? 'transferencia' : (currentPurchase.value?.payment_method || 'transferencia'))
     })
     
     currentPurchase.value = updated
@@ -720,6 +731,20 @@ const savePurchase = async (options = {}) => {
 
 const confirmFinalize = () => {
   if (isSaving.value) return
+
+  if (companyStore.isCarniceria) {
+    const invalidPkgItems = items.value.filter(
+      (i) => i.tipo_ingreso === 'paquete' && (!Array.isArray(i.paquetes_list) || i.paquetes_list.length === 0)
+    )
+    if (invalidPkgItems.length > 0) {
+      const names = invalidPkgItems.slice(0, 3).map((i) => i.product_name).join(', ')
+      const extra = invalidPkgItems.length > 3 ? ` y ${invalidPkgItems.length - 3} más` : ''
+      showWarning(
+        `Define los paquetes o cambia el formato a Granel (lbs) antes de finalizar en: ${names}${extra}.`
+      )
+      return
+    }
+  }
 
   confirm.require({
     message: '¿Deseas completar la compra? Esto actualizará el stock de los productos.',
@@ -744,6 +769,7 @@ const confirmFinalize = () => {
         queryClient.invalidateQueries({ queryKey: ['purchases'] })
         queryClient.invalidateQueries({ queryKey: ['productos'] })
         queryClient.invalidateQueries({ queryKey: ['inventario'] })
+        queryClient.invalidateQueries({ queryKey: ['cierre-caja'] })
       } catch (err) {
         handleError(err)
       } finally {
@@ -755,7 +781,7 @@ const confirmFinalize = () => {
 
 const revertToDraft = () => {
   confirm.require({
-    message: '¿Convertir a borrador para editar? Ten en cuenta que el stock regresará a su estado anterior si eliminas productos, pero no automáticamente hoy.',
+    message: '¿Convertir esta compra a borrador? Se revertirá automáticamente el stock ingresado al inventario y se eliminarán los paquetes no vendidos generados por esta compra (si algún paquete ya fue vendido, la reversión se bloqueará).',
     header: 'Confirmar Edición',
     icon: 'pi pi-info-circle',
     severity: 'warn',
@@ -769,6 +795,7 @@ const revertToDraft = () => {
         queryClient.invalidateQueries({ queryKey: ['purchases'] })
         queryClient.invalidateQueries({ queryKey: ['productos'] })
         queryClient.invalidateQueries({ queryKey: ['inventario'] })
+        queryClient.invalidateQueries({ queryKey: ['cierre-caja'] })
       } catch (err) {
         handleError(err)
       }

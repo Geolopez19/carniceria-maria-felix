@@ -24,6 +24,32 @@
       <span class="text-[28px] font-extrabold tracking-[-0.03em] text-[#14153A]">{{ formatCurrency(totals.total) }}</span>
     </div>
 
+    <div class="pt-2 border-t border-[#EAECF5] flex items-center justify-between gap-3">
+      <div class="flex flex-col gap-0.5 min-w-0">
+        <label for="purchase_paid_from_cash" class="text-[13px] font-bold text-[#14153A] cursor-pointer">
+          Pagada con efectivo de caja
+        </label>
+        <span class="text-[12px] text-[#54587A]">
+          {{ paidFromCash ? 'Se descontará del efectivo esperado en el cierre diario.' : 'Compra pagada por transferencia, tarjeta o cuenta externa.' }}
+        </span>
+      </div>
+      <button
+        id="purchase_paid_from_cash"
+        type="button"
+        role="switch"
+        :aria-checked="paidFromCash"
+        :disabled="readOnly"
+        @click="!readOnly && $emit('update:paidFromCash', !paidFromCash)"
+        class="w-[56px] h-[32px] rounded-full p-1 border-0 transition-colors shrink-0 relative cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+        :class="paidFromCash ? 'bg-[#23235B]' : 'bg-[#C9CCEB]'"
+      >
+        <span
+          class="block w-[24px] h-[24px] rounded-full bg-white transition-transform duration-200"
+          :class="paidFromCash ? 'translate-x-[24px]' : 'translate-x-0'"
+        ></span>
+      </button>
+    </div>
+
     <p class="m-0 text-[12px] text-[#54587A]">
       Suma de los subtotales e impuestos de los productos agregados.
     </p>
@@ -39,6 +65,16 @@ defineProps({
     type: Object,
     required: true,
     default: () => ({ subtotal: 0, tax_total: 0, total: 0 })
+  },
+  paidFromCash: {
+    type: Boolean,
+    default: false
+  },
+  readOnly: {
+    type: Boolean,
+    default: false
   }
 })
+
+defineEmits(['update:paidFromCash'])
 </script>

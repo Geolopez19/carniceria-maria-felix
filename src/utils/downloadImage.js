@@ -12,7 +12,80 @@ export function formatVoucherPaymentMethod(method) {
   const m = String(method || 'efectivo').toLowerCase()
   if (m === 'tarjeta') return 'Tarjeta'
   if (m === 'transferencia') return 'Transferencia'
+  if (m === 'credito' || m === 'crédito') return 'Crédito'
   return 'Efectivo'
+}
+
+function formatVoucherQty(qty) {
+  const n = Number(qty ?? 0)
+  if (!Number.isFinite(n)) return '0'
+  return Number(n.toFixed(3)).toString()
+}
+
+function resolveQuoteFolio(order, isFactura) {
+  const invoiceNum = order?.invoice_number === null || order?.invoice_number === undefined
+    ? ''
+    : String(order.invoice_number).trim()
+  if (invoiceNum) {
+    if (/^(OF-|F-|#)/i.test(invoiceNum)) return invoiceNum
+    return isFactura ? `F-${invoiceNum}` : `OF-${invoiceNum}`
+  }
+
+  const orderNum = order?.number === null || order?.number === undefined
+    ? ''
+    : String(order.number).trim()
+  if (orderNum) {
+    if (/^(OF-|F-|#)/i.test(orderNum)) return orderNum
+    return isFactura ? `F-${orderNum}` : `OF-${orderNum}`
+  }
+
+  return 'BORRADOR'
+}
+
+function drawCircularLogo(ctx, { cx, cy, r, logoImg, isMotoTech, fontFam }) {
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(cx, cy, r, 0, Math.PI * 2)
+  ctx.closePath()
+  ctx.fillStyle = isMotoTech ? '#000000' : '#FFFFFF'
+  ctx.fill()
+  ctx.clip()
+
+  if (logoImg && logoImg.naturalWidth > 0) {
+    const nw = logoImg.naturalWidth
+    const nh = logoImg.naturalHeight
+    const maxDim = isMotoTech ? r * 1.92 : r * 1.55
+    const scale = Math.min(maxDim / nw, maxDim / nh)
+    const dw = nw * scale
+    const dh = nh * scale
+    ctx.drawImage(logoImg, cx - dw / 2, cy - dh / 2, dw, dh)
+  } else {
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2)
+    ctx.fillStyle = '#23235B'
+    ctx.font = `800 ${Math.round(r * 0.55)}px ${fontFam}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(isMotoTech ? 'MT' : 'MF', cx, cy + 1)
+  }
+  ctx.restore()
+
+  ctx.beginPath()
+  ctx.arc(cx, cy, r, 0, Math.PI * 2)
+  ctx.lineWidth = 2.5
+  ctx.strokeStyle = '#7FD8BE'
+  ctx.stroke()
+}
+
+function triggerPngDownload(canvas, fileName) {
+  const imageURL = canvas.toDataURL('image/png', 1.0)
+  const link = document.createElement('a')
+  link.download = fileName.endsWith('.png') ? fileName : `${fileName}.png`
+  link.href = imageURL
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  return imageURL
 }
 
 /**
@@ -813,19 +886,571 @@ export async function downloadApartadoVoucherPNG({
       ctx.stroke()
     }
 
-    const imageURL = canvas.toDataURL('image/png', 1.0)
-    const link = document.createElement('a')
-    link.download = fileName.endsWith('.png') ? fileName : `${fileName}.png`
-    link.href = imageURL
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
+    const imageURL = triggerPngDownload(canvas, fileName)
 
     showSuccess('Comprobante descargado como imagen con éxito')
     return imageURL
   } catch (err) {
     console.error('Error al generar imagen:', err)
     handleError(err, 'No se pudo descargar la imagen del comprobante')
+    throw err
+  }
+}
+
+/**
+ * Genera y descarga una cotización (oferta) o factura formal en PNG usando Canvas 2D nativo,
+ * optimizada para compartir directamente por WhatsApp con diseño GL Solutions · Noche y Menta.
+ */
+export async function downloadQuoteVoucherPNG({
+  order,
+  items = [],
+  business = {},
+  isMotoTech = false,
+  fileName = null
+} = {}) {
+  if (!order) {
+    handleError(new Error('No se encontró la orden para generar la imagen'))
+    return
+  }
+
+  try {
+    if (document.fonts?.ready) {
+      await document.fonts.ready
+    }
+
+    const statusLower = String(order?.status || '').toLowerCase()
+    const isFactura = statusLower === 'paid'
+    const isCancelled = statusLower === 'cancelled'
+    const folio = resolveQuoteFolio(order, isFactura)
+    const safeFolioSlug = folio.replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase() || 'borrador'
+    const resolvedFileName = fileName || (isFactura ? `factura-${safeFolioSlug}.png` : `cotizacion-${safeFolioSlug}.png`)
+
+    const logoSrc = business?.logo || (isMotoTech ? '/mototech_logo.png' : '/logo.png')
+    const logoImg = await loadImage(logoSrc)
+
+    const businessName = business?.name || (isMotoTech ? 'JyG MotoTech' : 'Carnicería María Félix')
+    const contactLine = [
+      business?.ruc ? `RUC: ${business.ruc}` : '',
+      business?.phone ? `Tel: ${business.phone}` : ''
+    ].filter(Boolean).join(' · ')
+    const addressLine = business?.address ? String(business.address).trim() : ''
+
+    const safeItems = Array.isArray(items) ? items : []
+    const itemsSubtotal = safeItems.reduce((sum, it) => {
+      const qty = Number(it?.qty || 0)
+      const unit = Number(it?.unit_price ?? it?.price ?? 0)
+      const itemDisc = Number(it?.discount || 0)
+      const lineBase = Math.max(0, qty * unit - itemDisc)
+      return sum + (Number.isFinite(lineBase) ? lineBase : 0)
+    }, 0)
+
+    const orderSubtotal = Number(order?.subtotal || 0)
+    const subtotal = orderSubtotal > 0 ? orderSubtotal : (safeItems.length > 0 ? itemsSubtotal : 0)
+
+    const rawDiscount = Math.max(0, Number(order?.discount_total ?? order?.discount ?? 0))
+    const discountPercent = Math.max(0, Number(order?.discount_percent || 0))
+    const discount = rawDiscount > 0
+      ? rawDiscount
+      : (discountPercent > 0 && subtotal > 0 ? Math.round(subtotal * (discountPercent / 100) * 100) / 100 : 0)
+
+    const itemsTax = safeItems.reduce((sum, it) => {
+      const qty = Number(it?.qty || 0)
+      const unit = Number(it?.unit_price ?? it?.price ?? 0)
+      const itemDisc = Number(it?.discount || 0)
+      const rate = Number(it?.tax_rate || 0)
+      if (rate <= 0) return sum
+      const lineBase = Math.max(0, qty * unit - itemDisc)
+      return sum + (lineBase * rate) / 100
+    }, 0)
+    const rawTax = Math.max(0, Number(order?.tax_total ?? order?.tax ?? 0))
+    const tax = rawTax > 0 ? rawTax : (safeItems.length > 0 ? Math.round(itemsTax * 100) / 100 : 0)
+
+    const baseAfterDiscount = Math.max(0, subtotal - discount)
+    const orderTotal = Math.max(0, Number(order?.total || 0))
+
+    let posFee = Math.max(0, Number(order?.pos_fee ?? order?.pos_fee_total ?? 0))
+    if (
+      posFee <= 0 &&
+      String(order?.payment_method || '').toLowerCase() === 'tarjeta' &&
+      orderTotal > baseAfterDiscount + tax + 0.01 &&
+      orderTotal - (baseAfterDiscount + tax) <= Math.max(1, baseAfterDiscount * 0.15)
+    ) {
+      posFee = Math.round((orderTotal - (baseAfterDiscount + tax)) * 100) / 100
+    }
+
+    const computedTotal = Math.max(0, baseAfterDiscount + tax + posFee)
+    const total = orderTotal > 0 ? orderTotal : (safeItems.length > 0 ? computedTotal : 0)
+
+    const paymentLabel = order?.payment_method
+      ? formatVoucherPaymentMethod(order.payment_method)
+      : 'Por definir'
+    const isCredit = String(order?.payment_method || '').toLowerCase().startsWith('credit')
+    const formattedDate = formatDateTime(order?.created_at || new Date())
+    const notesText = order?.notes ? String(order.notes).trim() : ''
+
+    const W = 640
+    const PAD = 24
+    const CARD_X = PAD
+    const CARD_W = W - PAD * 2 // 592
+    const IN_PAD = 28
+    const LX = CARD_X + IN_PAD // 52
+    const RX = CARD_X + CARD_W - IN_PAD // 588
+    const IN_W = RX - LX // 536
+    const CX = W / 2
+    const FONT_FAM = "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif"
+
+    const mCanvas = document.createElement('canvas')
+    const mCtx = mCanvas.getContext('2d')
+
+    const measureOrDraw = (ctx, isDraw) => {
+      let y = PAD
+
+      // 1. HEADER (#23235B)
+      const headerStartY = y
+      const logoR = 32
+      const infoX = LX + logoR * 2 + 16
+      const infoMaxW = 248
+
+      ctx.font = `800 18px ${FONT_FAM}`
+      const bizNameLines = wrapText(ctx, businessName, infoMaxW)
+      ctx.font = `500 11.5px ${FONT_FAM}`
+      const contactLines = contactLine ? wrapText(ctx, contactLine, infoMaxW) : []
+      const addrLines = addressLine ? wrapText(ctx, addressLine, infoMaxW) : []
+
+      const bizTextH =
+        24 +
+        bizNameLines.length * 22 +
+        (contactLines.length ? 4 + contactLines.length * 15 : 0) +
+        (addrLines.length ? 3 + addrLines.length * 15 : 0) +
+        22
+      const logoMinH = 26 + logoR * 2 + 24
+      const rightHeaderH = 26 + 24 + 26 + 22 + 20 + 22
+      const headerH = Math.max(bizTextH, logoMinH, rightHeaderH)
+
+      if (isDraw) {
+        roundRectPath(ctx, CARD_X, headerStartY, CARD_W, headerH, { tl: 24, tr: 24, br: 0, bl: 0 })
+        ctx.fillStyle = '#23235B'
+        ctx.fill()
+
+        // Logo circular con aro menta
+        drawCircularLogo(ctx, {
+          cx: LX + logoR,
+          cy: headerStartY + 26 + logoR,
+          r: logoR,
+          logoImg,
+          isMotoTech,
+          fontFam: FONT_FAM
+        })
+
+        // Datos del negocio (izquierda)
+        let ty = headerStartY + 38
+        ctx.textAlign = 'left'
+        ctx.textBaseline = 'alphabetic'
+        ctx.fillStyle = '#FFFFFF'
+        ctx.font = `800 18px ${FONT_FAM}`
+        bizNameLines.forEach((line, idx) => {
+          ctx.fillText(line, infoX, ty + idx * 22)
+        })
+        ty += bizNameLines.length * 22
+
+        ctx.fillStyle = '#C9CCEB'
+        ctx.font = `500 11.5px ${FONT_FAM}`
+        if (contactLines.length) {
+          ty += 2
+          contactLines.forEach((line, idx) => {
+            ctx.fillText(line, infoX, ty + idx * 15)
+          })
+          ty += contactLines.length * 15
+        }
+        if (addrLines.length) {
+          ty += 2
+          addrLines.forEach((line, idx) => {
+            ctx.fillText(line, infoX, ty + idx * 15)
+          })
+        }
+
+        // Bloque derecho: pill + tipo de documento + folio + fecha
+        const statusPill = isFactura
+          ? { label: 'PAGADA', bg: '#7FD8BE', color: '#14153A' }
+          : isCancelled
+            ? { label: 'ANULADA', bg: '#FDE9E3', color: '#9B2C1F' }
+            : { label: 'OFERTA COMERCIAL', bg: '#E8EAF8', color: '#23235B' }
+        drawPill(ctx, statusPill.label, RX, headerStartY + 24, {
+          bg: statusPill.bg,
+          color: statusPill.color,
+          font: `800 10.5px ${FONT_FAM}`,
+          padX: 12,
+          height: 24,
+          align: 'right'
+        })
+
+        ctx.textAlign = 'right'
+        ctx.textBaseline = 'alphabetic'
+        ctx.fillStyle = '#FFFFFF'
+        ctx.font = `800 20px ${FONT_FAM}`
+        ctx.fillText(isFactura ? 'FACTURA' : 'COTIZACIÓN', RX, headerStartY + 72)
+
+        ctx.fillStyle = '#7FD8BE'
+        ctx.font = `800 14.5px ${FONT_FAM}`
+        ctx.fillText(folio, RX, headerStartY + 93)
+
+        ctx.fillStyle = '#C9CCEB'
+        ctx.font = `500 11px ${FONT_FAM}`
+        ctx.fillText(formattedDate, RX, headerStartY + 112)
+      }
+      y += headerH
+
+      // 2. TARJETA DE CLIENTE Y CONDICIÓN DE PAGO
+      const clientTopGap = 20
+      const clientPad = 16
+      ctx.font = `800 15px ${FONT_FAM}`
+      const clientNameLines = wrapText(ctx, order?.customer_name || 'Consumidor Final', 310)
+      const hasPhone = Boolean(order?.customer_phone && String(order.customer_phone).trim())
+      const hasEmail = Boolean(order?.customer_email && String(order.customer_email).trim())
+      const leftClientH =
+        16 +
+        clientNameLines.length * 19 +
+        (hasPhone ? 17 : 0) +
+        (hasEmail ? 16 : 0)
+      const rightPayH = 44
+      const clientBoxH = Math.max(leftClientH, rightPayH) + clientPad * 2
+      const clientSectionH = clientTopGap + clientBoxH
+
+      if (isDraw) {
+        ctx.fillStyle = '#FFFFFF'
+        ctx.fillRect(CARD_X, y, CARD_W, clientSectionH)
+
+        const boxY = y + clientTopGap
+        roundRectPath(ctx, LX, boxY, IN_W, clientBoxH, 16)
+        ctx.fillStyle = '#F3F5FA'
+        ctx.fill()
+        ctx.strokeStyle = '#E1E4F0'
+        ctx.lineWidth = 1
+        ctx.stroke()
+
+        let cy = boxY + clientPad + 10
+        ctx.textBaseline = 'alphabetic'
+        ctx.textAlign = 'left'
+        ctx.fillStyle = '#54587A'
+        ctx.font = `800 10px ${FONT_FAM}`
+        ctx.fillText(isFactura ? 'FACTURAR A:' : 'COTIZADO A:', LX + clientPad, cy)
+
+        cy += 19
+        ctx.fillStyle = '#14153A'
+        ctx.font = `800 15px ${FONT_FAM}`
+        clientNameLines.forEach((line, idx) => {
+          ctx.fillText(line, LX + clientPad, cy + idx * 19)
+        })
+        cy += (clientNameLines.length - 1) * 19
+
+        if (hasPhone) {
+          cy += 17
+          ctx.fillStyle = '#54587A'
+          ctx.font = `600 12px ${FONT_FAM}`
+          ctx.fillText(`Tel: ${String(order.customer_phone).trim()}`, LX + clientPad, cy)
+        }
+        if (hasEmail) {
+          cy += 16
+          ctx.fillStyle = '#54587A'
+          ctx.font = `500 11.5px ${FONT_FAM}`
+          ctx.fillText(String(order.customer_email).trim(), LX + clientPad, cy)
+        }
+
+        // Condición de pago (derecha)
+        ctx.textAlign = 'right'
+        ctx.fillStyle = '#54587A'
+        ctx.font = `800 10px ${FONT_FAM}`
+        ctx.fillText('CONDICIÓN DE PAGO', RX - clientPad, boxY + clientPad + 10)
+
+        drawPill(ctx, paymentLabel, RX - clientPad, boxY + clientPad + 18, {
+          bg: isCredit ? '#FFF1E0' : '#E8EAF8',
+          color: isCredit ? '#8A4B00' : '#23235B',
+          font: `800 12px ${FONT_FAM}`,
+          padX: 12,
+          height: 26,
+          align: 'right'
+        })
+      }
+      y += clientSectionH
+
+      // 3. TABLA DE PRODUCTOS
+      const tableTopGap = 18
+      const thH = 34
+      ctx.font = `700 12.5px ${FONT_FAM}`
+      const preparedItems = safeItems.length
+        ? safeItems.map((item) => {
+            const nameLines = wrapText(ctx, item?.product_name || item?.name || 'Producto', 224)
+            const rowH = Math.max(38, 16 + nameLines.length * 17)
+            return { item, nameLines, rowH }
+          })
+        : []
+      const emptyRowH = preparedItems.length === 0 ? 44 : 0
+      const rowsTotalH = preparedItems.reduce((s, r) => s + r.rowH, 0) + emptyRowH
+      const tableSectionH = tableTopGap + thH + rowsTotalH
+
+      if (isDraw) {
+        ctx.fillStyle = '#FFFFFF'
+        ctx.fillRect(CARD_X, y, CARD_W, tableSectionH)
+
+        const thY = y + tableTopGap
+        roundRectPath(ctx, LX, thY, IN_W, thH, 10)
+        ctx.fillStyle = '#F3F5FA'
+        ctx.fill()
+
+        ctx.fillStyle = '#54587A'
+        ctx.font = `800 10px ${FONT_FAM}`
+        ctx.textBaseline = 'middle'
+        ctx.textAlign = 'center'
+        ctx.fillText('#', LX + 18, thY + thH / 2)
+        ctx.textAlign = 'left'
+        ctx.fillText('PRODUCTO / DESCRIPCIÓN', LX + 38, thY + thH / 2)
+        ctx.textAlign = 'right'
+        ctx.fillText('CANT.', LX + 332, thY + thH / 2)
+        ctx.fillText('PRECIO', LX + 428, thY + thH / 2)
+        ctx.fillText('SUBTOTAL', RX - 10, thY + thH / 2)
+
+        let ry = thY + thH
+        if (preparedItems.length === 0) {
+          ctx.textAlign = 'center'
+          ctx.fillStyle = '#54587A'
+          ctx.font = `500 12.5px ${FONT_FAM}`
+          ctx.fillText('Sin productos registrados', CX, ry + emptyRowH / 2)
+        } else {
+          ctx.textBaseline = 'alphabetic'
+          preparedItems.forEach(({ item, nameLines, rowH }, idx) => {
+            if (idx % 2 === 1) {
+              roundRectPath(ctx, LX, ry, IN_W, rowH, 8)
+              ctx.fillStyle = '#F3F5FA'
+              ctx.fill()
+            }
+
+            const textY = ry + 23
+            ctx.textAlign = 'center'
+            ctx.fillStyle = '#54587A'
+            ctx.font = `700 12px ${FONT_FAM}`
+            ctx.fillText(String(idx + 1), LX + 18, textY)
+
+            ctx.textAlign = 'left'
+            ctx.fillStyle = '#14153A'
+            ctx.font = `700 12.5px ${FONT_FAM}`
+            nameLines.forEach((line, li) => {
+              ctx.fillText(line, LX + 38, textY + li * 17)
+            })
+
+            const qtyStr = formatVoucherQty(item?.qty ?? 0)
+            const unitPrice = Number(item?.unit_price ?? item?.price ?? 0)
+            const itemDisc = Number(item?.discount || 0)
+            const lineTotal = item?.line_total !== undefined && item?.line_total !== null && Number.isFinite(Number(item.line_total))
+              ? Number(item.line_total)
+              : Math.max(0, Number(item?.qty || 0) * unitPrice - itemDisc)
+
+            ctx.textAlign = 'right'
+            ctx.fillStyle = '#14153A'
+            ctx.font = `700 12.5px ${FONT_FAM}`
+            ctx.fillText(qtyStr, LX + 332, textY)
+
+            ctx.fillStyle = '#54587A'
+            ctx.font = `500 12px ${FONT_FAM}`
+            ctx.fillText(formatVoucherCurrency(unitPrice), LX + 428, textY)
+
+            ctx.fillStyle = '#14153A'
+            ctx.font = `800 12.5px ${FONT_FAM}`
+            ctx.fillText(formatVoucherCurrency(lineTotal), RX - 10, textY)
+
+            ctx.strokeStyle = '#EAECF5'
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            ctx.moveTo(LX, ry + rowH)
+            ctx.lineTo(RX, ry + rowH)
+            ctx.stroke()
+
+            ry += rowH
+          })
+        }
+      }
+      y += tableSectionH
+
+      // 4. RESUMEN DE TOTALES
+      const summaryLines = [{ label: 'Subtotal', value: formatVoucherCurrency(subtotal), color: '#14153A' }]
+      if (discount > 0) {
+        const pct = discountPercent > 0 ? ` (${discountPercent}%)` : ''
+        summaryLines.push({ label: `Descuento${pct}`, value: `- ${formatVoucherCurrency(discount)}`, color: '#8A4B00' })
+      }
+      if (tax > 0) {
+        summaryLines.push({ label: 'IVA', value: formatVoucherCurrency(tax), color: '#14153A' })
+      }
+      if (posFee > 0) {
+        summaryLines.push({ label: 'Cargo POS', value: formatVoucherCurrency(posFee), color: '#14153A' })
+      }
+
+      const totalsTopGap = 18
+      const lineStep = 24
+      const totalBarH = 54
+      const totalsBoxW = 350
+      const totalsBoxX = RX - totalsBoxW
+      const totalsSectionH = totalsTopGap + summaryLines.length * lineStep + 10 + totalBarH + 8
+
+      if (isDraw) {
+        ctx.fillStyle = '#FFFFFF'
+        ctx.fillRect(CARD_X, y, CARD_W, totalsSectionH)
+
+        let sy = y + totalsTopGap + 14
+        ctx.textBaseline = 'alphabetic'
+        summaryLines.forEach((row) => {
+          ctx.textAlign = 'left'
+          ctx.fillStyle = '#54587A'
+          ctx.font = `600 12.5px ${FONT_FAM}`
+          ctx.fillText(row.label, totalsBoxX + 12, sy)
+
+          ctx.textAlign = 'right'
+          ctx.fillStyle = row.color
+          ctx.font = `800 13px ${FONT_FAM}`
+          ctx.fillText(row.value, RX - 12, sy)
+          sy += lineStep
+        })
+
+        const barY = sy - 2
+        roundRectPath(ctx, totalsBoxX, barY, totalsBoxW, totalBarH, 14)
+        ctx.fillStyle = '#23235B'
+        ctx.fill()
+
+        ctx.textBaseline = 'middle'
+        ctx.textAlign = 'left'
+        ctx.fillStyle = '#FFFFFF'
+        ctx.font = `800 12.5px ${FONT_FAM}`
+        ctx.fillText(isFactura ? 'TOTAL FACTURA' : 'TOTAL COTIZADO', totalsBoxX + 18, barY + totalBarH / 2)
+
+        ctx.textAlign = 'right'
+        ctx.fillStyle = '#7FD8BE'
+        ctx.font = `800 20px ${FONT_FAM}`
+        ctx.fillText(formatVoucherCurrency(total), RX - 18, barY + totalBarH / 2, totalsBoxW - 150)
+      }
+      y += totalsSectionH
+
+      // 5. OBSERVACIONES OPCIONALES
+      if (notesText) {
+        ctx.font = `500 12px ${FONT_FAM}`
+        const noteLines = wrapText(ctx, notesText, IN_W - 32)
+        const noteTopGap = 14
+        const noteBoxH = 32 + noteLines.length * 16 + 10
+        const noteSectionH = noteTopGap + noteBoxH
+
+        if (isDraw) {
+          ctx.fillStyle = '#FFFFFF'
+          ctx.fillRect(CARD_X, y, CARD_W, noteSectionH)
+
+          const boxY = y + noteTopGap
+          roundRectPath(ctx, LX, boxY, IN_W, noteBoxH, 14)
+          ctx.fillStyle = '#F3F5FA'
+          ctx.fill()
+          ctx.strokeStyle = '#E1E4F0'
+          ctx.lineWidth = 1
+          ctx.stroke()
+
+          ctx.textBaseline = 'alphabetic'
+          ctx.textAlign = 'left'
+          ctx.fillStyle = '#54587A'
+          ctx.font = `800 10px ${FONT_FAM}`
+          ctx.fillText('OBSERVACIONES', LX + 16, boxY + 20)
+
+          ctx.fillStyle = '#43476B'
+          ctx.font = `500 12px ${FONT_FAM}`
+          noteLines.forEach((line, idx) => {
+            ctx.fillText(line, LX + 16, boxY + 38 + idx * 16)
+          })
+        }
+        y += noteSectionH
+      }
+
+      // 6. PIE FORMAL Y CORTESÍA
+      const footerMain = isCancelled
+        ? 'Documento anulado'
+        : isFactura
+          ? '¡Gracias por su compra!'
+          : 'Cotización válida por 7 días · Precios sujetos a disponibilidad'
+      const footerSub = isCancelled
+        ? 'Este comprobante corresponde a una orden anulada y no tiene validez comercial.'
+        : isFactura
+          ? 'Conserva este comprobante digital para cualquier consulta o garantía.'
+          : '¡Gracias por su preferencia! Será un gusto atenderle.'
+
+      ctx.font = `700 12px ${FONT_FAM}`
+      const footerMainLines = wrapText(ctx, footerMain, IN_W)
+      ctx.font = `500 11px ${FONT_FAM}`
+      const footerSubLines = wrapText(ctx, footerSub, IN_W)
+      const footerTopGap = 18
+      const footerH = footerTopGap + 18 + footerMainLines.length * 17 + footerSubLines.length * 15 + 18
+
+      if (isDraw) {
+        roundRectPath(ctx, CARD_X, y, CARD_W, footerH, { tl: 0, tr: 0, br: 24, bl: 24 })
+        ctx.fillStyle = '#FFFFFF'
+        ctx.fill()
+
+        const divY = y + footerTopGap
+        ctx.strokeStyle = '#EAECF5'
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.moveTo(LX, divY)
+        ctx.lineTo(RX, divY)
+        ctx.stroke()
+
+        let fy = divY + 22
+        ctx.textBaseline = 'alphabetic'
+        ctx.textAlign = 'center'
+        ctx.fillStyle = isCancelled ? '#9B2C1F' : (isFactura ? '#14153A' : '#23235B')
+        ctx.font = isFactura ? `800 13.5px ${FONT_FAM}` : `700 12px ${FONT_FAM}`
+        footerMainLines.forEach((line, idx) => {
+          ctx.fillText(line, CX, fy + idx * 17)
+        })
+        fy += footerMainLines.length * 17 + 2
+
+        ctx.fillStyle = '#54587A'
+        ctx.font = `500 11px ${FONT_FAM}`
+        footerSubLines.forEach((line, idx) => {
+          ctx.fillText(line, CX, fy + idx * 15)
+        })
+      }
+      y += footerH
+
+      return { totalH: y + PAD }
+    }
+
+    const { totalH } = measureOrDraw(mCtx, false)
+    const SCALE = 2
+    const canvas = document.createElement('canvas')
+    canvas.width = W * SCALE
+    canvas.height = totalH * SCALE
+    const ctx = canvas.getContext('2d')
+    ctx.scale(SCALE, SCALE)
+
+    // Fondo exterior #F3F5FA
+    ctx.fillStyle = '#F3F5FA'
+    ctx.fillRect(0, 0, W, totalH)
+
+    // Sombra suave exterior
+    ctx.save()
+    ctx.shadowColor = 'rgba(20, 21, 58, 0.08)'
+    ctx.shadowBlur = 24
+    ctx.shadowOffsetY = 8
+    roundRectPath(ctx, CARD_X, PAD, CARD_W, totalH - PAD * 2, 24)
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fill()
+    ctx.restore()
+
+    measureOrDraw(ctx, true)
+
+    // Borde nítido tarjeta 1px
+    roundRectPath(ctx, CARD_X, PAD, CARD_W, totalH - PAD * 2, 24)
+    ctx.strokeStyle = '#E1E4F0'
+    ctx.lineWidth = 1
+    ctx.stroke()
+
+    const imageURL = triggerPngDownload(canvas, resolvedFileName)
+    showSuccess(isFactura ? 'Imagen de factura descargada con éxito' : 'Imagen de cotización descargada con éxito')
+    return imageURL
+  } catch (err) {
+    console.error('Error al generar imagen de cotización/factura:', err)
+    handleError(err, 'No se pudo descargar la imagen del documento')
     throw err
   }
 }
@@ -891,13 +1516,7 @@ export async function downloadElementAsImage(element, fileName = 'comprobante.pn
       },
     })
 
-    const imageURL = canvas.toDataURL('image/png', 1.0)
-    const link = document.createElement('a')
-    link.download = fileName.endsWith('.png') ? fileName : `${fileName}.png`
-    link.href = imageURL
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
+    const imageURL = triggerPngDownload(canvas, fileName)
 
     showSuccess('Comprobante descargado como imagen con éxito')
     return imageURL

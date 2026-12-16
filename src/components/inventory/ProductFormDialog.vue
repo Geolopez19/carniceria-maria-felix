@@ -79,6 +79,35 @@
           </div>
         </div>
 
+        <!-- Alerta de posible producto duplicado -->
+        <div
+          v-if="duplicateMatch"
+          role="alert"
+          class="bg-[#FFF1E0] border border-[#F2CFA0] text-[#8A4B00] rounded-[16px] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div class="flex items-start gap-2.5 min-w-0 flex-1">
+            <AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <div class="flex flex-col gap-0.5 min-w-0 text-[12.5px]">
+              <span class="font-extrabold">
+                Posible duplicado por {{ duplicateMatch.fieldLabel.toLowerCase() }}
+              </span>
+              <span class="font-medium">
+                Ya existe <strong>{{ duplicateMatch.product.nombre }}</strong>
+                <template v-if="duplicateMatch.product.codigo"> · Código {{ duplicateMatch.product.codigo }}</template>
+                · Stock actual: {{ duplicateMatch.product.stock ?? 0 }} {{ duplicateMatch.product.unidad_medida || (companyStore.isMotoTech ? 'und' : 'lbs') }}
+              </span>
+            </div>
+          </div>
+          <button
+            v-if="mode === 'crear' && context !== 'inventory'"
+            type="button"
+            @click="useExistingProduct"
+            class="h-[44px] px-4 rounded-full border-0 bg-[#23235B] text-white text-[12px] font-bold cursor-pointer hover:opacity-90 transition-opacity shrink-0"
+          >
+            Usar producto existente
+          </button>
+        </div>
+
         <!-- Especificaciones MotoTech -->
         <div v-if="companyStore.isMotoTech" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-[#F3F5FA] p-3 rounded-[18px] border border-[#E1E4F0]">
           <div class="flex flex-col gap-1">
@@ -201,11 +230,11 @@
             <!-- Existencia inline cuando es un solo campo -->
             <div v-if="companyStore.isMotoTech" class="flex flex-col gap-1">
               <label for="stock" class="text-[12.5px] font-bold text-[#14153A]">Stock ({{ form.unidad_medida || 'und' }})</label>
-              <InputNumber id="stock" v-model="form.stock" :min="mode === 'crear' ? 0 : undefined" :minFractionDigits="0" :maxFractionDigits="0" placeholder="0" fluid />
+              <InputNumber id="stock" v-model="form.stock" :min="mode === 'crear' ? 0 : undefined" :minFractionDigits="0" :maxFractionDigits="stockMaxFractionDigits" placeholder="0" fluid />
             </div>
             <div v-else-if="mode !== 'editar'" class="flex flex-col gap-1">
               <label for="stock" class="text-[12.5px] font-bold text-[#14153A]">Stock inicial ({{ form.unidad_medida || 'lbs' }})</label>
-              <InputNumber id="stock" v-model="form.stock" :min="0" :minFractionDigits="0" :maxFractionDigits="2" placeholder="0.00" fluid />
+              <InputNumber id="stock" v-model="form.stock" :min="0" :minFractionDigits="0" :maxFractionDigits="stockMaxFractionDigits" placeholder="0.00" fluid />
             </div>
 
             <div
@@ -228,7 +257,7 @@
           <div v-if="!companyStore.isMotoTech && mode === 'editar'" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="flex flex-col gap-1">
               <label for="stock_granel" class="text-[12.5px] font-bold text-[#14153A]">Stock a granel ({{ form.unidad_medida || 'lbs' }})</label>
-              <InputNumber id="stock_granel" v-model="form.stock_granel" :minFractionDigits="0" :maxFractionDigits="2" placeholder="0.00" fluid />
+              <InputNumber id="stock_granel" v-model="form.stock_granel" :minFractionDigits="0" :maxFractionDigits="stockMaxFractionDigits" placeholder="0.00" fluid />
             </div>
             <div class="flex flex-col gap-1">
               <label for="stock_empacado" class="text-[12.5px] font-bold text-[#54587A]">Stock empacado ({{ form.unidad_medida || 'lbs' }})</label>
@@ -310,8 +339,8 @@
 
 <script setup>
 import { ref, watch, computed } from 'vue'
-import { Package, QrCode, RefreshCw, X } from 'lucide-vue-next'
-import { addProducto, updateProducto } from '../../services/productos'
+import { AlertTriangle, Package, QrCode, RefreshCw, X } from 'lucide-vue-next'
+import { addProducto, updateProducto, findDuplicateProducto } from '../../services/productos'
 import { actualizarPreciosPaquetesProducto } from '../../services/paquetes'
 import { handleError, showSuccess } from '../../utils/errorHandler'
 
@@ -347,6 +376,9 @@ const visible = defineModel('visible')
 const loading = ref(false)
 const qrDataUrl = ref('')
 const syncPackagesPrice = ref(true)
+const duplicateMatch = ref(null)
+let dupCheckTimer = null
+let dupCheckSeq = 0
 
 const tipoVentaOptions = [
   { label: 'Por Unidad', value: 'UNIDAD' },
@@ -402,6 +434,13 @@ const previewStock = computed(() => {
   return Number(form.value.stock || 0)
 })
 
+const stockMaxFractionDigits = computed(() => {
+  if (companyStore.isMotoTech) return 3
+  if (form.value.tipo_venta === 'PESO' || form.value.tipo_venta === 'PAQUETE') return 3
+  if (['lbs', 'kg'].includes(form.value.unidad_medida)) return 3
+  return 2
+})
+
 const marginInfo = computed(() => {
   const p = Number(form.value.precio || 0)
   const c = Number(form.value.costo || 0)
@@ -427,6 +466,7 @@ const marginPillClass = computed(() => {
 
 const form = ref({
   codigo: '',
+  codigo_barra: '',
   nombre: '',
   marca: '',
   modelo: '',
@@ -446,6 +486,7 @@ const form = ref({
 
 watch(() => props.initialData, (val) => {
   syncPackagesPrice.value = true
+  duplicateMatch.value = null
   if (val && props.mode === 'editar') {
     form.value = { 
       unidad_medida: companyStore.isMotoTech ? 'und' : 'lbs',
@@ -454,6 +495,7 @@ watch(() => props.initialData, (val) => {
       stock_empacado: 0,
       costo: 0,
       precio_taller: 0,
+      codigo_barra: '',
       ...val 
     }
   } else {
@@ -474,6 +516,59 @@ watch(() => form.value.codigo, async (newCode) => {
   }
 }, { immediate: true })
 
+async function runDuplicateCheck() {
+  const seq = ++dupCheckSeq
+  const hasName = form.value.nombre && form.value.nombre.trim().length >= 2
+  const hasCode = form.value.codigo && form.value.codigo.trim().length >= 2
+  const hasBarra = form.value.codigo_barra && form.value.codigo_barra.trim().length >= 2
+  if (!visible.value || (!hasName && !hasCode && !hasBarra)) {
+    duplicateMatch.value = null
+    return null
+  }
+  try {
+    const match = await findDuplicateProducto({
+      nombre: form.value.nombre,
+      codigo: form.value.codigo,
+      codigo_barra: form.value.codigo_barra,
+      marca: form.value.marca,
+      modelo: form.value.modelo,
+      talla: form.value.talla,
+      color: form.value.color,
+      excludeId: props.mode === 'editar' ? form.value.id : null
+    })
+    if (seq === dupCheckSeq) {
+      duplicateMatch.value = match
+    }
+    return match
+  } catch {
+    return null
+  }
+}
+
+watch(
+  () => [
+    visible.value,
+    form.value.nombre,
+    form.value.codigo,
+    form.value.codigo_barra,
+    form.value.marca,
+    form.value.modelo,
+    form.value.talla,
+    form.value.color
+  ],
+  ([isShown]) => {
+    if (!isShown) {
+      if (dupCheckTimer) clearTimeout(dupCheckTimer)
+      duplicateMatch.value = null
+      return
+    }
+    if (dupCheckTimer) clearTimeout(dupCheckTimer)
+    dupCheckTimer = setTimeout(() => {
+      runDuplicateCheck()
+    }, 350)
+  }
+)
+
 watch(visible, (isShown) => {
   if (isShown && props.mode === 'crear') {
     resetForm(props.initialData)
@@ -486,6 +581,7 @@ function resetForm(overrides = {}) {
     : {}
   form.value = { 
     codigo: '',
+    codigo_barra: '',
     nombre: '', 
     marca: '',
     modelo: '',
@@ -503,6 +599,7 @@ function resetForm(overrides = {}) {
     descripcion: '',
     ...cleanOverrides
   }
+  duplicateMatch.value = null
   qrDataUrl.value = ''
 }
 
@@ -510,6 +607,12 @@ function generateBarcode() {
   const prefix = '7441'
   const random = Math.floor(10000000 + Math.random() * 90000000)
   form.value.codigo = `${prefix}${random}`
+}
+
+function useExistingProduct() {
+  if (!duplicateMatch.value?.product) return
+  emit('saved', duplicateMatch.value.product)
+  visible.value = false
 }
 
 async function save() {
@@ -525,6 +628,28 @@ async function save() {
 
   try {
     loading.value = true
+    const dup = await findDuplicateProducto({
+      nombre: form.value.nombre,
+      codigo: form.value.codigo,
+      codigo_barra: form.value.codigo_barra,
+      marca: form.value.marca,
+      modelo: form.value.modelo,
+      talla: form.value.talla,
+      color: form.value.color,
+      excludeId: props.mode === 'editar' ? form.value.id : null
+    })
+    if (dup) {
+      duplicateMatch.value = dup
+      const unit = dup.product.unidad_medida || (companyStore.isMotoTech ? 'und' : 'lbs')
+      const codeHint = dup.product.codigo ? ` (código ${dup.product.codigo})` : ''
+      handleError(
+        new Error(
+          `Ya existe "${dup.product.nombre}"${codeHint} con stock de ${dup.product.stock ?? 0} ${unit}. Usa o edita el producto existente.`
+        )
+      )
+      return
+    }
+
     let result
     
     if (props.mode === 'crear') {

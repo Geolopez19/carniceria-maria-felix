@@ -39,7 +39,7 @@
           <InputIcon :class="[isPurple ? 'text-purple-500' : 'text-indigo-500', 'pi pi-search z-10']" />
           <InputText
             v-model="searchText"
-            placeholder="Buscar productos por nombre, código..."
+            :placeholder="companyStore.isMotoTech ? 'Buscar por nombre, código, marca o modelo...' : 'Buscar productos por nombre o código...'"
             class="w-full pl-10 py-3 text-lg bg-slate-50 border-0 ring-1 ring-slate-200 focus:ring-2 rounded-xl transition-all shadow-sm"
             :class="isPurple ? 'focus:ring-purple-500' : 'focus:ring-indigo-500'"
             @input="onSearch"
@@ -86,11 +86,23 @@
                     >
                     <span
                       v-if="option.codigo"
-                      class="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-md font-mono border border-slate-200 shrink-0"
+                      class="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md font-mono border border-slate-200 shrink-0"
                     >
                       {{ option.codigo }}
                     </span>
+                    <span
+                      v-if="option.codigo_barra && option.codigo_barra !== option.codigo"
+                      class="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-md font-mono border border-slate-200 shrink-0"
+                    >
+                      {{ option.codigo_barra }}
+                    </span>
                   </div>
+                  <p
+                    v-if="option.marca || option.modelo || option.talla || option.color"
+                    class="text-[11px] sm:text-xs text-slate-600 font-medium line-clamp-1 mb-0.5"
+                  >
+                    {{ [option.marca, option.modelo, option.talla ? `Talla ${option.talla}` : '', option.color].filter(Boolean).join(' · ') }}
+                  </p>
                   <p
                     v-if="option.descripcion"
                     class="text-[11px] sm:text-xs text-slate-500 line-clamp-1"
@@ -106,7 +118,7 @@
                       class="text-base sm:text-lg font-bold bg-opacity-10 px-2 py-0.5 rounded-lg border border-opacity-20 flex-1 sm:flex-none"
                       :class="isPurple ? 'text-purple-600 bg-purple-50 border-purple-100' : 'text-indigo-600 bg-indigo-50 border-indigo-100'"
                     >
-                      {{ formatCurrency(option.precio) }} / {{ option.unidad_medida || 'lb' }}
+                      {{ formatCurrency(option.precio) }} / {{ option.unidad_medida || (companyStore.isMotoTech ? 'und' : 'lb') }}
                     </span>
 
                     <div
@@ -125,7 +137,7 @@
                             : 'pi-times-circle'
                         "
                       ></i>
-                      <span>Stock: {{ option.stock }} {{ option.unidad_medida || 'lbs' }}</span>
+                      <span>Stock: {{ option.stock ?? 0 }} {{ option.unidad_medida || (companyStore.isMotoTech ? 'und' : 'lbs') }}</span>
                     </div>
                   </div>
 
@@ -190,8 +202,9 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { getProductos } from '../../services/productos'
+import { getProductos, cleanProductText } from '../../services/productos'
 import { formatCurrency } from '../../utils/calculations'
+import { useCompanyStore } from '../../stores/companyStore'
 
 import Dialog from 'primevue/dialog'
 import IconField from 'primevue/iconfield'
@@ -200,6 +213,8 @@ import InputText from 'primevue/inputtext'
 import Listbox from 'primevue/listbox'
 import Button from 'primevue/button'
 import ProductFormDialog from '../inventory/ProductFormDialog.vue'
+
+const companyStore = useCompanyStore()
 
 const props = defineProps({
   theme: {
@@ -225,19 +240,30 @@ const initialCreateData = ref({})
 
 const isPurple = computed(() => props.theme === 'purple')
 
-let searchTimeout = null;
+let searchTimeout = null
+let searchSeq = 0
 const onSearch = () => {
-  if (searchText.value.length < 2) return;
-  clearTimeout(searchTimeout);
+  const q = cleanProductText(searchText.value) || ''
+  clearTimeout(searchTimeout)
+  if (q.length < 2) {
+    searchSeq++
+    foundProducts.value = []
+    return
+  }
+  const currentSeq = ++searchSeq
   searchTimeout = setTimeout(async () => {
     try {
-      const res = await getProductos({ search: searchText.value, limit: 30 });
-      foundProducts.value = res.data || [];
+      const res = await getProductos({ search: q, limit: 30 })
+      if (currentSeq === searchSeq) {
+        foundProducts.value = res.data || []
+      }
     } catch (e) {
-      console.error(e);
-      foundProducts.value = [];
+      console.error(e)
+      if (currentSeq === searchSeq) {
+        foundProducts.value = []
+      }
     }
-  }, 300);
+  }, 300)
 }
 
 const selectProduct = (e) => {
@@ -251,23 +277,22 @@ const selectProduct = (e) => {
 }
 
 const openCreateModal = () => {
-    const text = searchText.value ? searchText.value.trim() : ''
-    const isDigits = /^\d+$/.test(text) && text.length >= 4
+  const text = cleanProductText(searchText.value) || ''
+  const isDigits = /^\d+$/.test(text) && text.length >= 4
 
-    initialCreateData.value = {
-        codigo: isDigits ? text : '',
-        nombre: isDigits ? '' : text,
-        categoria: '',
-        stock: 0,
-        precio: 0,
-        descripcion: ''
-    }
-    showCreateModal.value = true
+  initialCreateData.value = {
+    codigo: isDigits ? text : '',
+    nombre: isDigits ? '' : text,
+    categoria: '',
+    stock: 0,
+    precio: 0,
+    descripcion: ''
+  }
+  showCreateModal.value = true
 }
 
 const onProductCreated = (newProduct) => {
-    // Select the newly created product
-    selectProduct(newProduct)
-    showCreateModal.value = false
+  selectProduct(newProduct)
+  showCreateModal.value = false
 }
 </script>

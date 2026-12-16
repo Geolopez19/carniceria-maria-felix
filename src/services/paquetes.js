@@ -90,6 +90,51 @@ export async function registrarMermaPaquete(paqueteId, motivo) {
   return data
 }
 
+export async function anularPaquete(
+  paqueteId,
+  { devolverGranel = false, motivo = 'Anulación por mal ingreso' } = {}
+) {
+  if (!paqueteId) throw new Error('ID de paquete es requerido')
+
+  const { data, error } = await supabase.rpc('fn_anular_paquete', {
+    p_paquete_id: paqueteId,
+    p_devolver_granel: Boolean(devolverGranel),
+    p_motivo: motivo?.trim() || 'Anulación por mal ingreso'
+  })
+
+  if (error) {
+    console.error('Error calling fn_anular_paquete RPC:', error.message)
+    const msg = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`
+    if (
+      error.code === 'PGRST202' ||
+      error.code === '42883' ||
+      (/fn_anular_paquete/i.test(msg) && /not found|does not exist|schema cache/i.test(msg))
+    ) {
+      throw new Error(
+        'La función fn_anular_paquete aún no está instalada en Supabase. Ejecuta db_scripts/fix_paquetes_integrity.sql en el SQL Editor.'
+      )
+    }
+    if (msg.includes('PACKAGE_NOT_FOUND')) {
+      throw new Error('El paquete no fue encontrado o ya fue eliminado.')
+    }
+    if (msg.includes('PACKAGE_NOT_AVAILABLE')) {
+      throw new Error('Solo se pueden anular paquetes en estado DISPONIBLE.')
+    }
+    if (msg.includes('PACKAGE_REFERENCED_IN_SALE')) {
+      throw new Error('No se puede anular este paquete porque está asociado a una venta.')
+    }
+    if (msg.includes('PRODUCT_NOT_FOUND')) {
+      throw new Error('No se encontró el producto asociado al paquete.')
+    }
+    if (msg.includes('PERMISSION_DENIED')) {
+      throw new Error('No tienes permisos para anular paquetes.')
+    }
+    throw error
+  }
+
+  return data
+}
+
 export async function getPaqueteByCodigo(codigoBarras) {
   if (!codigoBarras) return null
   const cleanCode = codigoBarras.trim()

@@ -15,7 +15,7 @@
         v-if="!readOnly"
         type="button"
         @click.prevent="showProductModal = true"
-        class="h-[42px] px-4 rounded-full border-0 bg-[#23235B] text-white font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+        class="h-[44px] px-4 rounded-full border-0 bg-[#23235B] text-white font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
       >
         <Plus class="w-4 h-4" aria-hidden="true" />
         <span>Agregar producto</span>
@@ -35,17 +35,26 @@
           <template #body="{ data }">
             <div class="flex flex-col gap-1">
               <span class="font-extrabold text-[14px] text-[#14153A]">{{ data.product_name }}</span>
-              <div v-if="data.tipo_ingreso === 'paquete'" class="flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span class="bg-[#E8EAF8] text-[#23235B] font-bold px-2.5 py-0.5 rounded-full font-mono">
-                  Caja: {{ (data.peso_caja || 0).toFixed(2) }} lbs
+              <div v-if="!companyStore.isMotoTech && data.tipo_ingreso === 'paquete'" class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span
+                  v-if="!data.paquetes_list || data.paquetes_list.length === 0"
+                  class="bg-[#FFF1E0] text-[#8A4B00] font-extrabold px-2.5 py-1 rounded-full inline-flex items-center gap-1"
+                >
+                  <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Falta definir paquetes</span>
                 </span>
-                <span class="bg-[#E3F6EC] text-[#17714A] font-bold px-2.5 py-0.5 rounded-full font-mono">
-                  {{ data.paquetes_list?.length || 0 }} paquetes
-                </span>
+                <template v-else>
+                  <span class="bg-[#E8EAF8] text-[#23235B] font-bold px-2.5 py-0.5 rounded-full font-mono">
+                    Caja: {{ (data.peso_caja || 0).toFixed(2) }} lbs
+                  </span>
+                  <span class="bg-[#E3F6EC] text-[#17714A] font-bold px-2.5 py-0.5 rounded-full font-mono">
+                    {{ data.paquetes_list.length }} paquetes
+                  </span>
+                </template>
                 <button
                   type="button"
                   @click="abrirModalPaquetes(data)"
-                  class="border-0 bg-transparent p-0 text-[12px] font-bold text-[#23235B] underline cursor-pointer ml-1"
+                  class="border-0 bg-transparent px-2 min-h-[44px] inline-flex items-center text-[12px] font-bold text-[#23235B] underline cursor-pointer"
                 >
                   {{ readOnly ? 'Ver paquetes' : 'Configurar paquetes' }}
                 </button>
@@ -74,22 +83,23 @@
             <div class="flex items-center gap-1">
               <InputNumber
                 v-model="data.qty"
-                :disabled="readOnly || data.tipo_ingreso === 'paquete'"
-                :min="0.01"
-                :minFractionDigits="data.tipo_ingreso === 'pieza' ? 0 : 2"
-                :maxFractionDigits="data.tipo_ingreso === 'pieza' ? 0 : 3"
+                :disabled="readOnly || (!companyStore.isMotoTech && data.tipo_ingreso === 'paquete')"
+                :min="0.001"
+                :minFractionDigits="0"
+                :maxFractionDigits="3"
+                :step="!companyStore.isMotoTech && data.tipo_ingreso === 'granel' ? 0.5 : 1"
                 @update:modelValue="updateItemTotal(data)"
                 size="small"
                 class="w-full max-w-[115px]"
                 inputClass="p-2 text-center w-full font-mono font-bold"
               />
               <button
-                v-if="data.tipo_ingreso === 'paquete' && !readOnly"
+                v-if="!companyStore.isMotoTech && data.tipo_ingreso === 'paquete' && !readOnly"
                 type="button"
                 @click="abrirModalPaquetes(data)"
                 title="Configurar paquetes por caja"
                 aria-label="Configurar paquetes por caja"
-                class="w-9 h-9 rounded-full border-0 bg-[#E8EAF8] text-[#23235B] flex items-center justify-center cursor-pointer shrink-0"
+                class="w-11 h-11 rounded-full border-0 bg-[#E8EAF8] text-[#23235B] flex items-center justify-center cursor-pointer shrink-0"
               >
                 <Settings class="w-4 h-4" aria-hidden="true" />
               </button>
@@ -105,9 +115,12 @@
               mode="currency"
               currency="NIO"
               locale="es-NI"
+              :min="0"
+              :minFractionDigits="2"
+              :maxFractionDigits="4"
               @update:modelValue="updateItemTotal(data)"
               size="small"
-              class="w-full max-w-[130px]"
+              class="w-full max-w-[135px]"
               inputClass="p-2 w-full font-mono"
             />
           </template>
@@ -128,23 +141,48 @@
           </template>
         </Column>
 
-        <Column field="line_total" header="Subtotal" headerClass="text-right" bodyClass="text-right">
+        <Column field="line_total" header="Subtotal" headerClass="text-right" bodyClass="text-right" style="min-width: 150px">
           <template #body="{ data }">
-            <span class="font-extrabold text-[#14153A] font-mono">{{ formatCurrency(data.line_total) }}</span>
+            <span v-if="readOnly" class="font-extrabold text-[#14153A] font-mono">{{ formatCurrency(data.line_total) }}</span>
+            <InputNumber
+              v-else
+              v-model="data.line_total"
+              mode="currency"
+              currency="NIO"
+              locale="es-NI"
+              :min="0"
+              :minFractionDigits="2"
+              :maxFractionDigits="2"
+              @update:modelValue="updateFromLineTotal(data)"
+              size="small"
+              class="w-full max-w-[145px] ml-auto"
+              inputClass="p-2 w-full text-right font-mono font-extrabold text-[#14153A]"
+            />
           </template>
         </Column>
 
-        <Column v-if="!readOnly" header="" style="width: 52px">
-          <template #body="{ index }">
-            <button
-              type="button"
-              @click.prevent="removeItem(index)"
-              aria-label="Quitar producto"
-              title="Quitar producto"
-              class="w-9 h-9 rounded-full border-0 bg-transparent hover:bg-[#FDE9E3] text-[#9B2C1F] flex items-center justify-center cursor-pointer"
-            >
-              <Trash2 class="w-4 h-4" aria-hidden="true" />
-            </button>
+        <Column v-if="!readOnly" header="" style="width: 104px">
+          <template #body="{ data, index }">
+            <div class="flex items-center justify-end gap-1">
+              <button
+                type="button"
+                @click.prevent="abrirCalculadoraLinea(data)"
+                aria-label="Calcular por cajas o monto"
+                title="Calcular por cajas / monto"
+                class="w-11 h-11 rounded-full border-0 bg-transparent hover:bg-[#E8EAF8] text-[#23235B] flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <Calculator class="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                @click.prevent="removeItem(index)"
+                aria-label="Quitar producto"
+                title="Quitar producto"
+                class="w-11 h-11 rounded-full border-0 bg-transparent hover:bg-[#FDE9E3] text-[#9B2C1F] flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <Trash2 class="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
           </template>
         </Column>
       </DataTable>
@@ -166,28 +204,159 @@
       @select="addProduct"
     />
 
-    <!-- Modal de configuración de paquetes -->
+    <!-- Modal de configuración de paquetes (solo Carnicería) -->
     <PurchasePackageModal
+      v-if="!companyStore.isMotoTech"
       v-model:visible="showPackageModal"
       :item="selectedPackageItem"
       :readOnly="readOnly"
       @save="onPackageSave"
     />
+
+    <!-- Calculadora rápida de línea (cajas / monto total) -->
+    <Dialog
+      v-model:visible="showCalcDialog"
+      header="Calcular por cajas / monto"
+      modal
+      class="w-full max-w-[95vw] sm:max-w-lg gl-dialog"
+      :blockScroll="true"
+    >
+      <div v-if="calcItem" class="flex flex-col gap-4 tabular-nums">
+        <div class="bg-[#F3F5FA] p-4 rounded-[18px] border border-[#E1E4F0] flex flex-wrap justify-between items-center gap-2">
+          <div class="min-w-0">
+            <span class="text-[12px] font-bold text-[#54587A] block">Producto</span>
+            <h4 class="m-0 text-[15px] font-extrabold text-[#14153A] truncate">{{ calcItem.product_name }}</h4>
+          </div>
+          <div class="text-right shrink-0">
+            <span class="text-[12px] text-[#54587A] block">Actual</span>
+            <span class="text-[13px] font-bold text-[#23235B] font-mono">
+              {{ calcItem.qty || 0 }} × {{ formatCurrency(calcItem.unit_cost) }}
+            </span>
+          </div>
+        </div>
+
+        <!-- 1. Cajas/Bultos × Peso/Unidades por caja -->
+        <div class="bg-white p-4 rounded-[18px] border border-[#E1E4F0] flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h5 class="m-0 text-[14px] font-extrabold text-[#14153A]">1. Calcular cantidad por cajas / bultos</h5>
+            <span v-if="!companyStore.isMotoTech && calcItem.tipo_ingreso === 'paquete'" class="px-2.5 py-0.5 rounded-full bg-[#FFF1E0] text-[#8A4B00] text-[11px] font-extrabold">
+              Según paquetes
+            </span>
+          </div>
+
+          <p v-if="!companyStore.isMotoTech && calcItem.tipo_ingreso === 'paquete'" class="m-0 text-[12px] text-[#54587A]">
+            En formato Paquete / Caja, la cantidad total se obtiene de los paquetes configurados ({{ calcItem.qty || 0 }} lbs).
+          </p>
+
+          <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="flex flex-col gap-1.5">
+              <label for="calc_cajas" class="text-[13px] font-bold text-[#14153A]">Cajas / Bultos</label>
+              <InputNumber
+                id="calc_cajas"
+                v-model="calcCajas"
+                :min="0.01"
+                :minFractionDigits="0"
+                :maxFractionDigits="3"
+                placeholder="Ej. 3"
+                fluid
+              />
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <label for="calc_peso_caja" class="text-[13px] font-bold text-[#14153A]">
+                {{ companyStore.isMotoTech || calcItem.tipo_ingreso === 'pieza' ? 'Unidades por caja' : 'Peso por caja (lbs)' }}
+              </label>
+              <InputNumber
+                id="calc_peso_caja"
+                v-model="calcPesoPorCaja"
+                :min="0.001"
+                :minFractionDigits="0"
+                :maxFractionDigits="3"
+                :placeholder="companyStore.isMotoTech || calcItem.tipo_ingreso === 'pieza' ? 'Ej. 12' : 'Ej. 45.50'"
+                fluid
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Monto total de la línea -->
+        <div class="bg-white p-4 rounded-[18px] border border-[#E1E4F0] flex flex-col gap-2">
+          <label for="calc_monto_total" class="text-[14px] font-extrabold text-[#14153A]">
+            2. Monto total de la línea (C$)
+          </label>
+          <InputNumber
+            id="calc_monto_total"
+            v-model="calcMontoTotal"
+            mode="currency"
+            currency="NIO"
+            locale="es-NI"
+            :min="0"
+            :minFractionDigits="2"
+            :maxFractionDigits="2"
+            placeholder="Opcional: ej. C$ 4,500.00"
+            fluid
+          />
+          <p class="m-0 text-[12px] text-[#54587A]">
+            Si ingresas el total de la factura para esta línea ({{ calcItem.tax_rate ? `incluye IVA ${calcItem.tax_rate}%` : 'Exento 0%' }}), calcularemos el costo unitario automáticamente.
+          </p>
+        </div>
+
+        <!-- Vista previa resultado -->
+        <div class="bg-[#23235B] text-white p-4 rounded-[20px] grid grid-cols-3 gap-2.5 text-center">
+          <div class="bg-white/10 p-2.5 rounded-[14px]">
+            <span class="text-[11px] text-[#C9CCEB] block font-semibold">Cantidad</span>
+            <span class="text-[16px] font-extrabold font-mono text-[#7FD8BE]">{{ calcPreview.qty }}</span>
+          </div>
+          <div class="bg-white/10 p-2.5 rounded-[14px]">
+            <span class="text-[11px] text-[#C9CCEB] block font-semibold">Costo unit.</span>
+            <span class="text-[16px] font-extrabold font-mono">C$ {{ calcPreview.unitCost.toFixed(4) }}</span>
+          </div>
+          <div class="bg-white/10 p-2.5 rounded-[14px]">
+            <span class="text-[11px] text-[#C9CCEB] block font-semibold">Subtotal</span>
+            <span class="text-[16px] font-extrabold font-mono">{{ formatCurrency(calcPreview.lineTotal) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <template #footer>
+        <div class="flex justify-end gap-2.5 w-full">
+          <button
+            type="button"
+            @click="showCalcDialog = false"
+            class="h-[46px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] cursor-pointer hover:bg-[#F3F5FA]"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            @click="aplicarCalculadoraLinea"
+            :disabled="!canApplyCalc"
+            class="h-[46px] px-6 rounded-full border-0 bg-[#23235B] text-white font-bold text-[14px] cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
+          >
+            <Check class="w-4 h-4" aria-hidden="true" />
+            <span>Aplicar a la línea</span>
+          </button>
+        </div>
+      </template>
+    </Dialog>
   </section>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { formatCurrency } from '../../utils/calculations'
 import { IVA_PORCENTAJE } from '../../constants'
+import { useCompanyStore } from '../../stores/companyStore'
 
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
+import Dialog from 'primevue/dialog'
 import InputNumber from 'primevue/inputnumber'
 import Select from 'primevue/select'
-import { Package, Plus, Settings, Trash2, ShoppingCart } from 'lucide-vue-next'
+import { Package, Plus, Settings, Trash2, ShoppingCart, Calculator, AlertTriangle, Check } from 'lucide-vue-next'
 import ProductSearchModal from '../common/ProductSearchModal.vue'
 import PurchasePackageModal from './PurchasePackageModal.vue'
+
+const companyStore = useCompanyStore()
 
 const props = defineProps({
   items: {
@@ -206,36 +375,48 @@ const showProductModal = ref(false)
 const showPackageModal = ref(false)
 const selectedPackageItem = ref(null)
 
+const showCalcDialog = ref(false)
+const calcItem = ref(null)
+const calcCajas = ref(null)
+const calcPesoPorCaja = ref(null)
+const calcMontoTotal = ref(null)
+
 const taxOptions = [
-    { label: 'Exento (0%)', value: 0 },
-    { label: `IVA (${IVA_PORCENTAJE}%)`, value: IVA_PORCENTAJE }
+  { label: 'Exento (0%)', value: 0 },
+  { label: `IVA (${IVA_PORCENTAJE}%)`, value: IVA_PORCENTAJE }
 ]
 
-const tipoIngresoOptions = [
-  { label: 'Granel (lbs)', value: 'granel' },
-  { label: 'Pieza (Unid.)', value: 'pieza' },
-  { label: 'Paquete / Caja', value: 'paquete' }
-]
+const tipoIngresoOptions = computed(() => {
+  if (companyStore.isMotoTech) {
+    return [
+      { label: 'Pieza (Unid.)', value: 'pieza' },
+      { label: 'Granel', value: 'granel' }
+    ]
+  }
+  return [
+    { label: 'Granel (lbs)', value: 'granel' },
+    { label: 'Pieza (Unid.)', value: 'pieza' },
+    { label: 'Paquete / Caja', value: 'paquete' }
+  ]
+})
 
 const addProduct = (p) => {
   if (!p) return
 
   const newItems = [...props.items]
   const existing = newItems.find((i) => i.product_id === p.id)
-  
+
   if (existing) {
-    existing.qty++
+    existing.qty = Math.round(((Number(existing.qty) || 0) + 1) * 1000) / 1000
     updateItemTotal(existing)
   } else {
     const qty = 1
-    const unit_cost = p.precio_compra || 0
-    const tax_rate = IVA_PORCENTAJE
+    const rawCost = Number(p.costo ?? p.precio_compra ?? 0)
+    const unit_cost = Number.isFinite(rawCost) ? rawCost : 0
+    const tax_rate = 0
     const base = qty * unit_cost
+    const defaultTipo = (companyStore.isMotoTech || p.tipo_venta === 'UNIDAD') ? 'pieza' : 'granel'
 
-    let defaultTipo = 'granel'
-    if (p.tipo_venta === 'PAQUETE') defaultTipo = 'paquete'
-    else if (p.tipo_venta === 'UNIDAD') defaultTipo = 'pieza'
-    
     const newItem = {
       id: crypto.randomUUID(),
       product_id: p.id,
@@ -247,30 +428,29 @@ const addProduct = (p) => {
       peso_caja: null,
       codigo_lote: null,
       paquetes_list: [],
-      line_total: base + base * (tax_rate / 100),
+      line_total: Math.round((base + base * (tax_rate / 100)) * 100) / 100,
     }
 
     newItems.push(newItem)
-    
-    // Si es tipo paquete por defecto, sugerir abrir el modal de paquetes inmediatamente
-    if (defaultTipo === 'paquete') {
-      abrirModalPaquetes(newItem)
-    }
   }
-  
+
   emit('update:items', newItems)
   showProductModal.value = false
 }
 
 const onTipoIngresoChange = (item) => {
-  if (item.tipo_ingreso === 'paquete') {
+  if (!companyStore.isMotoTech && item.tipo_ingreso === 'paquete') {
     abrirModalPaquetes(item)
   } else {
+    item.paquetes_list = []
+    item.peso_caja = null
+    item.codigo_lote = null
     updateItemTotal(item)
   }
 }
 
 const abrirModalPaquetes = (item) => {
+  if (companyStore.isMotoTech) return
   selectedPackageItem.value = item
   showPackageModal.value = true
 }
@@ -287,9 +467,77 @@ const onPackageSave = (data) => {
 }
 
 const updateItemTotal = (item) => {
-  const base = (item.qty || 0) * (item.unit_cost || 0)
-  item.line_total = base + base * ((item.tax_rate || 0) / 100)
+  const base = (Number(item.qty) || 0) * (Number(item.unit_cost) || 0)
+  item.line_total = Math.round((base + base * ((Number(item.tax_rate) || 0) / 100)) * 100) / 100
   emit('update:items', [...props.items])
+}
+
+const updateFromLineTotal = (item) => {
+  const total = Math.max(0, Number(item.line_total) || 0)
+  const qty = Number(item.qty) || 0
+  if (qty > 0) {
+    const factor = 1 + ((Number(item.tax_rate) || 0) / 100)
+    const totalSinIva = total / factor
+    item.unit_cost = Math.round((totalSinIva / qty) * 1000000) / 1000000
+  }
+  emit('update:items', [...props.items])
+}
+
+const abrirCalculadoraLinea = (item) => {
+  calcItem.value = item
+  calcCajas.value = null
+  calcPesoPorCaja.value = null
+  calcMontoTotal.value = null
+  showCalcDialog.value = true
+}
+
+const hasBoxesInput = computed(() => {
+  return (companyStore.isMotoTech || calcItem.value?.tipo_ingreso !== 'paquete')
+    && Number(calcCajas.value) > 0
+    && Number(calcPesoPorCaja.value) > 0
+})
+
+const hasMontoInput = computed(() => {
+  return calcMontoTotal.value !== null && calcMontoTotal.value !== undefined && calcMontoTotal.value !== '' && Number(calcMontoTotal.value) >= 0
+})
+
+const calcPreview = computed(() => {
+  const item = calcItem.value
+  if (!item) return { qty: 0, unitCost: 0, lineTotal: 0 }
+
+  const qty = hasBoxesInput.value
+    ? Math.round(Number(calcCajas.value) * Number(calcPesoPorCaja.value) * 1000) / 1000
+    : (Number(item.qty) || 0)
+
+  const factor = 1 + ((Number(item.tax_rate) || 0) / 100)
+  let unitCost = Number(item.unit_cost) || 0
+  let lineTotal = Math.round(qty * unitCost * factor * 100) / 100
+
+  if (hasMontoInput.value && qty > 0) {
+    lineTotal = Math.round(Number(calcMontoTotal.value) * 100) / 100
+    const totalSinIva = lineTotal / factor
+    unitCost = Math.round((totalSinIva / qty) * 1000000) / 1000000
+  }
+
+  return { qty, unitCost, lineTotal }
+})
+
+const canApplyCalc = computed(() => {
+  if (!calcItem.value) return false
+  if (!hasBoxesInput.value && !hasMontoInput.value) return false
+  return calcPreview.value.qty > 0
+})
+
+const aplicarCalculadoraLinea = () => {
+  if (!calcItem.value || !canApplyCalc.value) return
+
+  const { qty, unitCost, lineTotal } = calcPreview.value
+  calcItem.value.qty = qty
+  calcItem.value.unit_cost = unitCost
+  calcItem.value.line_total = lineTotal
+
+  emit('update:items', [...props.items])
+  showCalcDialog.value = false
 }
 
 const removeItem = (index) => {

@@ -40,16 +40,49 @@ const aggregateComprasPorDia = (compras) => {
   return Object.values(porDia).sort((a, b) => a.fecha.localeCompare(b.fecha))
 }
 
+const isDeliveredApartadoSale = (venta) => {
+  if (!venta) return false
+  if (venta.apartado_id) return true
+  const notes = String(venta.notes || '')
+  if (notes.startsWith('Venta generada por entrega de apartado ')) return true
+  return /\(Apartado [^)]+\)\s*$/i.test(String(venta.customer_name || ''))
+}
+
+async function fetchPaidSalesOrders(client, fechaInicio, fechaFin, isMotoTech, baseCols) {
+  const selectWithApt = isMotoTech ? `${baseCols}, notes, apartado_id` : baseCols
+  let { data, error } = await client
+    .from('sales_orders')
+    .select(selectWithApt)
+    .eq('status', 'paid')
+    .or(buildPaidDateFilter(fechaInicio, fechaFin))
+    .order('created_at', { ascending: false })
+
+  if (error && isMotoTech && (error.code === 'PGRST204' || error.code === '42703')) {
+    const msg = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`
+    if (/apartado_id/i.test(msg)) {
+      ;({ data, error } = await client
+        .from('sales_orders')
+        .select(`${baseCols}, notes`)
+        .eq('status', 'paid')
+        .or(buildPaidDateFilter(fechaInicio, fechaFin))
+        .order('created_at', { ascending: false }))
+    }
+  }
+
+  return { data, error }
+}
+
 export async function getVentasPorFecha(fechaInicio, fechaFin) {
   const store = useCompanyStore()
   const client = getClient()
 
-  const ventasPromise = client
-    .from('sales_orders')
-    .select('id, customer_name, status, total, subtotal, discount, tax, paid_at, created_at, payment_method')
-    .eq('status', 'paid')
-    .or(buildPaidDateFilter(fechaInicio, fechaFin))
-    .order('created_at', { ascending: false })
+  const ventasPromise = fetchPaidSalesOrders(
+    client,
+    fechaInicio,
+    fechaFin,
+    store.isMotoTech,
+    'id, customer_name, status, total, subtotal, discount, tax, paid_at, created_at, payment_method'
+  )
 
   const abonosPromise = store.isMotoTech
     ? client
@@ -63,7 +96,11 @@ export async function getVentasPorFecha(fechaInicio, fechaFin) {
   const [{ data, error }, { data: abonos, error: abonoErr }] = await Promise.all([ventasPromise, abonosPromise])
   if (error) throw error
 
-  const ventas = [...(data || [])]
+  // En MotoTech, excluir ventas generadas al entregar apartados para no duplicar ingresos ya sumados en apartados_abonos
+  const baseVentas = store.isMotoTech
+    ? (data || []).filter(v => !isDeliveredApartadoSale(v))
+    : (data || [])
+  const ventas = [...baseVentas]
 
   // En MotoTech, incluir únicamente primas y abonos de apartados no cancelados/devueltos
   if (store.isMotoTech && !abonoErr && abonos?.length > 0) {
@@ -106,11 +143,13 @@ export async function getItemsVentasPorFecha(fechaInicio, fechaFin) {
   const store = useCompanyStore()
   const client = getClient()
 
-  const ordersPromise = client
-    .from('sales_orders')
-    .select('id')
-    .eq('status', 'paid')
-    .or(buildPaidDateFilter(fechaInicio, fechaFin))
+  const ordersPromise = fetchPaidSalesOrders(
+    client,
+    fechaInicio,
+    fechaFin,
+    store.isMotoTech,
+    'id, customer_name'
+  )
 
   const aptsPromise = store.isMotoTech
     ? client
@@ -126,8 +165,12 @@ export async function getItemsVentasPorFecha(fechaInicio, fechaFin) {
   
   let allItems = []
 
-  if (orders && orders.length > 0) {
-    const orderIds = orders.map(o => o.id)
+  const filteredOrders = store.isMotoTech
+    ? (orders || []).filter(o => !isDeliveredApartadoSale(o))
+    : (orders || [])
+
+  if (filteredOrders.length > 0) {
+    const orderIds = filteredOrders.map(o => o.id)
     const { data, error } = await client
       .from('sales_order_items')
       .select('product_id, product_name, qty, unit_price, line_total')

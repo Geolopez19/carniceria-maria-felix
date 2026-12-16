@@ -257,18 +257,32 @@
 
           <label
             for="descontar_granel"
-            class="flex items-center gap-3 bg-[#F3F5FA] border border-[#E1E4F0] rounded-[16px] px-4 py-3 cursor-pointer"
+            class="flex items-center gap-3 bg-[#F3F5FA] border border-[#E1E4F0] rounded-[16px] px-4 py-3 min-h-[48px] cursor-pointer"
           >
             <input
               type="checkbox"
               id="descontar_granel"
               v-model="form.descontarGranel"
-              class="w-4 h-4 accent-[#23235B] rounded cursor-pointer shrink-0"
+              class="w-5 h-5 accent-[#23235B] rounded cursor-pointer shrink-0"
             />
             <span class="text-[13.5px] font-semibold text-[#14153A] select-none">
               Descontar del stock a granel (disponible: {{ Number(selectedProduct.stock_granel || 0).toLocaleString('es-NI', { maximumFractionDigits: 2 }) }} {{ selectedProduct.unidad_medida || 'lbs' }})
             </span>
           </label>
+
+          <div
+            v-if="!form.descontarGranel"
+            role="alert"
+            class="bg-[#FFF1E0] border border-[#F3D3A8] text-[#8A4B00] rounded-[16px] px-4 py-3.5 flex items-start gap-3 text-[13px] font-semibold"
+          >
+            <AlertTriangle class="w-5 h-5 shrink-0 mt-0.5 text-[#8A4B00]" aria-hidden="true" />
+            <div class="flex flex-col gap-0.5">
+              <span class="font-extrabold text-[#8A4B00]">Creación de paquete sin descuento a granel</span>
+              <span>
+                Esta opción suma {{ Number(form.peso || 0).toLocaleString('es-NI', { maximumFractionDigits: 3 }) }} {{ selectedProduct.unidad_medida || 'lbs' }} al stock empacado y al stock total sin restarlo del stock a granel. Úsala solo si este paquete es un ingreso nuevo y no proviene del granel disponible.
+              </span>
+            </div>
+          </div>
 
           <div
             v-if="form.descontarGranel && form.peso > (selectedProduct.stock_granel || 0)"
@@ -429,12 +443,70 @@
         </div>
       </template>
     </Dialog>
+
+    <!-- Modal Confirmación: Empaquetar sin descontar granel -->
+    <Dialog
+      v-model:visible="confirmSinGranelModal.visible"
+      header="Confirmar empaque sin descuento a granel"
+      modal
+      class="w-full max-w-[92vw] md:max-w-md gl-dialog"
+    >
+      <div class="flex flex-col gap-4 tabular-nums" v-if="selectedProduct">
+        <div class="bg-[#FFF1E0] border border-[#F3D3A8] text-[#8A4B00] rounded-[16px] p-4 flex items-start gap-3 text-[13px] font-semibold">
+          <AlertTriangle class="w-5 h-5 shrink-0 mt-0.5 text-[#8A4B00]" aria-hidden="true" />
+          <div class="flex flex-col gap-1">
+            <span class="font-extrabold">El stock a granel no se modificará</span>
+            <span>
+              Estás creando un paquete nuevo sin descontar del inventario a granel. Esto incrementará el stock empacado y el stock total de este producto.
+            </span>
+          </div>
+        </div>
+
+        <div class="bg-[#F3F5FA] border border-[#E1E4F0] rounded-[16px] p-4 flex flex-col gap-2 text-[14px]">
+          <div class="flex justify-between gap-3">
+            <span class="text-[#54587A]">Producto</span>
+            <span class="font-extrabold text-[#14153A] text-right">{{ selectedProduct.nombre }}</span>
+          </div>
+          <div class="flex justify-between gap-3">
+            <span class="text-[#54587A]">Peso del paquete</span>
+            <span class="font-mono font-extrabold text-[#23235B]">
+              {{ Number(form.peso || 0).toFixed(2) }} {{ selectedProduct.unidad_medida || 'lbs' }}
+            </span>
+          </div>
+          <div class="flex justify-between gap-3">
+            <span class="text-[#54587A]">Total etiqueta</span>
+            <span class="font-extrabold text-[#17714A]">{{ formatCurrency(form.precioTotal) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <template #footer>
+        <div class="flex justify-end gap-2.5 w-full">
+          <button
+            type="button"
+            @click="confirmSinGranelModal.visible = false"
+            class="h-[46px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] cursor-pointer hover:bg-[#F3F5FA]"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            @click="confirmarGuardarSinGranel"
+            :disabled="saving"
+            class="h-[46px] px-6 rounded-full border-0 bg-[#23235B] text-white font-bold text-[14px] cursor-pointer inline-flex items-center gap-2 disabled:opacity-60"
+          >
+            <span>{{ confirmSinGranelModal.printAfterSave ? 'Confirmar e imprimir' : 'Confirmar y guardar' }}</span>
+          </button>
+        </div>
+      </template>
+    </Dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, computed, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useQueryClient } from '@tanstack/vue-query'
 import { useCompanyStore } from '../stores/companyStore'
 import { getProductos } from '../services/productos'
 import { getLotesByProducto, crearLote, crearPaquete, updatePaqueteCodigo } from '../services/paquetes'
@@ -459,6 +531,7 @@ import {
 
 const route = useRoute()
 const router = useRouter()
+const queryClient = useQueryClient()
 const companyStore = useCompanyStore()
 
 // Estados de productos y lotes
@@ -490,6 +563,12 @@ const loteModal = ref({
     codigo_caja: '',
     peso_recibido: null
   }
+})
+
+const confirmSinGranelModal = ref({
+  visible: false,
+  printAfterSave: false,
+  confirmed: false
 })
 
 // Computados
@@ -672,8 +751,24 @@ const guardarLote = async () => {
 }
 
 // Guardado del paquete
+const confirmarGuardarSinGranel = async () => {
+  const printAfterSave = confirmSinGranelModal.value.printAfterSave
+  confirmSinGranelModal.value.visible = false
+  confirmSinGranelModal.value.confirmed = true
+  await guardarPaquete(printAfterSave)
+}
+
 const guardarPaquete = async (printAfterSave = false) => {
-  if (!isValidForm.value) return
+  if (!isValidForm.value || saving.value) return
+
+  if (!form.value.descontarGranel && !confirmSinGranelModal.value.confirmed) {
+    confirmSinGranelModal.value = {
+      visible: true,
+      printAfterSave,
+      confirmed: false
+    }
+    return
+  }
 
   try {
     saving.value = true
@@ -705,8 +800,13 @@ const guardarPaquete = async (printAfterSave = false) => {
       await imprimirEtiquetaLayout(result)
     }
 
-    // Actualizar datos de pantalla
-    await fetchAllProducts()
+    // Actualizar datos de pantalla y caché de inventario
+    await Promise.all([
+      fetchAllProducts(),
+      queryClient.invalidateQueries({ queryKey: ['productos'] }),
+      queryClient.invalidateQueries({ queryKey: ['paquetes'] }),
+      queryClient.invalidateQueries({ queryKey: ['inventario-resumen'] })
+    ])
     form.value.peso = null
     form.value.precioTotal = 0
     form.value.codigoQr = ''
@@ -720,6 +820,7 @@ const guardarPaquete = async (printAfterSave = false) => {
     }
   } finally {
     saving.value = false
+    confirmSinGranelModal.value.confirmed = false
   }
 }
 

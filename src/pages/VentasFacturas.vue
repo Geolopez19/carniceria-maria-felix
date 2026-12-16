@@ -1,9 +1,7 @@
 <template>
   <div class="max-w-7xl mx-auto flex flex-col gap-6 tabular-nums">
-    <!-- Ticket térmico (oculto en pantalla, visible al imprimir) -->
-    <div class="hidden print:block fixed inset-0 bg-white z-[9999] print-container">
-      <ReceiptTicket :order="printingOrder" :items="printingItems" :business="businessStore.settings" />
-    </div>
+    <!-- Ticket térmico (teletransportado a body para impresión limpia) -->
+    <ReceiptTicket :order="printingOrder" :items="printingItems" :business="businessStore.settings" />
 
     <!-- Encabezado GL Solutions · Noche y Menta -->
     <div class="flex flex-wrap items-center justify-between gap-4">

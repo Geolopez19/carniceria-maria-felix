@@ -75,7 +75,8 @@ import {
   FileText,
   ChevronLeft,
   Settings,
-  BookmarkCheck
+  BookmarkCheck,
+  Calculator
 } from 'lucide-vue-next'
 import { useRoute } from 'vue-router'
 import { supabase } from '../lib/supabaseClient'
@@ -134,6 +135,7 @@ const navigation = computed(() => {
       title: 'Administración',
       items: [
         { name: 'Reportes', path: '/reportes', icon: BarChart3 },
+        { name: 'Cierre de caja', path: '/cierre-caja', icon: Calculator },
         { name: 'Usuarios', path: '/usuarios', icon: Users },
         { name: 'Configuración', path: '/configuracion', icon: Settings },
       ]

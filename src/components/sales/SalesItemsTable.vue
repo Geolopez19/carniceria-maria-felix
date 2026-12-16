@@ -62,6 +62,14 @@
     </div>
 
     <div class="p-2 sm:p-4 bg-white">
+      <div
+        v-if="!readOnly && hasNegativeStockItems"
+        role="status"
+        class="mb-3 px-3.5 py-2.5 rounded-[14px] bg-[#FFF1E0] border border-[#F5D0A9] text-[#8A4B00] text-[12.5px] font-semibold flex items-center gap-2"
+      >
+        <i class="pi pi-info-circle text-sm shrink-0" aria-hidden="true"></i>
+        <span>Algunos productos quedarán en stock negativo temporalmente hasta que registres la compra. Puedes facturar sin problema.</span>
+      </div>
       <DataTable
         :value="items"
         class="bg-white p-datatable-sm"
@@ -72,9 +80,15 @@
       >
         <Column field="product_name" header="Producto" class="font-semibold">
           <template #body="{ data }">
-            <div class="flex flex-col">
+            <div class="flex flex-col gap-0.5">
               <span class="font-semibold text-slate-900 text-sm">{{ data.product_name }}</span>
               <span class="text-[10px] text-purple-600 font-mono font-medium">Unidad: {{ data.unidad_medida || 'lbs' }}</span>
+              <span
+                v-if="willGoNegative(data)"
+                class="inline-flex items-center gap-1 self-start mt-0.5 px-2 py-0.5 rounded-full bg-[#FFF1E0] text-[#8A4B00] text-[10.5px] font-bold tabular-nums"
+              >
+                Stock: {{ formatQty(data.stock_actual) }} · Quedará en {{ formatQty(getProjectedStock(data)) }} (pendiente compra)
+              </span>
             </div>
           </template>
         </Column>
@@ -83,10 +97,10 @@
             <InputNumber
               v-model="data.qty"
               :disabled="readOnly"
-              :min="0.01"
+              :min="0.001"
               :minFractionDigits="0"
-              :maxFractionDigits="2"
-              :step="0.5"
+              :maxFractionDigits="3"
+              :step="getQtyStep(data)"
               @update:modelValue="updateItemTotal(data)"
               class="w-full p-inputtext-sm font-mono"
             />
@@ -193,9 +207,10 @@
           <InputNumber 
             id="peso_input" 
             v-model="pesoDialog.peso" 
-            :min="0.01" 
-            :minFractionDigits="2" 
+            :min="0.001" 
+            :minFractionDigits="0" 
             :maxFractionDigits="3" 
+            :step="0.5"
             fluid 
             autoFocus 
             @keydown.enter.prevent="confirmarPeso"
@@ -213,7 +228,7 @@
 </template>
 
 <script setup>
-import { ref, nextTick } from "vue";
+import { ref, computed, nextTick } from "vue";
 import { formatCurrency } from "../../utils/calculations";
 import { IVA_PORCENTAJE } from "../../constants";
 import { getProductoByCodigo } from "../../services/productos";
@@ -264,6 +279,27 @@ const taxOptions = [
     { label: 'Exento (0%)', value: 0 },
     { label: `IVA (${IVA_PORCENTAJE}%)`, value: IVA_PORCENTAJE }
 ];
+
+const getAvailableStock = (p) => {
+  const isMotoTech = (localStorage.getItem('active_company_id') === 'mototech');
+  return isMotoTech ? Number(p?.stock ?? 0) : Number(p?.stock_granel ?? p?.stock ?? 0);
+};
+
+const getQtyStep = (item) => {
+  const unit = (item?.unidad_medida || '').toLowerCase();
+  return item?.tipo_venta === 'PESO' || ['lbs', 'kg', 'g', 'gr', 'oz', 'l', 'lt', 'ml', 'm', 'mt'].includes(unit) ? 0.5 : 1;
+};
+
+const formatQty = (val) =>
+  Number(val || 0).toLocaleString('es-NI', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
+
+const getProjectedStock = (item) =>
+  Math.round((Number(item?.stock_actual || 0) - Number(item?.qty || 0)) * 1000) / 1000;
+
+const willGoNegative = (item) =>
+  !props.readOnly && !item?.package_id && item?.stock_actual !== undefined && item?.stock_actual !== null && getProjectedStock(item) < 0;
+
+const hasNegativeStockItems = computed(() => (props.items || []).some(willGoNegative));
 
 const handleBarcodeScan = async () => {
   const code = barcodeQuery.value ? barcodeQuery.value.trim() : "";
@@ -330,13 +366,16 @@ const processProductSelection = (p) => {
 };
 
 const addProduct = (p) => {
-  if (!p) return;
+  if (!p) return
 
   const newItems = [...props.items];
   const existing = newItems.find((i) => i.product_id === p.id && !i.package_id);
+  const stockActual = getAvailableStock(p);
 
   if (existing) {
-    existing.qty++;
+    existing.qty = Math.round((Number(existing.qty || 0) + 1) * 1000) / 1000;
+    existing.stock_actual = stockActual;
+    existing.tipo_venta = p.tipo_venta || existing.tipo_venta || 'UNIDAD';
     updateItemTotal(existing);
   } else {
     const qty = 1;
@@ -348,6 +387,8 @@ const addProduct = (p) => {
       product_id: p.id,
       product_name: p.nombre,
       unidad_medida: p.unidad_medida || 'lbs',
+      tipo_venta: p.tipo_venta || 'UNIDAD',
+      stock_actual: stockActual,
       qty,
       unit_price,
       tax_rate,
@@ -399,14 +440,17 @@ const addPackageItem = (pkg) => {
 
 const confirmarPeso = () => {
   const p = pesoDialog.value.producto;
-  const peso = pesoDialog.value.peso;
+  const peso = Number(pesoDialog.value.peso);
   if (!p || peso <= 0) return;
 
   const newItems = [...props.items];
   const existing = newItems.find((i) => i.product_id === p.id && !i.package_id);
+  const stockActual = getAvailableStock(p);
 
   if (existing) {
-    existing.qty += peso;
+    existing.qty = Math.round((Number(existing.qty || 0) + peso) * 1000) / 1000;
+    existing.stock_actual = stockActual;
+    existing.tipo_venta = p.tipo_venta || existing.tipo_venta || 'PESO';
     updateItemTotal(existing);
   } else {
     const qty = peso;
@@ -418,6 +462,8 @@ const confirmarPeso = () => {
       product_id: p.id,
       product_name: p.nombre,
       unidad_medida: p.unidad_medida || 'lbs',
+      tipo_venta: p.tipo_venta || 'PESO',
+      stock_actual: stockActual,
       qty,
       unit_price,
       tax_rate,

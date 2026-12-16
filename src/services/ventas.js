@@ -94,9 +94,34 @@ export async function patchOrder(orderId, patch) {
 
 export async function searchProducts(q, limit = 8) {
   const supabase = getActiveSupabase()
-  const { data, error } = await supabase.from('productos').select('id,nombre,precio,stock').ilike('nombre', `%${q}%`).limit(limit)
+  const s = (q || '').trim().replace(/"/g, '')
+  const isMotoTech = (localStorage.getItem('active_company_id') === 'mototech')
+  const selectCols = isMotoTech
+    ? 'id,nombre,codigo,codigo_barra,precio,stock,unidad_medida,tipo_venta'
+    : 'id,nombre,codigo,precio,stock,stock_granel,stock_empacado,unidad_medida,tipo_venta'
+
+  let query = supabase.from('productos').select(selectCols)
+  if (s) {
+    const orFilters = isMotoTech
+      ? `nombre.ilike."%${s}%",codigo.ilike."%${s}%",codigo_barra.ilike."%${s}%"`
+      : `nombre.ilike."%${s}%",codigo.ilike."%${s}%"`
+    query = query.or(orFilters)
+  }
+
+  const { data, error } = await query.limit(limit)
   if (error) throw error
   return data || []
+}
+
+export async function getProductsStockMap(productIds = []) {
+  const ids = [...new Set((productIds || []).filter(Boolean))]
+  if (ids.length === 0) return new Map()
+  const supabase = getActiveSupabase()
+  const isMotoTech = (localStorage.getItem('active_company_id') === 'mototech')
+  const selectCols = isMotoTech ? 'id,stock,unidad_medida,tipo_venta' : 'id,stock,stock_granel,unidad_medida,tipo_venta'
+  const { data, error } = await supabase.from('productos').select(selectCols).in('id', ids)
+  if (error) throw error
+  return new Map((data || []).map(p => [p.id, p]))
 }
 
 export async function deleteItem(itemId) {
