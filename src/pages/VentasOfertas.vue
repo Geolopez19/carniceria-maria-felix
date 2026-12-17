@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-7xl mx-auto">
+  <div class="max-w-7xl mx-auto tabular-nums">
     <!-- Ticket térmico (teletransportado a body para impresión limpia) -->
     <ReceiptTicket :order="printingOrder" :items="printingItems" :business="activeBusiness" />
 
@@ -18,9 +18,7 @@
         @click.prevent="createOffer"
         class="h-[50px] px-6 rounded-full bg-[#7FD8BE] text-[#14153A] font-extrabold text-[15px] inline-flex items-center justify-center gap-2 border-0 cursor-pointer transition-opacity hover:opacity-90 w-full md:w-auto"
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14153A" stroke-width="2.8" stroke-linecap="round" aria-hidden="true">
-          <path d="M12 5v14M5 12h14"/>
-        </svg>
+        <Plus class="w-[18px] h-[18px]" stroke-width="2.8" aria-hidden="true" />
         Nueva oferta
       </button>
     </div>
@@ -102,9 +100,7 @@
       <!-- Search Bar -->
       <div class="px-6 py-4 border-b border-[#EAECF5] flex flex-wrap items-center justify-between gap-3">
         <label class="flex items-center gap-3 bg-[#F3F5FA] border border-[#E1E4F0] rounded-full px-4 h-[46px] w-full md:w-96 focus-within:border-2 focus-within:border-[#23235B]">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#54587A" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
-          </svg>
+          <Search class="w-4 h-4 text-[#54587A] shrink-0" aria-hidden="true" />
           <input
             v-model="searchText"
             type="text"
@@ -130,7 +126,7 @@
         scrollable
         @row-click="onRowClick"
         :rowClass="() => 'cursor-pointer'"
-        class="modern-table"
+        class="gl-table gl-fade-in"
       >
         <Column field="invoice_number" header="#" style="width: 100px">
           <template #body="{ data }">
@@ -155,24 +151,31 @@
         </Column>
         <Column field="status" header="Estado">
           <template #body="{ data }">
-            <Tag
-              :value="statusLabel(data.status)"
-              :severity="statusSeverity(data.status)"
-              class="px-3 py-1 rounded-full uppercase text-[11px] font-extrabold"
-            />
+            <span
+              class="px-3 py-1 rounded-full text-[11px] font-extrabold whitespace-nowrap inline-block"
+              :class="
+                data.status === 'paid'
+                  ? 'bg-[#E3F6EC] text-[#17714A]'
+                  : data.status === 'cancelled'
+                    ? 'bg-[#FDE9E3] text-[#9B2C1F]'
+                    : 'bg-[#E8EAF8] text-[#23235B]'
+              "
+            >
+              {{ statusLabel(data.status) }}
+            </span>
           </template>
         </Column>
         <Column field="payment_method" header="Pago" style="min-width: 140px">
           <template #body="{ data }">
-            <span 
-              v-if="data.payment_method" 
-              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"
+            <span
+              v-if="data.payment_method"
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-bold whitespace-nowrap"
               :class="data.payment_method === 'credito' ? 'bg-[#FFF1E0] text-[#8A4B00]' : 'bg-[#F3F5FA] text-[#43476B]'"
             >
-              <i :class="[getPaymentMethodIcon(data.payment_method), data.payment_method === 'credito' ? 'text-[#8A4B00]' : 'text-[#23235B]']" class="text-[11px]"></i>
+              <i :class="[getPaymentMethodIcon(data.payment_method), data.payment_method === 'credito' ? 'text-[#8A4B00]' : 'text-[#23235B]']" class="text-[11px]" aria-hidden="true"></i>
               {{ getPaymentMethodLabel(data.payment_method) }}
             </span>
-            <span v-else class="text-xs text-[#54587A] italic">—</span>
+            <span v-else class="text-[12px] text-[#54587A]">—</span>
           </template>
         </Column>
         <Column field="total" header="Total" headerClass="text-right" bodyClass="text-right">
@@ -196,32 +199,13 @@
         >
           <template #body="{ data }">
             <div class="flex justify-center gap-1">
-              <Button
-                type="button"
-                icon="pi pi-pencil"
-                severity="info"
-                text
-                rounded
-                aria-label="Editar oferta"
-                class="w-11 h-11 min-w-[44px] min-h-[44px]"
-                @click="
-                  (e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    openOffer(data);
-                  }
-                "
+              <button
                 v-if="data.status === 'draft'"
-                v-tooltip.top="'Editar'"
-              />
-              <Button
                 type="button"
-                icon="pi pi-eye"
-                severity="secondary"
-                text
-                rounded
-                aria-label="Ver detalles"
-                class="w-11 h-11 min-w-[44px] min-h-[44px]"
+                aria-label="Editar oferta"
+                title="Editar"
+                v-tooltip.top="'Editar'"
+                class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full border-0 bg-transparent hover:bg-[#E8EAF8] text-[#23235B] flex items-center justify-center cursor-pointer transition-colors"
                 @click="
                   (e) => {
                     e.preventDefault();
@@ -229,17 +213,32 @@
                     openOffer(data);
                   }
                 "
+              >
+                <Pencil class="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
                 v-else
-                v-tooltip.top="'Ver detalles'"
-              />
-              <Button
                 type="button"
-                icon="pi pi-print"
-                severity="help"
-                text
-                rounded
+                aria-label="Ver detalles"
+                title="Ver detalles"
+                v-tooltip.top="'Ver detalles'"
+                class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full border-0 bg-transparent hover:bg-[#E8EAF8] text-[#23235B] flex items-center justify-center cursor-pointer transition-colors"
+                @click="
+                  (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openOffer(data);
+                  }
+                "
+              >
+                <Eye class="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
                 aria-label="Imprimir cotización o factura"
-                class="w-11 h-11 min-w-[44px] min-h-[44px]"
+                title="Imprimir"
+                v-tooltip.top="'Imprimir'"
+                class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full border-0 bg-transparent hover:bg-[#F3F5FA] text-[#43476B] hover:text-[#14153A] flex items-center justify-center cursor-pointer transition-colors"
                 @click="
                   (e) => {
                     e.preventDefault();
@@ -247,16 +246,16 @@
                     handlePrint(data, e, false);
                   }
                 "
-                v-tooltip.top="'Imprimir'"
-              />
-              <Button
+              >
+                <Printer class="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                v-if="data.status === 'paid'"
                 type="button"
-                icon="pi pi-receipt"
-                severity="info"
-                text
-                rounded
                 aria-label="Imprimir ticket"
-                class="w-11 h-11 min-w-[44px] min-h-[44px]"
+                title="Imprimir Ticket"
+                v-tooltip.top="'Imprimir Ticket'"
+                class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full border-0 bg-transparent hover:bg-[#E8EAF8] text-[#23235B] flex items-center justify-center cursor-pointer transition-colors"
                 @click="
                   (e) => {
                     e.preventDefault();
@@ -264,17 +263,15 @@
                     handlePrintTicket(data, e, false);
                   }
                 "
-                v-if="data.status === 'paid'"
-                v-tooltip.top="'Imprimir Ticket'"
-              />
-              <Button
+              >
+                <Receipt class="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
                 type="button"
-                icon="pi pi-image"
-                severity="secondary"
-                text
-                rounded
                 aria-label="Descargar imagen"
-                class="w-11 h-11 min-w-[44px] min-h-[44px] text-[#23235B]"
+                title="Descargar Imagen"
+                v-tooltip.top="'Descargar Imagen'"
+                class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full border-0 bg-transparent hover:bg-[#E8EAF8] text-[#23235B] flex items-center justify-center cursor-pointer transition-colors"
                 @click="
                   (e) => {
                     e.preventDefault();
@@ -282,16 +279,15 @@
                     handleDownloadImage(data, e, false);
                   }
                 "
-                v-tooltip.top="'Descargar Imagen'"
-              />
-              <Button
+              >
+                <ImageIcon class="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
                 type="button"
-                icon="pi pi-download"
-                severity="success"
-                text
-                rounded
                 aria-label="Descargar PDF"
-                class="w-11 h-11 min-w-[44px] min-h-[44px]"
+                title="Descargar PDF"
+                v-tooltip.top="'Descargar PDF'"
+                class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full border-0 bg-transparent hover:bg-[#E3F6EC] text-[#17714A] flex items-center justify-center cursor-pointer transition-colors"
                 @click="
                   (e) => {
                     e.preventDefault();
@@ -299,8 +295,9 @@
                     handleDownloadPDF(data, e, false);
                   }
                 "
-                v-tooltip.top="'Descargar PDF'"
-              />
+              >
+                <Download class="w-4 h-4" aria-hidden="true" />
+              </button>
             </div>
           </template>
         </Column>
@@ -311,49 +308,48 @@
     <Drawer
       v-model:visible="drawerVisible"
       position="right"
-      class="modern-drawer !w-full lg:!w-[80vw] xl:!w-[1100px]"
+      class="modern-drawer !w-full lg:!w-[82vw] xl:!w-[1120px]"
       :blockScroll="true"
       :modal="true"
     >
       <template #header>
-        <div class="flex items-center gap-4">
-          <div
-            class="bg-indigo-600 p-3 rounded-xl shadow-lg shadow-indigo-200"
-          >
-            <i
-              :class="
-                currentOrder?.status === 'paid'
-                  ? 'pi pi-receipt'
-                  : 'pi pi-file-edit'
-              "
-              class="text-white text-2xl"
-            ></i>
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-11 h-11 rounded-[14px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+            <Receipt v-if="currentOrder?.status === 'paid'" class="w-5 h-5" aria-hidden="true" />
+            <FileText v-else class="w-5 h-5" aria-hidden="true" />
           </div>
-          <div>
-            <h2 class="text-2xl font-black text-slate-800">
-              {{ currentOrder?.status === "paid" ? "Factura" : "Oferta" }} #{{
-                currentOrder?.invoice_number ?? currentOrder?.number ?? "Nueva"
-              }}
-            </h2>
-            <div class="flex items-center gap-2 mt-1">
-              <Tag
-                :value="statusLabel(currentOrder?.status)"
-                :severity="statusSeverity(currentOrder?.status)"
-                class="px-2 py-0.5 rounded-md uppercase text-[10px]"
-              />
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="m-0 text-[20px] font-extrabold tracking-[-0.02em] text-[#14153A]">
+                {{ currentOrder?.status === "paid" ? "Factura" : "Oferta" }} #{{
+                  currentOrder?.invoice_number ?? currentOrder?.number ?? "Nueva"
+                }}
+              </h2>
               <span
-                v-if="currentOrder?.created_at"
-                class="text-xs text-slate-400"
+                class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold whitespace-nowrap"
+                :class="
+                  currentOrder?.status === 'paid'
+                    ? 'bg-[#E3F6EC] text-[#17714A]'
+                    : currentOrder?.status === 'cancelled'
+                      ? 'bg-[#FDE9E3] text-[#9B2C1F]'
+                      : 'bg-[#E8EAF8] text-[#23235B]'
+                "
               >
-                {{ new Date(currentOrder.created_at).toLocaleString() }}
+                {{ statusLabel(currentOrder?.status) }}
               </span>
             </div>
+            <span
+              v-if="currentOrder?.created_at"
+              class="text-[12px] text-[#54587A] block mt-0.5"
+            >
+              {{ new Date(currentOrder.created_at).toLocaleString('es-NI') }}
+            </span>
           </div>
         </div>
       </template>
 
-      <div class="flex flex-col h-full bg-gradient-to-b from-slate-50 to-white">
-        <div class="flex-1 overflow-y-auto p-3 md:p-8 space-y-4 md:space-y-8">
+      <div class="flex flex-col h-full min-h-0 bg-[#F3F5FA] tabular-nums">
+        <div class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5">
           <!-- Cliente -->
           <SalesCustomerForm
             v-model="customer"
@@ -361,89 +357,108 @@
             @select="customerId = $event.id"
           />
 
-          <!-- Configuración de Oferta: Método de Pago e IVA -->
-          <div class="bg-white rounded-xl shadow-md border border-indigo-100 overflow-hidden">
-            <div class="bg-gradient-to-r from-slate-50 to-indigo-50/40 px-4 sm:px-6 py-3 border-b border-indigo-100 flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <div class="bg-indigo-100 p-1.5 rounded-md text-indigo-600">
-                  <i class="pi pi-credit-card text-lg"></i>
+          <!-- Condiciones de venta (desplegable y compacto) -->
+          <section class="bg-white rounded-[24px] border border-[#E1E4F0] overflow-hidden">
+            <button
+              type="button"
+              :aria-expanded="conditionsExpanded"
+              aria-controls="condiciones-venta-panel"
+              @click="conditionsExpanded = !conditionsExpanded"
+              class="w-full min-h-[44px] px-4 py-3 border-0 bg-transparent hover:bg-[#F3F5FA]/60 flex items-center justify-between gap-3 text-left cursor-pointer transition-colors"
+            >
+              <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <div class="w-8 h-8 rounded-[10px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+                  <CreditCard class="w-4 h-4" aria-hidden="true" />
                 </div>
-                <h3 class="text-base font-bold text-slate-800">Condiciones de Venta</h3>
-              </div>
-              <span class="text-xs text-slate-500 font-medium">Requerido para facturar</span>
-            </div>
+                <span class="text-[14px] font-extrabold text-[#14153A] whitespace-nowrap">
+                  Condiciones de venta
+                </span>
 
-            <div class="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-              <!-- Método de Pago -->
-              <div class="flex flex-col gap-2">
-                <label class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                  <i class="pi pi-wallet text-indigo-500"></i>
-                  Método de Pago <span class="text-xs font-normal text-slate-400 lowercase">(obligatorio para facturar)</span>
+                <span
+                  class="px-2.5 py-0.5 rounded-full text-[12px] font-bold whitespace-nowrap"
+                  :class="
+                    paymentMethodError
+                      ? 'bg-[#FDE9E3] text-[#9B2C1F]'
+                      : paymentMethod
+                        ? 'bg-[#E8EAF8] text-[#23235B]'
+                        : 'bg-[#FFF1E0] text-[#8A4B00]'
+                  "
+                >
+                  {{ paymentMethod ? getPaymentMethodLabel(paymentMethod) : 'Pago pendiente' }}
+                </span>
+
+                <span
+                  class="px-2.5 py-0.5 rounded-full text-[12px] font-bold whitespace-nowrap"
+                  :class="discountSummaryBadgeClass"
+                >
+                  {{ discountSummaryLabel }}
+                </span>
+              </div>
+
+              <ChevronDown
+                class="w-4 h-4 text-[#54587A] shrink-0 transition-transform duration-200"
+                :class="conditionsExpanded ? 'rotate-180' : ''"
+                aria-hidden="true"
+              />
+            </button>
+
+            <div
+              v-show="conditionsExpanded"
+              id="condiciones-venta-panel"
+              class="px-4 pb-4 pt-3 border-t border-[#EAECF5] grid grid-cols-1 sm:grid-cols-2 gap-3 items-start"
+            >
+              <!-- Método de pago -->
+              <div class="flex flex-col gap-1.5 min-w-0">
+                <label
+                  for="offer_payment_method"
+                  class="text-[13px] font-bold text-[#14153A] flex items-center gap-1.5"
+                >
+                  <span>Método de pago</span>
+                  <span class="text-[11px] font-semibold text-[#54587A]">(obligatorio)</span>
                 </label>
                 <Select
+                  inputId="offer_payment_method"
                   v-model="paymentMethod"
                   :options="paymentMethodOptions"
                   optionLabel="label"
                   optionValue="value"
-                  placeholder="Seleccione un método de pago..."
+                  placeholder="Seleccionar método..."
                   :disabled="readOnly"
-                  class="w-full"
-                  :class="{ 'p-invalid border-rose-400': paymentMethodError }"
+                  :invalid="paymentMethodError"
+                  class="w-full gl-compact-select"
+                  :class="{ 'gl-compact-select-invalid': paymentMethodError }"
                   @change="paymentMethodError = false"
+                />
+                <p
+                  v-if="paymentMethodError"
+                  class="m-0 text-[12px] font-bold text-[#9B2C1F] flex items-center gap-1.5"
                 >
-                  <template #value="slotProps">
-                    <div v-if="slotProps.value" class="flex items-center gap-2">
-                      <i :class="getPaymentMethodIcon(slotProps.value)" class="text-indigo-600"></i>
-                      <span class="font-medium text-slate-800">{{ getPaymentMethodLabel(slotProps.value) }}</span>
-                    </div>
-                    <span v-else class="text-slate-400">{{ slotProps.placeholder }}</span>
-                  </template>
-                  <template #option="slotProps">
-                    <div class="flex items-center gap-2 py-1">
-                      <i :class="slotProps.option.icon" class="text-indigo-600 text-base w-5"></i>
-                      <span class="font-medium text-slate-700">{{ slotProps.option.label }}</span>
-                    </div>
-                  </template>
-                </Select>
-                <small v-if="paymentMethodError" class="text-rose-500 font-medium flex items-center gap-1">
-                  <i class="pi pi-exclamation-circle text-xs"></i> Seleccione un método de pago.
-                </small>
-                <small v-else class="text-slate-400 text-[11px]">
-                  Especifique cómo cancelará o cotiza el cliente.
-                </small>
+                  <AlertCircle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Seleccione un método de pago.</span>
+                </p>
               </div>
 
-              <!-- Cliente Gym Switch -->
-              <div class="flex flex-col gap-2">
-                <label class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                  <i class="pi pi-star text-amber-500"></i>
-                  Beneficio Gym
-                </label>
-                <div 
-                  class="flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer select-none"
-                  :class="isGym ? 'bg-amber-50/60 border-amber-300 shadow-xs' : 'bg-slate-50/70 border-slate-200 hover:bg-slate-100/70'"
-                  @click="toggleGym"
+              <!-- Descuento -->
+              <div class="flex flex-col gap-1.5 min-w-0">
+                <label
+                  for="offer_discount_select"
+                  class="text-[13px] font-bold text-[#14153A]"
                 >
-                  <div class="flex items-center gap-3">
-                    <div 
-                      class="w-6 h-6 rounded-md flex items-center justify-center transition-colors border"
-                      :class="isGym ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-slate-300 text-transparent'"
-                    >
-                      <i class="pi pi-check text-xs font-bold"></i>
-                    </div>
-                    <div>
-                      <span class="text-sm font-bold block" :class="isGym ? 'text-amber-800' : 'text-slate-700'">
-                        Cliente Gym
-                      </span>
-                      <span class="text-[11px] block" :class="isGym ? 'text-amber-600 font-medium' : 'text-slate-400'">
-                        {{ isGym ? 'Se quita IVA y se muestra descuento' : 'Desactivado' }}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                  Descuento
+                </label>
+                <Select
+                  inputId="offer_discount_select"
+                  v-model="selectedDiscountOption"
+                  :options="discountOptions"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Sin descuento"
+                  :disabled="readOnly"
+                  class="w-full gl-compact-select"
+                />
               </div>
             </div>
-          </div>
+          </section>
 
           <!-- Productos -->
           <SalesItemsTable 
@@ -461,48 +476,20 @@
         </div>
 
         <!-- Acciones Fijas en la parte inferior -->
-        <div class="p-4 border-t border-indigo-100 bg-white">
-          <div class="flex gap-2 flex-wrap justify-center">
-            <template v-if="currentOrder?.status === 'draft'">
-              <Button
-                type="button"
-                label="Generar Oferta"
-                icon="pi pi-save"
-                size="small"
-                :loading="isSaving"
-                @click.prevent="saveOffer"
-                class="bg-indigo-600 !text-white hover:bg-indigo-700 border-0 shadow-md"
-                style="color: white !important"
-              />
-              <Button
-                type="button"
-                label="Facturar Ahora"
-                icon="pi pi-check-circle"
-                severity="success"
-                size="small"
-                :loading="isSaving"
-                @click.prevent="handleFacturar"
-                class="shadow-md bg-green-600 !text-white hover:bg-green-700 border-0"
-                style="color: white !important"
-              />
-            </template>
-            <template v-else-if="currentOrder?.status === 'paid'">
-              <Button
-                type="button"
-                label="Cancelar Venta"
-                icon="pi pi-ban"
-                severity="danger"
-                size="small"
-                @click.prevent="handleCancelar"
-                class="shadow-md !text-white"
-                style="color: white !important"
-              />
-            </template>
-            <Button
+        <div class="px-6 py-4 border-t border-[#EAECF5] bg-white flex flex-wrap justify-between items-center gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              v-if="currentOrder?.status === 'paid'"
               type="button"
-              label="Imprimir"
-              icon="pi pi-print"
-              size="small"
+              @click.prevent="handleCancelar"
+              class="min-h-[46px] h-[46px] px-5 rounded-full border-0 bg-[#FDE9E3] text-[#9B2C1F] font-bold text-[14px] cursor-pointer inline-flex items-center justify-center gap-2 hover:opacity-90"
+            >
+              <Ban class="w-4 h-4" aria-hidden="true" />
+              <span>Cancelar Venta</span>
+            </button>
+            <button
+              v-if="currentOrder?.id || items.length > 0"
+              type="button"
               aria-label="Imprimir cotización o factura"
               @click="
                 (e) => {
@@ -510,15 +497,14 @@
                   handlePrint(currentOrder, e, true);
                 }
               "
-              v-if="currentOrder?.id || items.length > 0"
-              class="min-h-[44px] bg-blue-500 hover:bg-blue-600 border-0 !text-white"
-              style="color: white !important"
-            />
-            <Button
+              class="min-h-[46px] h-[46px] px-4 rounded-full border border-[#E1E4F0] bg-white text-[#23235B] font-bold text-[14px] cursor-pointer inline-flex items-center justify-center gap-2 hover:bg-[#F3F5FA]"
+            >
+              <Printer class="w-4 h-4" aria-hidden="true" />
+              <span>Imprimir</span>
+            </button>
+            <button
+              v-if="currentOrder?.id && currentOrder?.status === 'paid'"
               type="button"
-              label="Ticket"
-              icon="pi pi-receipt"
-              size="small"
               aria-label="Imprimir ticket térmico"
               @click="
                 (e) => {
@@ -526,15 +512,14 @@
                   handlePrintTicket(currentOrder, e, true);
                 }
               "
-              v-if="currentOrder?.id && currentOrder?.status === 'paid'"
-              class="min-h-[44px] bg-cyan-600 hover:bg-cyan-700 border-0 !text-white shadow-md mx-2"
-              style="color: white !important"
-            />
-            <Button
+              class="min-h-[46px] h-[46px] px-4 rounded-full border border-[#E1E4F0] bg-white text-[#23235B] font-bold text-[14px] cursor-pointer inline-flex items-center justify-center gap-2 hover:bg-[#F3F5FA]"
+            >
+              <Receipt class="w-4 h-4" aria-hidden="true" />
+              <span>Ticket</span>
+            </button>
+            <button
+              v-if="currentOrder?.id || items.length > 0"
               type="button"
-              label="Imagen"
-              icon="pi pi-image"
-              size="small"
               aria-label="Descargar imagen de cotización o factura"
               @click="
                 (e) => {
@@ -542,15 +527,14 @@
                   handleDownloadImage(currentOrder, e, true);
                 }
               "
+              class="min-h-[46px] h-[46px] px-4 rounded-full border border-[#E1E4F0] bg-white text-[#23235B] font-bold text-[14px] cursor-pointer inline-flex items-center justify-center gap-2 hover:bg-[#F3F5FA]"
+            >
+              <ImageIcon class="w-4 h-4" aria-hidden="true" />
+              <span>Imagen</span>
+            </button>
+            <button
               v-if="currentOrder?.id || items.length > 0"
-              class="min-h-[44px] bg-[#23235B] hover:opacity-90 border-0 !text-white shadow-md"
-              style="color: white !important"
-            />
-            <Button
               type="button"
-              label="PDF"
-              icon="pi pi-download"
-              size="small"
               aria-label="Descargar PDF"
               @click="
                 (e) => {
@@ -558,10 +542,34 @@
                   handleDownloadPDF(currentOrder, e, true);
                 }
               "
-              v-if="currentOrder?.id || items.length > 0"
-              class="min-h-[44px] bg-blue-600 !text-white hover:bg-blue-700 border-0 shadow-md"
-              style="color: white !important"
-            />
+              class="min-h-[46px] h-[46px] px-4 rounded-full border border-[#E1E4F0] bg-white text-[#23235B] font-bold text-[14px] cursor-pointer inline-flex items-center justify-center gap-2 hover:bg-[#F3F5FA]"
+            >
+              <Download class="w-4 h-4" aria-hidden="true" />
+              <span>PDF</span>
+            </button>
+          </div>
+
+          <div v-if="currentOrder?.status === 'draft'" class="flex flex-wrap items-center gap-2.5 ml-auto">
+            <button
+              type="button"
+              :disabled="isSaving"
+              @click.prevent="saveOffer"
+              class="min-h-[46px] h-[48px] px-5 rounded-full border-0 bg-[#23235B] text-white font-bold text-[14px] cursor-pointer inline-flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-50"
+            >
+              <i v-if="isSaving" class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+              <Save v-else class="w-4 h-4" aria-hidden="true" />
+              <span>Generar Oferta</span>
+            </button>
+            <button
+              type="button"
+              :disabled="isSaving"
+              @click.prevent="handleFacturar"
+              class="min-h-[46px] h-[48px] px-6 rounded-full border-0 bg-[#7FD8BE] text-[#14153A] font-extrabold text-[14px] cursor-pointer inline-flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-50"
+            >
+              <i v-if="isSaving" class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+              <CheckCircle2 v-else class="w-4 h-4" aria-hidden="true" />
+              <span>Facturar Ahora</span>
+            </button>
           </div>
         </div>
       </div>
@@ -615,20 +623,31 @@ import ReceiptTicket from "../components/sales/ReceiptTicket.vue";
 import PaymentCashDialog from "../components/sales/PaymentCashDialog.vue";
 import { nextTick } from "vue";
 
-import Button from "primevue/button";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import Drawer from "primevue/drawer";
-import Tag from "primevue/tag";
-import Textarea from "primevue/textarea";
+import Select from "primevue/select";
 import Tooltip from "primevue/tooltip";
 import ConfirmDialog from "primevue/confirmdialog";
-import InputText from "primevue/inputtext";
-import IconField from "primevue/iconfield";
-import InputIcon from "primevue/inputicon";
 import { FilterMatchMode } from "@primevue/core/api";
+import {
+  Plus,
+  Search,
+  Pencil,
+  Eye,
+  Printer,
+  Receipt,
+  Image as ImageIcon,
+  Download,
+  FileText,
+  CreditCard,
+  ChevronDown,
+  AlertCircle,
+  Save,
+  CheckCircle2,
+  Ban,
+} from "lucide-vue-next";
 
-import Select from "primevue/select";
 import { IVA_PORCENTAJE } from "../constants";
 
 const businessStore = useBusinessStore();
@@ -680,11 +699,13 @@ const ensureBusinessSettings = async () => {
 // Opciones de métodos de pago
 const paymentMethodOptions = [
   { label: "Efectivo", value: "efectivo", icon: "pi pi-money-bill" },
-  { label: "Crédito (Pendiente de Pago)", value: "credito", icon: "pi pi-clock" },
-  { label: "Tarjeta", value: "tarjeta", icon: "pi pi-credit-card" },
-  { label: "Transferencia bancaria", value: "transferencia", icon: "pi pi-send" },
+  { label: "Crédito", value: "credito", icon: "pi pi-clock" },
+  { label: "Tarjeta (+5.3% POS)", value: "tarjeta", icon: "pi pi-credit-card" },
+  { label: "Transferencia", value: "transferencia", icon: "pi pi-send" },
   { label: "Otro", value: "otro", icon: "pi pi-ellipsis-h" },
 ];
+
+const BASE_DISCOUNT_PRESETS = [5, 10, 15, 20];
 
 const getPaymentMethodLabel = (val) => {
   const opt = paymentMethodOptions.find((o) => o.value === val);
@@ -761,22 +782,71 @@ const customer = ref({ name: "", phone: "", email: "" });
 const customerId = ref(null);
 const isSaving = ref(false);
 
-// Nuevos estados para Método de Pago e IVA (por defecto desactivados/vacíos)
+// Estados para Condiciones de Venta (Método de Pago, Descuentos e IVA)
+const conditionsExpanded = ref(true);
 const paymentMethod = ref(null);
 const paymentMethodError = ref(false);
 const applyTax = ref(false);
 const isGym = ref(false);
+const discountPercent = ref(0);
 const cashDialogVisible = ref(false);
 const amountReceived = ref(0);
 const changeGiven = ref(0);
 
-const toggleGym = () => {
-  if (readOnly.value) return;
-  isGym.value = !isGym.value;
-  if (isGym.value && applyTax.value) {
-    toggleApplyTax(); // Si se marca Gym y el IVA estaba activo, lo desactivamos
+const discountOptions = computed(() => {
+  const opts = [
+    { label: "Sin descuento", value: "none" },
+    { label: "Cliente especial (sin IVA)", value: "special" },
+    { label: "5% descuento", value: "pct_5" },
+    { label: "10% descuento", value: "pct_10" },
+    { label: "15% descuento", value: "pct_15" },
+    { label: "20% descuento", value: "pct_20" },
+  ];
+  const pct = Number(discountPercent.value) || 0;
+  if (pct > 0 && !BASE_DISCOUNT_PRESETS.includes(pct)) {
+    opts.push({ label: `${pct}% descuento`, value: `pct_${pct}` });
   }
-};
+  return opts;
+});
+
+const selectedDiscountOption = computed({
+  get() {
+    const pct = Number(discountPercent.value) || 0;
+    if (pct > 0) return `pct_${pct}`;
+    if (isGym.value) return "special";
+    return "none";
+  },
+  set(val) {
+    if (readOnly.value) return;
+    if (val === "special") {
+      isGym.value = true;
+      discountPercent.value = 0;
+      if (applyTax.value) {
+        toggleApplyTax();
+      }
+    } else if (typeof val === "string" && val.startsWith("pct_")) {
+      isGym.value = false;
+      discountPercent.value = Number(val.slice(4)) || 0;
+    } else {
+      isGym.value = false;
+      discountPercent.value = 0;
+    }
+  },
+});
+
+const discountSummaryLabel = computed(() => {
+  const pct = Number(discountPercent.value) || 0;
+  if (pct > 0) return `${pct}% descuento`;
+  if (isGym.value) return "Cliente especial";
+  return "Sin descuento";
+});
+
+const discountSummaryBadgeClass = computed(() => {
+  const pct = Number(discountPercent.value) || 0;
+  if (pct > 0) return "bg-[#FFF1E0] text-[#8A4B00]";
+  if (isGym.value) return "bg-[#E8EAF8] text-[#23235B]";
+  return "bg-[#F3F5FA] text-[#54587A]";
+});
 
 const toggleApplyTax = () => {
   if (readOnly.value) return;
@@ -799,10 +869,10 @@ const printingItems = ref([]);
 
 const readOnly = computed(() => currentOrder.value?.status !== "draft");
 
-// Totales calculados incluyendo IVA por ítem (si aplica) y comisión POS (5.3%) si el método de pago es tarjeta
+// Totales calculados incluyendo descuento porcentual, IVA por ítem (si aplica) y comisión POS (5.3%)
 const posFeePercent = computed(() => (paymentMethod.value === "tarjeta" ? 5.3 : 0));
 const totals = computed(() => {
-  const baseTotals = calculateOrderTotals(items.value, 0, posFeePercent.value);
+  const baseTotals = calculateOrderTotals(items.value, discountPercent.value, posFeePercent.value);
   const itemTaxTotal = (items.value || []).reduce((acc, item) => {
     const qty = Number(item.qty) || 0;
     const price = Number(item.unit_price) || 0;
@@ -849,6 +919,8 @@ const createOffer = () => {
   paymentMethodError.value = false;
   applyTax.value = false;
   isGym.value = false;
+  discountPercent.value = 0;
+  conditionsExpanded.value = true;
   amountReceived.value = 0;
   changeGiven.value = 0;
   drawerVisible.value = true;
@@ -883,7 +955,9 @@ const openOffer = async (order) => {
       applyTax.value = Number(order.tax_total || order.tax || 0) > 0;
     }
     
+    discountPercent.value = Number(order.discount_percent || 0) || 0;
     isGym.value = Boolean(order.is_gym);
+    conditionsExpanded.value = order.status === "draft";
 
     drawerVisible.value = true;
     const loadedItems = await getOrderItems(order.id);
@@ -989,11 +1063,10 @@ const saveOffer = async (options = { closeDrawerOnSuccess: true }) => {
 
     await upsertItems(items.value.map((i) => ({ ...i, order_id: orderId })));
 
-    const isMotoTech = isMotoTechCompany.value;
-
     const patchPayload = {
       subtotal: Number(totals.value.subtotal) || 0,
       discount_total: Number(totals.value.discount_total) || 0,
+      discount_percent: Number(totals.value.discount_percent) || 0,
       tax_total: Number(totals.value.tax_total) || 0,
       total: Number(totals.value.total) || 0,
       customer_id: customerId.value && typeof customerId.value === 'string' && customerId.value.length > 10 ? customerId.value : null,
@@ -1002,14 +1075,10 @@ const saveOffer = async (options = { closeDrawerOnSuccess: true }) => {
       customer_email: customer.value.email?.trim() || null,
       payment_method: paymentMethod.value || null,
       apply_tax: Boolean(applyTax.value || totals.value.tax_total > 0),
+      is_gym: Boolean(isGym.value),
       amount_received: Number(amountReceived.value) || 0,
       change_given: Number(changeGiven.value) || 0,
     };
-
-    if (!isMotoTech) {
-      patchPayload.discount_percent = Number(totals.value.discount_percent) || 0;
-      patchPayload.is_gym = Boolean(isGym.value);
-    }
 
     let updated;
     try {
@@ -1156,6 +1225,7 @@ const handleFacturar = async () => {
 
   if (!paymentMethod.value) {
     paymentMethodError.value = true;
+    conditionsExpanded.value = true;
     showWarning("Seleccione un método de pago.");
     return;
   }
@@ -1460,14 +1530,40 @@ const handleDownloadImage = async (order, event, fromDrawer = false) => {
 <style scoped>
 :deep(.p-drawer-content) {
   padding: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
 }
 
-.modern-table :deep(.p-datatable-thead > tr > th) {
-  @apply bg-slate-50 text-slate-600 font-bold uppercase text-[11px] tracking-wider;
+:deep(.gl-compact-select) {
+  min-height: 44px;
+  border-radius: 14px;
+  border: 1px solid #E1E4F0;
+  background: #FFFFFF;
+  box-shadow: none;
+  align-items: center;
+  transition: border-color 0.15s ease;
 }
 
-.modern-table :deep(.p-datatable-tbody > tr > td) {
-  @apply py-4 border-b border-slate-50;
+:deep(.gl-compact-select:not(.p-disabled):hover) {
+  border-color: #23235B;
+}
+
+:deep(.gl-compact-select.p-focus) {
+  border-color: #23235B;
+  outline: 1px solid #23235B;
+}
+
+:deep(.gl-compact-select .p-select-label) {
+  padding: 0.625rem 0.875rem;
+  font-size: 14px;
+  font-weight: 600;
+  color: #14153A;
+}
+
+:deep(.gl-compact-select.gl-compact-select-invalid) {
+  border-color: #9B2C1F;
+  background: rgba(253, 233, 227, 0.35);
 }
 </style>
 

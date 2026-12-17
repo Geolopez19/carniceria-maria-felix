@@ -1,300 +1,352 @@
 <template>
-  <div
-    class="bg-white rounded-xl shadow-md border border-indigo-200 overflow-hidden"
+  <section
+    class="bg-white rounded-[24px] border border-[#E1E4F0] overflow-hidden tabular-nums"
   >
     <div
-      class="bg-gradient-to-r from-indigo-50 via-purple-50 to-pink-50 px-3 sm:px-5 py-3 flex justify-between items-center border-b border-indigo-200"
+      class="px-5 py-4 border-b border-[#EAECF5] flex flex-wrap justify-between items-center gap-3"
     >
-      <div class="flex items-center gap-2">
-        <div class="bg-indigo-100 p-1.5 rounded-md">
-          <i class="pi pi-user text-indigo-600 text-lg"></i>
+      <div class="flex items-center gap-3">
+        <div
+          class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0"
+        >
+          <User class="w-5 h-5" aria-hidden="true" />
         </div>
-        <h3 class="text-lg font-bold text-slate-800">
-          Información del Cliente
-        </h3>
+        <div>
+          <h3 class="m-0 text-[16px] font-extrabold text-[#14153A]">
+            Información del cliente
+          </h3>
+          <p class="m-0 text-[12px] text-[#54587A]">
+            Selecciona un cliente o escribe sus datos
+          </p>
+        </div>
       </div>
-      <Button
-        type="button"
+
+      <button
         v-if="!readOnly"
-        label="Buscar"
-        icon="pi pi-search"
-        size="small"
+        type="button"
         @click.prevent="showCustomerModal = true"
-        class="bg-indigo-600 !text-white hover:bg-indigo-700 border-0 shadow-sm text-sm"
-        style="color: white !important"
-      />
+        class="min-h-[44px] px-4 rounded-full border-0 bg-[#23235B] text-white font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+      >
+        <Search class="w-4 h-4" aria-hidden="true" />
+        <span>Buscar</span>
+      </button>
     </div>
-    <div class="p-3 sm:p-4 bg-white">
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
-        <div class="flex flex-col gap-1.5">
-          <label
-            class="text-xs font-bold text-indigo-600 flex items-center gap-1.5"
-          >
-            <i class="pi pi-user text-xs"></i>
-            Nombre Completo
-          </label>
-          <AutoComplete
-            v-model="internalCustomer.name"
-            :suggestions="foundCustomers"
-            @complete="onCustomerSearchAutoComplete"
-            @item-select="onCustomerSelectAutoComplete"
-            optionLabel="name"
-            :disabled="readOnly"
-            placeholder="Nombre del cliente"
-            class="w-full"
-            :inputProps="{ class: 'p-2 text-sm w-full' }"
-            @change="emit('update:modelValue', internalCustomer)"
-            @input="onNameInput"
-          >
-            <template #option="slotProps">
-                <div class="flex flex-col">
-                    <span class="font-bold">{{ slotProps.option.name }}</span>
-                    <span class="text-xs text-slate-500" v-if="slotProps.option.phone">{{ slotProps.option.phone }}</span>
-                </div>
-            </template>
-          </AutoComplete>
-        </div>
-        <div class="flex flex-col gap-1.5">
-          <label
-            class="text-xs font-bold text-indigo-600 flex items-center gap-1.5"
-          >
-            <i class="pi pi-phone text-xs"></i>
-            Teléfono
-          </label>
-          <InputText
-            v-model="internalCustomer.phone"
-            :disabled="readOnly"
-            placeholder="Teléfono"
-            class="p-2 text-sm w-full"
-            @input="emit('update:modelValue', internalCustomer)"
-          />
-        </div>
-        <div class="flex flex-col gap-1.5">
-          <label
-            class="text-xs font-bold text-indigo-600 flex items-center gap-1.5"
-          >
-            <i class="pi pi-envelope text-xs"></i>
-            Correo Electrónico
-          </label>
-          <InputText
-            v-model="internalCustomer.email"
-            :disabled="readOnly"
-            placeholder="Email"
-            class="p-2 text-sm w-full"
-            @input="emit('update:modelValue', internalCustomer)"
-          />
-        </div>
+
+    <div class="p-5 grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="flex flex-col gap-1.5">
+        <label
+          for="cust_name"
+          class="text-[13px] font-bold text-[#14153A]"
+        >
+          Nombre completo
+        </label>
+        <AutoComplete
+          v-model="internalCustomer.name"
+          :suggestions="foundCustomers"
+          @complete="onCustomerSearchAutoComplete"
+          @item-select="onCustomerSelectAutoComplete"
+          optionLabel="name"
+          :disabled="readOnly"
+          placeholder="Nombre del cliente"
+          class="w-full"
+          :inputProps="{ id: 'cust_name', class: 'gl-autocomplete-input' }"
+          @change="emit('update:modelValue', internalCustomer)"
+          @input="onNameInput"
+        >
+          <template #option="slotProps">
+            <div class="flex flex-col">
+              <span class="font-bold text-[#14153A]">{{ slotProps.option.name }}</span>
+              <span
+                class="text-xs text-[#54587A]"
+                v-if="slotProps.option.phone"
+              >{{ slotProps.option.phone }}</span>
+            </div>
+          </template>
+        </AutoComplete>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label
+          for="cust_phone"
+          class="text-[13px] font-bold text-[#14153A]"
+        >
+          Teléfono
+        </label>
+        <input
+          id="cust_phone"
+          v-model="internalCustomer.phone"
+          :disabled="readOnly"
+          type="text"
+          placeholder="8888-8888"
+          class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] disabled:bg-[#F3F5FA] disabled:text-[#54587A]"
+          @input="emit('update:modelValue', internalCustomer)"
+        />
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label
+          for="cust_email"
+          class="text-[13px] font-bold text-[#14153A]"
+        >
+          Correo electrónico
+        </label>
+        <input
+          id="cust_email"
+          v-model="internalCustomer.email"
+          :disabled="readOnly"
+          type="email"
+          placeholder="cliente@correo.com"
+          class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] disabled:bg-[#F3F5FA] disabled:text-[#54587A]"
+          @input="emit('update:modelValue', internalCustomer)"
+        />
       </div>
     </div>
 
     <!-- Modal de Búsqueda -->
     <Dialog
       v-model:visible="showCustomerModal"
+      :showHeader="false"
       modal
-      class="w-full max-w-3xl modern-dialog"
+      class="w-full max-w-[94vw] md:max-w-2xl gl-dialog gl-dialog-flush"
       :dismissableMask="true"
-      :pt="{
-        header: { class: 'py-3 px-4' },
-        content: { class: 'p-0' },
-      }"
     >
-      <template #header>
-        <div class="flex items-center gap-3 flex-1 overflow-hidden pr-2">
-            <div class="hidden sm:block bg-indigo-600 p-2 rounded-lg shadow-md shrink-0">
-                <i class="pi pi-users text-white text-xl"></i>
+      <div class="flex flex-col flex-1 min-h-0 overflow-hidden bg-white text-[#14153A] tabular-nums">
+        <div class="shrink-0 px-5 py-4 border-b border-[#EAECF5] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+              <Users class="w-5 h-5" aria-hidden="true" />
             </div>
-            <div class="flex flex-col min-w-0">
-                <h3 class="text-base sm:text-lg font-bold text-slate-800 truncate">
+            <div class="min-w-0">
+              <h3 class="m-0 text-[18px] font-extrabold text-[#14153A] truncate">
                 Clientes
-                </h3>
-                <p class="text-[11px] sm:text-sm text-slate-500 truncate">
+              </h3>
+              <p class="m-0 text-[12px] text-[#54587A] truncate">
                 Toca para seleccionar
-                </p>
+              </p>
             </div>
-             <Button 
-                label="Nuevo" 
-                icon="pi pi-plus" 
-                class="ml-auto shrink-0 bg-indigo-100 text-indigo-700 hover:bg-indigo-200 border-0"
-                size="small"
-                @click="openCreateModal"
-            />
-        </div>
-      </template>
+          </div>
 
-      <div class="space-y-4 pt-4">
-        <div class="px-4">
-          <IconField iconPosition="left" class="w-full">
-            <InputIcon class="pi pi-search text-indigo-500 z-10" />
-            <InputText
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              @click="openCreateModal"
+              class="min-h-[44px] px-4 rounded-full border-0 bg-[#23235B] text-white font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+            >
+              <Plus class="w-4 h-4" aria-hidden="true" />
+              <span>Nuevo</span>
+            </button>
+            <button
+              type="button"
+              @click="showCustomerModal = false"
+              aria-label="Cerrar"
+              class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full border border-[#E1E4F0] bg-white text-[#43476B] hover:bg-[#F3F5FA] flex items-center justify-center cursor-pointer"
+            >
+              <X class="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div class="flex-1 min-h-0 overflow-y-auto p-5 flex flex-col gap-4">
+          <label class="flex items-center gap-2.5 bg-[#F3F5FA] border border-[#E1E4F0] rounded-full px-4 h-[48px] focus-within:border-2 focus-within:border-[#23235B]">
+            <Search class="w-4 h-4 text-[#54587A] shrink-0" aria-hidden="true" />
+            <input
               v-model="customerSearchText"
-              placeholder="Buscar clie... (ej: Juan, 8888-8888)"
-              class="w-full pl-10 py-3 text-lg bg-slate-50 border-0 ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500 rounded-xl transition-all shadow-sm"
+              type="text"
+              placeholder="Buscar cliente... (ej: Juan, 8888-8888)"
+              class="flex-1 min-w-0 border-0 outline-none bg-transparent text-[14px] text-[#14153A]"
               @input="onCustomerSearch"
               autofocus
             />
-          </IconField>
-        </div>
+          </label>
 
-        <div
-          v-if="foundCustomers.length > 0"
-          class="bg-white border-y border-slate-200 overflow-hidden"
-        >
-          <Listbox
-            :options="foundCustomers"
-            optionLabel="name"
-            class="w-full max-h-[50vh] overflow-auto custom-scrollbar"
-            @change="selectCustomer"
-            listStyle="padding: 0"
-            :pt="{
-              item: { class: 'p-0 border-0 focus:bg-transparent w-full' },
-              list: { class: 'p-0 w-full' },
-            }"
+          <div
+            v-if="foundCustomers.length > 0"
+            class="border border-[#EAECF5] rounded-[20px] overflow-hidden divide-y divide-[#EAECF5] max-h-[50vh] overflow-y-auto"
           >
-            <template #option="{ option, selected }">
-              <div
-                class="w-full p-4 sm:p-5 px-4 sm:px-6 transition-all duration-200 cursor-pointer border-b border-slate-100 last:border-0 group border-l-4"
-                :class="[
-                  selected
-                    ? 'bg-indigo-50 border-l-indigo-500'
-                    : 'bg-white hover:bg-slate-50 border-l-transparent',
-                ]"
-              >
-                <div class="flex items-center gap-3 sm:gap-4 w-full">
-                  <div
-                    class="bg-indigo-100 text-indigo-600 w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg shadow-sm group-hover:scale-110 transition-transform shrink-0"
-                  >
-                    {{ option.name.charAt(0).toUpperCase() }}
-                  </div>
-                  <div class="flex-1 min-w-0">
-                    <div
-                      class="font-bold text-slate-800 text-base sm:text-lg group-hover:text-indigo-700 transition-colors truncate"
-                    >
-                      {{ option.name }}
-                    </div>
-                    <div
-                      class="text-xs sm:text-sm text-slate-500 flex flex-wrap gap-x-3 sm:gap-x-6 gap-y-1 mt-1"
-                    >
-                      <span
-                        v-if="option.phone"
-                        class="flex items-center gap-1.5"
-                        ><i class="pi pi-phone text-indigo-400 text-[10px] sm:text-xs"></i>
-                        <span class="truncate">{{ option.phone }}</span></span
-                      >
-                      <span
-                        v-if="option.email"
-                        class="flex items-center gap-1.5"
-                        ><i class="pi pi-envelope text-indigo-400 text-[10px] sm:text-xs"></i>
-                        <span class="truncate">{{ option.email }}</span></span
-                      >
-                      <span v-if="option.ruc" class="flex items-center gap-1.5"
-                        ><i class="pi pi-id-card text-indigo-400 text-[10px] sm:text-xs"></i>
-                        <span class="truncate">{{ option.ruc }}</span></span
-                      >
-                    </div>
-                  </div>
-                  <i
-                    class="pi pi-chevron-right text-slate-300 group-hover:text-indigo-500 transition-colors shrink-0 hidden sm:block"
-                  ></i>
+            <button
+              v-for="option in foundCustomers"
+              :key="option.id || option.name"
+              type="button"
+              @click="selectCustomer(option)"
+              class="w-full min-h-[44px] p-4 bg-white hover:bg-[#F3F5FA] border-0 text-left cursor-pointer flex items-center gap-3.5 transition-colors"
+            >
+              <div class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] font-extrabold text-[14px] flex items-center justify-center shrink-0">
+                {{ option.name.charAt(0).toUpperCase() }}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="font-extrabold text-[15px] text-[#14153A] truncate">
+                  {{ option.name }}
+                </div>
+                <div class="text-[12px] text-[#54587A] flex flex-wrap gap-x-4 gap-y-0.5 mt-0.5">
+                  <span v-if="option.phone" class="inline-flex items-center gap-1">
+                    <Phone class="w-3 h-3 text-[#54587A]" aria-hidden="true" />
+                    <span class="truncate">{{ option.phone }}</span>
+                  </span>
+                  <span v-if="option.email" class="inline-flex items-center gap-1">
+                    <Mail class="w-3 h-3 text-[#54587A]" aria-hidden="true" />
+                    <span class="truncate">{{ option.email }}</span>
+                  </span>
+                  <span v-if="option.ruc" class="inline-flex items-center gap-1">
+                    <IdCard class="w-3 h-3 text-[#54587A]" aria-hidden="true" />
+                    <span class="truncate">{{ option.ruc }}</span>
+                  </span>
                 </div>
               </div>
-            </template>
-          </Listbox>
-        </div>
-
-        <!-- Empty States Elegantes -->
-        <div
-          v-else-if="customerSearchText.length >= 2"
-          class="flex flex-col items-center justify-center py-12 text-center"
-        >
-          <div class="bg-slate-100 p-4 rounded-full mb-3">
-            <i class="pi pi-search-minus text-4xl text-slate-400"></i>
+              <ChevronRight class="w-4 h-4 text-[#54587A] shrink-0" aria-hidden="true" />
+            </button>
           </div>
-          <p class="text-lg font-medium text-slate-600">
-            No encontramos coincidencias
-          </p>
-          <p class="text-slate-400 mb-4">Intenta con otro nombre o crea uno nuevo</p>
-           <Button 
-                label="Crear Nuevo Cliente" 
-                icon="pi pi-plus" 
-                class="bg-indigo-600 border-indigo-600 !text-white" 
-                style="color: white !important"
-                @click="openCreateModal"
-            />
-        </div>
 
-        <div
-          v-else
-          class="flex flex-col items-center justify-center py-12 text-center"
-        >
-          <div class="bg-indigo-50 p-4 rounded-full mb-3 animate-pulse">
-            <i class="pi pi-search text-4xl text-indigo-300"></i>
+          <!-- Empty States -->
+          <div
+            v-else-if="customerSearchText.length >= 2"
+            class="py-10 flex flex-col items-center text-center gap-2"
+          >
+            <p class="m-0 text-[16px] font-extrabold text-[#14153A]">
+              No encontramos coincidencias
+            </p>
+            <p class="m-0 text-[13px] text-[#54587A] mb-2">
+              Intenta con otro nombre o crea uno nuevo
+            </p>
+            <button
+              type="button"
+              @click="openCreateModal"
+              class="min-h-[44px] px-5 rounded-full border-0 bg-[#23235B] text-white font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <Plus class="w-4 h-4" aria-hidden="true" />
+              <span>Crear nuevo cliente</span>
+            </button>
           </div>
-          <p class="text-lg font-medium text-slate-600">Empieza a escribir</p>
-          <p class="text-slate-400">Busca tus clientes rápidamente</p>
+
+          <div
+            v-else
+            class="py-10 flex flex-col items-center text-center gap-1.5"
+          >
+            <p class="m-0 text-[15px] font-bold text-[#14153A]">
+              Empieza a escribir
+            </p>
+            <p class="m-0 text-[13px] text-[#54587A]">
+              Busca tus clientes rápidamente
+            </p>
+          </div>
         </div>
       </div>
     </Dialog>
 
     <!-- Modal de Creación -->
-    <Dialog 
-        v-model:visible="showCreateModal" 
-        modal 
-        header="Nuevo Cliente" 
-        class="w-full max-w-lg"
-        :pt="{
-            header: { class: 'bg-slate-50 border-b border-slate-200' }
-        }"
+    <Dialog
+      v-model:visible="showCreateModal"
+      modal
+      header="Nuevo cliente"
+      class="w-full max-w-[92vw] md:max-w-lg gl-dialog"
     >
-        <div class="flex flex-col gap-4 pt-4">
-            <div class="flex flex-col gap-2">
-                <label class="font-bold text-slate-700">Nombre Completo <span class="text-red-500">*</span></label>
-                <InputText v-model="newCustomer.name" placeholder="Ej: Juan Pérez" autofocus />
-            </div>
-            <div class="flex flex-col gap-2">
-                <label class="text-slate-700">Cédula / RUC</label>
-                <InputText v-model="newCustomer.national_id" placeholder="Ej: 001-000000-0000A" />
-            </div>
-            <div class="flex flex-col gap-2">
-                <label class="text-slate-700">Teléfono</label>
-                <InputText v-model="newCustomer.phone" placeholder="Ej: 8888-8888" />
-            </div>
-             <div class="flex flex-col gap-2">
-                <label class="text-slate-700">Email</label>
-                <InputText v-model="newCustomer.email" placeholder="cliente@email.com" />
-            </div>
-            <div class="flex flex-col gap-2">
-                <label class="text-slate-700">Dirección</label>
-                <InputText v-model="newCustomer.address" placeholder="Ej: Managua, Nicaragua" />
-            </div>
+      <div class="flex flex-col gap-3.5 tabular-nums">
+        <div class="flex flex-col gap-1.5">
+          <label for="new_cust_name" class="text-[13px] font-bold text-[#14153A]">
+            Nombre completo <span class="text-[#9B2C1F]">*</span>
+          </label>
+          <input
+            id="new_cust_name"
+            v-model="newCustomer.name"
+            type="text"
+            placeholder="Ej. Juan Pérez"
+            autofocus
+            class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+          />
         </div>
-
-        <template #footer>
-            <Button label="Cancelar" icon="pi pi-times" text @click="showCreateModal = false" class="p-button-secondary" />
-            <Button 
-                label="Guardar Cliente" 
-                icon="pi pi-check" 
-                @click="handleCreateCustomer" 
-                :loading="isCreating"
-                class="bg-indigo-600 border-indigo-600 !text-white"
-                style="color: white !important"
-                :disabled="!newCustomer.name"
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="flex flex-col gap-1.5">
+            <label for="new_cust_id" class="text-[13px] font-bold text-[#14153A]">
+              Cédula / RUC
+            </label>
+            <input
+              id="new_cust_id"
+              v-model="newCustomer.national_id"
+              type="text"
+              placeholder="Ej. 001-000000-0000A"
+              class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
             />
-        </template>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="new_cust_phone" class="text-[13px] font-bold text-[#14153A]">
+              Teléfono
+            </label>
+            <input
+              id="new_cust_phone"
+              v-model="newCustomer.phone"
+              type="text"
+              placeholder="Ej. 8888-8888"
+              class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+            />
+          </div>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label for="new_cust_email" class="text-[13px] font-bold text-[#14153A]">
+            Correo electrónico
+          </label>
+          <input
+            id="new_cust_email"
+            v-model="newCustomer.email"
+            type="email"
+            placeholder="cliente@email.com"
+            class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+          />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label for="new_cust_address" class="text-[13px] font-bold text-[#14153A]">
+            Dirección
+          </label>
+          <input
+            id="new_cust_address"
+            v-model="newCustomer.address"
+            type="text"
+            placeholder="Ej. Managua, Nicaragua"
+            class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+          />
+        </div>
+      </div>
+
+      <template #footer>
+        <div class="flex justify-end gap-2.5 w-full">
+          <button
+            type="button"
+            @click="showCreateModal = false"
+            class="min-h-[46px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] cursor-pointer hover:bg-[#F3F5FA]"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            @click="handleCreateCustomer"
+            :disabled="isCreating || !newCustomer.name"
+            class="min-h-[46px] px-6 rounded-full border-0 bg-[#23235B] text-white font-bold text-[14px] cursor-pointer inline-flex items-center gap-2 disabled:opacity-50"
+          >
+            <Loader2 v-if="isCreating" class="w-4 h-4 animate-spin" aria-hidden="true" />
+            <span>Guardar cliente</span>
+          </button>
+        </div>
+      </template>
     </Dialog>
-  </div>
+  </section>
 </template>
 
 <script setup>
 import { ref, watch } from "vue";
 import { searchCustomers, createCustomer } from "../../services/clientes";
 import { showSuccess, handleError } from "../../utils/errorHandler";
-import Button from "primevue/button";
-import InputText from "primevue/inputtext";
 import Dialog from "primevue/dialog";
-import IconField from "primevue/iconfield";
-import InputIcon from "primevue/inputicon";
-import Listbox from "primevue/listbox";
 import AutoComplete from "primevue/autocomplete";
+import {
+  User,
+  Users,
+  Search,
+  Plus,
+  X,
+  ChevronRight,
+  Phone,
+  Mail,
+  IdCard,
+  Loader2,
+} from "lucide-vue-next";
 
 const props = defineProps({
   modelValue: {
@@ -422,3 +474,33 @@ const handleCreateCustomer = async () => {
     }
 };
 </script>
+
+<style scoped>
+:deep(.gl-autocomplete-input) {
+  height: 46px !important;
+  padding: 0 14px !important;
+  border-radius: 14px !important;
+  border: 1px solid #E1E4F0 !important;
+  background: #FFFFFF !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #14153A !important;
+  box-shadow: none !important;
+  width: 100%;
+}
+
+:deep(.gl-autocomplete-input:enabled:hover) {
+  border-color: #C9CCEB !important;
+}
+
+:deep(.gl-autocomplete-input:enabled:focus) {
+  border: 2px solid #23235B !important;
+  box-shadow: none !important;
+}
+
+:deep(.gl-autocomplete-input:disabled) {
+  background: #F3F5FA !important;
+  color: #54587A !important;
+  border-color: #E1E4F0 !important;
+}
+</style>

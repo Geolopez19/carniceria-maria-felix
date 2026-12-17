@@ -1,80 +1,109 @@
 <template>
-  <div class="bg-white rounded-xl shadow-md border border-emerald-300 overflow-hidden">
-    <div class="bg-gradient-to-r from-emerald-50 to-teal-50 px-5 py-3 flex items-center justify-between border-b border-emerald-200">
-      <div class="flex items-center gap-2">
-        <div class="bg-emerald-100 p-1.5 rounded-md text-emerald-600">
-          <i class="pi pi-calculator text-lg"></i>
+  <section class="bg-white rounded-[24px] border border-[#E1E4F0] overflow-hidden tabular-nums">
+    <div class="px-5 py-4 border-b border-[#EAECF5] flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+          <Calculator class="w-5 h-5" aria-hidden="true" />
         </div>
-        <h3 class="text-base font-bold text-slate-800">Resumen de Totales</h3>
+        <h3 class="m-0 text-[16px] font-extrabold text-[#14153A]">Resumen de totales</h3>
       </div>
-      <span v-if="totals?.pos_fee_total > 0" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-300 flex items-center gap-1">
-        <i class="pi pi-credit-card text-[10px]"></i> Recargo Tarjeta 5.3%
+
+      <span
+        v-if="totals?.pos_fee_total > 0"
+        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E8EAF8] text-[#23235B] text-[12px] font-bold"
+      >
+        <CreditCard class="w-3.5 h-3.5" aria-hidden="true" />
+        <span>Recargo tarjeta 5.3%</span>
       </span>
-      <span v-else-if="applyTax" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 flex items-center gap-1">
-        <i class="pi pi-check text-[10px]"></i> IVA {{ IVA_PORCENTAJE }}% Aplicado
+      <span
+        v-else-if="applyTax"
+        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E8EAF8] text-[#23235B] text-[12px] font-bold"
+      >
+        <Check class="w-3.5 h-3.5" aria-hidden="true" />
+        <span>IVA {{ IVA_PORCENTAJE }}% aplicado</span>
       </span>
-      <span v-else class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 flex items-center gap-1">
-        <i class="pi pi-minus text-[10px]"></i> Sin IVA (Exento)
+      <span
+        v-else
+        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F3F5FA] text-[#54587A] text-[12px] font-bold"
+      >
+        <Minus class="w-3.5 h-3.5" aria-hidden="true" />
+        <span>Sin IVA (Exento)</span>
       </span>
     </div>
-    <div class="p-4 space-y-2 bg-white">
+
+    <div class="p-5 flex flex-col gap-3">
       <!-- Base/Subtotal display -->
-      <div v-if="!applyTax && isGym" class="flex justify-between items-center py-1.5 border-b border-slate-100">
-        <span class="font-semibold text-slate-600 text-sm">Precio regular:</span>
-        <span class="text-base font-bold text-slate-800">{{ formatCurrency(totals.subtotal * (1 + IVA_PORCENTAJE / 100)) }}</span>
+      <div
+        v-if="!applyTax && isGym"
+        class="flex justify-between items-center pb-3 border-b border-[#EAECF5] text-[14px]"
+      >
+        <span class="font-semibold text-[#43476B]">Precio regular</span>
+        <span class="font-bold text-[#14153A]">{{ formatCurrency(totals.subtotal * (1 + IVA_PORCENTAJE / 100)) }}</span>
       </div>
-      <div v-else class="flex justify-between items-center py-1.5 border-b border-slate-100">
-        <span class="font-semibold text-slate-600 text-sm">Subtotal:</span>
-        <span class="text-base font-bold text-slate-800">{{ formatCurrency(totals.subtotal) }}</span>
+      <div
+        v-else
+        class="flex justify-between items-center pb-3 border-b border-[#EAECF5] text-[14px]"
+      >
+        <span class="font-semibold text-[#43476B]">Subtotal</span>
+        <span class="font-bold text-[#14153A]">{{ formatCurrency(totals.subtotal) }}</span>
       </div>
 
       <!-- General discounts -->
-      <div v-if="totals.discount_total > 0" class="flex justify-between items-center py-1.5 border-b border-slate-100 text-amber-600">
-        <span class="font-semibold text-sm">Descuento:</span>
-        <span class="text-base font-bold">-{{ formatCurrency(totals.discount_total) }}</span>
+      <div
+        v-if="totals.discount_total > 0"
+        class="flex justify-between items-center pb-3 border-b border-[#EAECF5] text-[14px] text-[#8A4B00]"
+      >
+        <span class="font-semibold">Descuento</span>
+        <span class="font-bold">-{{ formatCurrency(totals.discount_total) }}</span>
       </div>
 
-      <!-- Beneficio Gym / IVA display -->
-      <div v-if="!applyTax && isGym" class="flex justify-between items-center py-1.5 border-b border-slate-100 text-indigo-600">
-        <span class="font-semibold text-sm">Beneficio Gym:</span>
-        <span class="text-base font-bold">-{{ formatCurrency(totals.subtotal * (IVA_PORCENTAJE / 100)) }}</span>
+      <!-- Descuento especial / IVA display -->
+      <div
+        v-if="!applyTax && isGym"
+        class="flex justify-between items-center pb-3 border-b border-[#EAECF5] text-[14px] text-[#23235B]"
+      >
+        <span class="font-semibold">Descuento especial</span>
+        <span class="font-bold">-{{ formatCurrency(totals.subtotal * (IVA_PORCENTAJE / 100)) }}</span>
       </div>
-      <div v-else-if="applyTax" class="flex justify-between items-center py-1.5 border-b border-slate-100">
-        <div class="flex items-center gap-1.5">
-          <span class="font-semibold text-slate-600 text-sm">IVA ({{ IVA_PORCENTAJE }}%):</span>
-        </div>
-        <span class="text-base font-bold text-slate-800">
-          {{ formatCurrency(totals.tax_total) }}
-        </span>
+      <div
+        v-else-if="applyTax"
+        class="flex justify-between items-center pb-3 border-b border-[#EAECF5] text-[14px]"
+      >
+        <span class="font-semibold text-[#43476B]">IVA ({{ IVA_PORCENTAJE }}%)</span>
+        <span class="font-bold text-[#14153A]">{{ formatCurrency(totals.tax_total) }}</span>
       </div>
 
       <!-- Comisión POS (5.3%) visible solo para el vendedor -->
-      <div v-if="totals?.pos_fee_total > 0" class="flex justify-between items-center py-1.5 border-b border-slate-100 text-blue-700 font-medium">
-        <div class="flex items-center gap-1.5">
-          <i class="pi pi-credit-card text-blue-500 text-xs"></i>
-          <span class="font-semibold text-slate-700 text-sm">Comisión Tarjeta POS (5.3%):</span>
-        </div>
-        <span class="text-base font-bold text-blue-700">
-          +{{ formatCurrency(totals.pos_fee_total) }}
+      <div
+        v-if="totals?.pos_fee_total > 0"
+        class="flex justify-between items-center pb-3 border-b border-[#EAECF5] text-[14px] text-[#23235B]"
+      >
+        <span class="inline-flex items-center gap-1.5 font-semibold">
+          <CreditCard class="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Comisión tarjeta POS (5.3%)</span>
         </span>
+        <span class="font-bold">+{{ formatCurrency(totals.pos_fee_total) }}</span>
       </div>
 
-      <div class="flex justify-between items-center py-3 bg-emerald-50 rounded-xl px-4 mt-3 border border-emerald-100">
+      <div class="bg-[#23235B] rounded-[18px] p-4 text-white flex justify-between items-center gap-3 mt-1">
         <div>
-          <span class="text-lg font-black text-slate-800">Total a Pagar:</span>
-          <p v-if="totals?.pos_fee_total > 0" class="text-[11px] text-blue-600 font-medium">
+          <span class="text-[15px] font-bold text-white block">Total a pagar</span>
+          <p v-if="totals?.pos_fee_total > 0" class="m-0 text-[12px] text-[#C9CCEB] mt-0.5">
             Incluye 5.3% comisión de tarjeta POS
           </p>
         </div>
-        <span class="text-2xl font-black text-emerald-600">{{ formatCurrency(totals.total) }}</span>
+        <span class="text-[28px] font-extrabold tracking-[-0.03em] text-[#7FD8BE] text-right">
+          {{ formatCurrency(totals.total) }}
+        </span>
       </div>
     </div>
-  </div>
+  </section>
 </template>
 
 <script setup>
 import { formatCurrency } from '../../utils/calculations'
 import { IVA_PORCENTAJE } from '../../constants'
+import { Calculator, CreditCard, Check, Minus } from 'lucide-vue-next'
 
 defineProps({
   totals: {

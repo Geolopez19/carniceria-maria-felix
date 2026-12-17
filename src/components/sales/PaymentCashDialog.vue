@@ -5,40 +5,34 @@
     modal
     :closable="!isProcessing"
     :dismissableMask="!isProcessing"
-    class="cash-payment-modal w-full max-w-md mx-4"
-    :pt="{
-      root: { class: '!rounded-2xl !overflow-hidden !border-0 !shadow-2xl' },
-      header: { class: '!bg-gradient-to-r !from-emerald-700 !to-teal-700 !text-white !p-4 !border-0' },
-      content: { class: '!p-5 !bg-slate-50' },
-      footer: { class: '!p-4 !bg-white !border-t !border-slate-100 !flex !gap-2 !justify-end' }
-    }"
+    class="cash-payment-modal w-full max-w-[94vw] md:max-w-md gl-dialog"
   >
     <template #header>
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white text-xl">
-          <i class="pi pi-money-bill"></i>
+        <div class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+          <Banknote class="w-5 h-5" aria-hidden="true" />
         </div>
         <div>
-          <h3 class="text-lg font-bold text-white leading-tight">Cobro en Efectivo</h3>
-          <p class="text-xs text-emerald-100">Ingrese el billete para calcular el vuelto</p>
+          <h3 class="m-0 text-[18px] font-extrabold text-[#14153A] leading-tight">Cobro en efectivo</h3>
+          <p class="m-0 text-[12px] text-[#54587A]">Ingresa el monto recibido para calcular el vuelto</p>
         </div>
       </div>
     </template>
 
-    <div class="space-y-4">
+    <div class="space-y-4 tabular-nums">
       <!-- Total a cobrar -->
-      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm text-center">
-        <span class="text-xs uppercase font-bold tracking-wider text-slate-500">Total a Pagar</span>
-        <div class="text-3xl font-black text-slate-800 mt-1">
+      <div class="bg-[#F3F5FA] rounded-[18px] p-4 border border-[#E1E4F0] text-center">
+        <span class="text-[12px] uppercase font-bold tracking-[0.08em] text-[#54587A]">Total a pagar</span>
+        <div class="text-[32px] font-extrabold tracking-[-0.03em] text-[#14153A] mt-1">
           {{ formatCurrency(total) }}
         </div>
       </div>
 
       <!-- Billete recibido -->
-      <div class="space-y-2">
-        <label class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center justify-between">
-          <span>¿Con cuánto paga? (Monto Recibido)</span>
-          <span class="text-emerald-700 font-semibold text-[11px]">Córdobas (C$)</span>
+      <div class="space-y-2.5">
+        <label class="text-[13px] font-bold text-[#14153A] flex items-center justify-between gap-2">
+          <span>¿Con cuánto paga?</span>
+          <span class="text-[#54587A] font-semibold text-[12px]">Córdobas (C$)</span>
         </label>
         <div class="relative">
           <InputNumber
@@ -51,10 +45,10 @@
             :max="1000000"
             :step="10"
             fluid
-            class="w-full text-xl font-black !rounded-xl overflow-hidden"
+            class="w-full"
             :inputClass="[
-              '!text-2xl !font-black !py-3 !px-4 !bg-white !rounded-xl !shadow-inner',
-              isSufficient ? '!text-emerald-700 !border-emerald-500' : '!text-rose-600 !border-rose-400'
+              'gl-cash-input',
+              isSufficient ? 'gl-cash-input-ok' : 'gl-cash-input-bad'
             ]"
             placeholder="C$ 0.00"
             :disabled="isProcessing"
@@ -69,16 +63,19 @@
             v-for="bill in quickBills"
             :key="bill.label"
             @click="setQuickAmount(bill.value)"
-            class="py-2 px-1 rounded-lg text-xs font-bold border transition-all text-center flex flex-col items-center justify-center gap-0.5 active:scale-95"
-            :class="receivedAmount === bill.value 
-              ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' 
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:border-slate-300'"
+            class="min-h-[44px] py-1.5 px-2 rounded-full text-[12px] font-bold border transition-colors text-center flex flex-col items-center justify-center gap-0.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            :class="receivedAmount === bill.value
+              ? 'bg-[#23235B] text-white border-[#23235B]'
+              : 'bg-white text-[#14153A] border-[#E1E4F0] hover:bg-[#F3F5FA]'"
             :disabled="isProcessing"
           >
-            <span class="text-[10px] text-slate-400 font-medium" :class="receivedAmount === bill.value ? '!text-emerald-100' : ''">
+            <span
+              class="text-[10px] font-medium leading-none"
+              :class="receivedAmount === bill.value ? 'text-[#C9CCEB]' : 'text-[#54587A]'"
+            >
               {{ bill.sub }}
             </span>
-            <span class="leading-none">{{ bill.label }}</span>
+            <span class="leading-tight">{{ bill.label }}</span>
           </button>
         </div>
       </div>
@@ -86,33 +83,33 @@
       <!-- Tarjeta de Vuelto o Alerta de Falta -->
       <div
         v-if="receivedAmount > 0"
-        class="rounded-xl p-4 transition-all border"
-        :class="isSufficient 
-          ? 'bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-300 shadow-sm' 
-          : 'bg-rose-50 border-rose-200'"
+        class="rounded-[18px] p-4 border transition-colors"
+        :class="isSufficient
+          ? 'bg-[#E3F6EC] border-[#B8E0C8] text-[#17714A]'
+          : 'bg-[#FDE9E3] border-[#F7C6D6] text-[#9B2C1F]'"
       >
-        <div v-if="isSufficient" class="flex items-center justify-between">
+        <div v-if="isSufficient" class="flex items-center justify-between gap-3">
           <div>
-            <span class="text-xs uppercase font-extrabold tracking-wider text-emerald-800 block">
+            <span class="text-[12px] uppercase font-extrabold tracking-[0.06em] text-[#17714A] block">
               Vuelto a entregar
             </span>
-            <span class="text-xs text-emerald-600 font-medium">
+            <span class="text-[12px] text-[#17714A] font-medium">
               {{ changeAmount === 0 ? 'Pago exacto (Sin cambio)' : 'Entregar en efectivo' }}
             </span>
           </div>
           <div class="text-right">
-            <span class="text-2xl font-black text-emerald-700 block">
+            <span class="text-[26px] font-extrabold tracking-[-0.03em] text-[#17714A] block">
               {{ formatCurrency(changeAmount) }}
             </span>
           </div>
         </div>
 
-        <div v-else class="flex items-center gap-3 text-rose-700">
-          <i class="pi pi-exclamation-triangle text-xl"></i>
+        <div v-else class="flex items-center gap-3 text-[#9B2C1F]">
+          <AlertTriangle class="w-5 h-5 shrink-0" aria-hidden="true" />
           <div>
-            <div class="text-xs font-bold uppercase tracking-wide">Monto insuficiente</div>
-            <div class="text-sm font-semibold">
-              Faltan <span class="font-black">{{ formatCurrency(total - receivedAmount) }}</span> para completar el pago.
+            <div class="text-[12px] font-extrabold uppercase tracking-[0.06em]">Monto insuficiente</div>
+            <div class="text-[13px] font-semibold">
+              Faltan <span class="font-extrabold">{{ formatCurrency(total - receivedAmount) }}</span> para completar el pago.
             </div>
           </div>
         </div>
@@ -120,24 +117,26 @@
     </div>
 
     <template #footer>
-      <Button
-        label="Cancelar"
-        icon="pi pi-times"
-        severity="secondary"
-        text
-        @click="$emit('update:visible', false)"
-        :disabled="isProcessing"
-        class="!font-bold"
-      />
-      <Button
-        label="Completar Facturación"
-        icon="pi pi-check"
-        severity="success"
-        :loading="isProcessing"
-        :disabled="!isSufficient || isProcessing"
-        @click="handleConfirm"
-        class="!bg-emerald-600 hover:!bg-emerald-700 !text-white !font-bold !px-5 !py-2.5 !rounded-xl !shadow-md !border-0"
-      />
+      <div class="flex justify-end gap-2.5 w-full">
+        <button
+          type="button"
+          @click="$emit('update:visible', false)"
+          :disabled="isProcessing"
+          class="min-h-[48px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] cursor-pointer hover:bg-[#F3F5FA] disabled:opacity-50"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          :disabled="!isSufficient || isProcessing"
+          @click="handleConfirm"
+          class="min-h-[48px] px-6 rounded-full border-0 bg-[#7FD8BE] text-[#14153A] font-extrabold text-[14px] cursor-pointer inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <Loader2 v-if="isProcessing" class="w-4 h-4 animate-spin" aria-hidden="true" />
+          <Check v-else class="w-4 h-4" aria-hidden="true" />
+          <span>Completar facturación</span>
+        </button>
+      </div>
     </template>
   </Dialog>
 </template>
@@ -145,9 +144,9 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import Dialog from 'primevue/dialog'
-import Button from 'primevue/button'
 import InputNumber from 'primevue/inputnumber'
 import { formatCurrency } from '../../utils/calculations'
+import { Banknote, AlertTriangle, Check, Loader2 } from 'lucide-vue-next'
 
 const props = defineProps({
   visible: {
@@ -249,7 +248,32 @@ const handleConfirm = () => {
 </script>
 
 <style scoped>
-:deep(.p-inputnumber-input) {
+:deep(.p-inputnumber-input),
+:deep(.gl-cash-input) {
   text-align: center;
+  height: 54px !important;
+  padding: 0 16px !important;
+  border-radius: 16px !important;
+  background: #FFFFFF !important;
+  font-size: 24px !important;
+  font-weight: 800 !important;
+  font-variant-numeric: tabular-nums;
+  box-shadow: none !important;
+  border: 1.5px solid #E1E4F0 !important;
+}
+
+:deep(.gl-cash-input-ok) {
+  color: #17714A !important;
+  border-color: #17714A !important;
+}
+
+:deep(.gl-cash-input-bad) {
+  color: #9B2C1F !important;
+  border-color: #9B2C1F !important;
+}
+
+:deep(.gl-cash-input:enabled:focus) {
+  border: 2px solid #23235B !important;
+  box-shadow: none !important;
 }
 </style>

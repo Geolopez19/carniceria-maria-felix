@@ -1,99 +1,102 @@
 <template>
-  <div
-    class="bg-white rounded-xl shadow-md border border-purple-200 overflow-hidden"
+  <section
+    class="bg-white rounded-[24px] border border-[#E1E4F0] overflow-hidden tabular-nums"
   >
     <div
-      class="bg-gradient-to-r from-purple-50 via-pink-50 to-rose-50 px-3 sm:px-5 py-3 flex justify-between items-center border-b border-purple-200"
+      class="px-5 py-4 border-b border-[#EAECF5] flex flex-wrap justify-between items-center gap-3"
     >
-      <div class="flex items-center gap-2">
-        <div class="bg-purple-100 p-1.5 rounded-md">
-          <i class="pi pi-shopping-cart text-purple-600 text-lg"></i>
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+          <ShoppingCart class="w-5 h-5" aria-hidden="true" />
         </div>
-        <h3 class="text-lg font-bold text-slate-800">Productos</h3>
-        <span
-          v-if="items.length > 0"
-          class="bg-purple-600 text-white px-2 py-0.5 rounded-full text-xs font-bold shadow-sm"
-        >
-          {{ items.length }}
-        </span>
+        <div class="flex items-center gap-2.5">
+          <h3 class="m-0 text-[16px] font-extrabold text-[#14153A]">Productos</h3>
+          <span
+            v-if="items.length > 0"
+            class="bg-[#E8EAF8] text-[#23235B] px-2.5 py-0.5 rounded-full text-[12px] font-extrabold"
+          >
+            {{ items.length }}
+          </span>
+        </div>
       </div>
-      <div class="flex items-center gap-2">
-        <Button
+      <div v-if="!readOnly" class="flex items-center gap-2">
+        <button
           type="button"
-          v-if="!readOnly"
-          label="Buscar en Catálogo"
-          icon="pi pi-search"
-          size="small"
           @click.prevent="showProductModal = true"
-          class="bg-purple-600 !text-white hover:bg-purple-700 border-0 shadow-sm text-sm"
-          style="color: white !important"
-        />
+          class="min-h-[44px] px-4 rounded-full border-0 bg-[#23235B] text-white font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+        >
+          <Search class="w-4 h-4" aria-hidden="true" />
+          <span>Buscar en catálogo</span>
+        </button>
       </div>
     </div>
 
     <!-- Barra de Escáner de Código de Barras -->
-    <div v-if="!readOnly" class="p-3 bg-purple-50/70 border-b border-purple-100 flex flex-col sm:flex-row items-center gap-3">
+    <div v-if="!readOnly" class="px-5 py-3.5 bg-[#F3F5FA] border-b border-[#EAECF5] flex flex-col sm:flex-row items-center gap-3">
       <div class="relative flex-1 w-full">
-        <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-purple-600">
-          <i class="pi pi-qrcode text-lg"></i>
+        <span class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#23235B]">
+          <QrCode class="w-5 h-5" aria-hidden="true" />
         </span>
         <input
           ref="barcodeInputRef"
           v-model="barcodeQuery"
           type="text"
+          aria-label="Escanear código de barras"
           placeholder="Escanear código de barras o presionar Enter..."
           @keydown.enter.prevent="handleBarcodeScan"
-          class="w-full pl-10 pr-24 py-2 text-sm bg-white border border-purple-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 font-mono shadow-inner"
+          class="w-full h-[46px] pl-11 pr-28 text-[14px] text-[#14153A] placeholder:text-[#54587A] bg-white border border-[#E1E4F0] rounded-full focus:outline-none focus:border-[#23235B] focus:ring-2 focus:ring-[#23235B]/20 font-mono transition-colors"
         />
         <button
           type="button"
           @click="handleBarcodeScan"
           :disabled="isScanning"
-          class="absolute right-1 top-1 bottom-1 px-3 bg-purple-600 hover:bg-purple-700 text-white font-medium text-xs rounded-md flex items-center gap-1 transition-all"
+          class="absolute right-1 top-1 bottom-1 min-h-[38px] px-4 bg-[#23235B] hover:opacity-90 text-white font-bold text-[12px] rounded-full border-0 inline-flex items-center gap-1.5 cursor-pointer transition-opacity disabled:opacity-50"
         >
-          <i class="pi pi-spin pi-spinner" v-if="isScanning"></i>
-          <i class="pi pi-plus" v-else></i>
+          <Loader2 v-if="isScanning" class="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+          <Plus v-else class="w-3.5 h-3.5" aria-hidden="true" />
           <span>Agregar</span>
         </button>
       </div>
-      <span class="text-xs text-purple-700 font-medium hidden md:inline-flex items-center gap-1 shrink-0 bg-white px-2.5 py-1 rounded-md border border-purple-200 shadow-2xs">
-        <i class="pi pi-check-circle text-emerald-500"></i> Escáner Listo
+      <span class="hidden md:inline-flex items-center gap-1.5 shrink-0 px-3 py-1.5 rounded-full bg-[#E3F6EC] text-[#17714A] text-[12px] font-bold">
+        <CheckCircle2 class="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span>Escáner listo</span>
       </span>
     </div>
 
-    <div class="p-2 sm:p-4 bg-white">
+    <div class="bg-white">
       <div
         v-if="!readOnly && hasNegativeStockItems"
         role="status"
-        class="mb-3 px-3.5 py-2.5 rounded-[14px] bg-[#FFF1E0] border border-[#F5D0A9] text-[#8A4B00] text-[12.5px] font-semibold flex items-center gap-2"
+        class="mx-4 mt-4 mb-2 px-4 py-3 rounded-[16px] bg-[#FFF1E0] border border-[#F5D0A9] text-[#8A4B00] text-[13px] font-semibold flex items-center gap-2.5"
       >
-        <i class="pi pi-info-circle text-sm shrink-0" aria-hidden="true"></i>
+        <Info class="w-4 h-4 shrink-0" aria-hidden="true" />
         <span>Algunos productos quedarán en stock negativo temporalmente hasta que registres la compra. Puedes facturar sin problema.</span>
       </div>
       <DataTable
         :value="items"
-        class="bg-white p-datatable-sm"
+        class="gl-table p-datatable-sm"
         v-if="items.length > 0"
         stripedRows
         size="small"
         scrollable
       >
-        <Column field="product_name" header="Producto" class="font-semibold">
+        <Column field="product_name" header="Producto" style="min-width: 210px">
           <template #body="{ data }">
-            <div class="flex flex-col gap-0.5">
-              <span class="font-semibold text-slate-900 text-sm">{{ data.product_name }}</span>
+            <div class="flex flex-col gap-1">
+              <span class="font-extrabold text-[#14153A] text-[14px]">{{ data.product_name }}</span>
               <span
                 v-if="isServicioItem(data)"
-                class="inline-flex items-center self-start mt-0.5 px-2 py-0.5 rounded-full bg-[#E8EAF8] text-[#23235B] text-[10.5px] font-bold"
+                class="inline-flex items-center self-start mt-0.5 px-2.5 py-0.5 rounded-full bg-[#E8EAF8] text-[#23235B] text-[11px] font-bold"
               >
                 Servicio / Envío · Precio variable
               </span>
-              <span v-else class="text-[10px] text-purple-600 font-mono font-medium">Unidad: {{ data.unidad_medida || 'lbs' }}</span>
+              <span v-else class="text-[11px] text-[#54587A] font-mono font-medium">Unidad: {{ data.unidad_medida || 'lbs' }}</span>
               <span
                 v-if="willGoNegative(data)"
-                class="inline-flex items-center gap-1 self-start mt-0.5 px-2 py-0.5 rounded-full bg-[#FFF1E0] text-[#8A4B00] text-[10.5px] font-bold tabular-nums"
+                class="inline-flex items-center gap-1 self-start mt-0.5 px-2.5 py-0.5 rounded-full bg-[#FFF1E0] text-[#8A4B00] text-[11px] font-bold tabular-nums"
               >
-                Stock: {{ formatQty(data.stock_actual) }} · Quedará en {{ formatQty(getProjectedStock(data)) }} (pendiente compra)
+                <AlertTriangle class="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Stock: {{ formatQty(data.stock_actual) }} · Quedará en {{ formatQty(getProjectedStock(data)) }} (pendiente compra)</span>
               </span>
             </div>
           </template>
@@ -108,13 +111,15 @@
               :maxFractionDigits="isServicioItem(data) ? 0 : 3"
               :step="getQtyStep(data)"
               @update:modelValue="updateItemTotal(data)"
-              class="w-full p-inputtext-sm font-mono"
+              size="small"
+              class="w-full max-w-[115px]"
+              inputClass="p-2 text-center w-full font-mono font-bold text-[#14153A]"
             />
           </template>
         </Column>
         <Column field="unit_price" header="Precio" style="width: 165px">
           <template #body="{ data }">
-            <div class="flex flex-col gap-0.5">
+            <div class="flex flex-col gap-1">
               <InputNumber
                 :ref="(el) => setPriceInputRef(data.id, el)"
                 v-model="data.unit_price"
@@ -126,78 +131,78 @@
                 :minFractionDigits="2"
                 :maxFractionDigits="2"
                 :inputClass="{
+                  'p-2 w-full font-mono': true,
                   '!border-[#23235B] !bg-[#E8EAF8]/60': !readOnly && isServicioItem(data) && (!data.unit_price || Number(data.unit_price) <= 0),
-                  '!border-rose-500 !bg-rose-50/50': !readOnly && !isServicioItem(data) && (!data.unit_price || Number(data.unit_price) <= 0)
+                  '!border-[#9B2C1F] !bg-[#FDE9E3]/40': !readOnly && !isServicioItem(data) && (!data.unit_price || Number(data.unit_price) <= 0)
                 }"
                 @update:modelValue="updateItemTotal(data)"
-                class="w-full p-inputtext-sm"
+                size="small"
+                class="w-full max-w-[155px]"
               />
-              <span v-if="!readOnly && isServicioItem(data) && (!data.unit_price || Number(data.unit_price) <= 0)" class="text-[10.5px] text-[#23235B] font-bold flex items-center gap-1">
-                <i class="pi pi-pencil text-[9px]" aria-hidden="true"></i> Ingresa monto del envío
+              <span v-if="!readOnly && isServicioItem(data) && (!data.unit_price || Number(data.unit_price) <= 0)" class="text-[11px] text-[#23235B] font-bold flex items-center gap-1">
+                <Pencil class="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Ingresa monto del envío</span>
               </span>
-              <span v-else-if="!readOnly && (!data.unit_price || Number(data.unit_price) <= 0)" class="text-[10px] text-rose-500 font-bold flex items-center gap-0.5 animate-pulse">
-                <i class="pi pi-exclamation-circle text-[9px]" aria-hidden="true"></i> Precio requerido
+              <span v-else-if="!readOnly && (!data.unit_price || Number(data.unit_price) <= 0)" class="text-[11px] text-[#9B2C1F] font-bold flex items-center gap-1">
+                <AlertCircle class="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Precio requerido</span>
               </span>
             </div>
           </template>
         </Column>
         <Column field="tax_rate" header="Impuesto" style="width: 140px" headerClass="text-center">
           <template #body="{ data }">
-            <Select 
-                v-model="data.tax_rate" 
-                :options="taxOptions" 
-                optionLabel="label" 
-                optionValue="value" 
-                :disabled="readOnly"
-                @change="updateItemTotal(data)"
-                class="w-full"
-                size="small"
-                :pt="{
-                    root: { class: 'text-xs' },
-                    label: { class: 'p-1' }
-                }"
+            <Select
+              v-model="data.tax_rate"
+              :options="taxOptions"
+              optionLabel="label"
+              optionValue="value"
+              :disabled="readOnly"
+              @change="updateItemTotal(data)"
+              class="w-full gl-select-sm"
+              size="small"
             />
           </template>
         </Column>
-        <Column field="line_total" header="Total" style="width: 130px">
+        <Column field="line_total" header="Total" headerClass="text-right" bodyClass="text-right" style="width: 130px">
           <template #body="{ data }">
-            <span class="font-bold text-green-600 text-sm">{{
+            <span class="font-extrabold text-[#14153A] text-[14px] font-mono">{{
               formatCurrency(data.line_total)
             }}</span>
           </template>
         </Column>
-        <Column v-if="!readOnly" header="" style="width: 60px">
+        <Column v-if="!readOnly" header="" style="width: 64px">
           <template #body="{ index }">
-            <Button
+            <button
               type="button"
-              icon="pi pi-trash"
-              severity="danger"
-              text
-              rounded
-              size="small"
               @click.prevent="removeItem(index)"
-              v-tooltip.top="'Eliminar'"
-              class="hover:bg-red-50"
-            />
+              aria-label="Quitar producto"
+              title="Quitar producto"
+              class="w-11 h-11 rounded-full border-0 bg-[#FDE9E3] text-[#9B2C1F] hover:opacity-85 flex items-center justify-center cursor-pointer shrink-0 transition-opacity"
+            >
+              <Trash2 class="w-4 h-4" aria-hidden="true" />
+            </button>
           </template>
         </Column>
       </DataTable>
       <div
         v-else
-        class="flex flex-col items-center py-8 bg-purple-50 rounded-lg border border-dashed border-purple-300"
+        class="flex flex-col items-center justify-center py-12 px-4 text-center gap-2"
       >
-        <i class="pi pi-shopping-cart text-4xl text-purple-300 mb-2"></i>
-        <p class="text-base font-semibold text-slate-700">Carrito vacío</p>
-        <Button
+        <div class="w-12 h-12 rounded-[16px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center mb-1">
+          <ShoppingCart class="w-6 h-6" aria-hidden="true" />
+        </div>
+        <p class="m-0 text-[16px] font-extrabold text-[#14153A]">Aún no agregas productos</p>
+        <p class="m-0 text-[13px] text-[#54587A]">Escanea un código de barras o agrega un producto del catálogo.</p>
+        <button
           v-if="!readOnly"
           type="button"
-          label="Agregar Producto"
-          icon="pi pi-plus"
-          size="small"
           @click.prevent="showProductModal = true"
-          class="bg-purple-600 !text-white hover:bg-purple-700 border-0 shadow-sm mt-3"
-          style="color: white !important"
-        />
+          class="mt-2 min-h-[44px] px-5 rounded-full border-0 bg-[#23235B] text-white font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+        >
+          <Plus class="w-4 h-4" aria-hidden="true" />
+          <span>Agregar producto</span>
+        </button>
       </div>
     </div>
 
@@ -210,34 +215,48 @@
     />
 
     <!-- Diálogo para Ingreso de Peso/Cantidad -->
-    <Dialog v-model:visible="pesoDialog.visible" header="Ingresar Peso" modal class="w-full max-w-[90vw] md:max-w-sm">
-      <div class="flex flex-col gap-4 py-2" v-if="pesoDialog.producto">
-        <p class="text-sm text-slate-600 mb-2">
-          Producto: <br><span class="font-bold text-slate-800 text-lg">{{ pesoDialog.producto.nombre }}</span>
-        </p>
-        <div class="flex flex-col gap-2">
-          <label for="peso_input" class="font-semibold text-sm">Peso ({{ pesoDialog.producto.unidad_medida || 'lbs' }})</label>
-          <InputNumber 
-            id="peso_input" 
-            v-model="pesoDialog.peso" 
-            :min="0.001" 
-            :minFractionDigits="0" 
-            :maxFractionDigits="3" 
+    <Dialog v-model:visible="pesoDialog.visible" header="Ingresar peso" modal class="w-full max-w-[92vw] sm:max-w-sm gl-dialog" :blockScroll="true">
+      <div class="flex flex-col gap-4 tabular-nums" v-if="pesoDialog.producto">
+        <div class="bg-[#F3F5FA] p-4 rounded-[18px] border border-[#E1E4F0]">
+          <span class="text-[12px] font-bold text-[#54587A] block mb-0.5">Producto</span>
+          <span class="font-extrabold text-[#14153A] text-[16px] block">{{ pesoDialog.producto.nombre }}</span>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label for="peso_input" class="font-bold text-[13px] text-[#14153A]">Peso ({{ pesoDialog.producto.unidad_medida || 'lbs' }})</label>
+          <InputNumber
+            id="peso_input"
+            v-model="pesoDialog.peso"
+            :min="0.001"
+            :minFractionDigits="0"
+            :maxFractionDigits="3"
             :step="0.5"
-            fluid 
-            autoFocus 
+            fluid
+            autoFocus
             @keydown.enter.prevent="confirmarPeso"
           />
         </div>
       </div>
       <template #footer>
-        <div class="flex justify-end gap-2">
-          <Button label="Cancelar" text severity="secondary" @click="pesoDialog.visible = false" />
-          <Button label="Agregar" icon="pi pi-check" class="bg-purple-600 !text-white hover:bg-purple-700 border-0" @click="confirmarPeso" />
+        <div class="flex justify-end gap-2.5 w-full">
+          <button
+            type="button"
+            @click="pesoDialog.visible = false"
+            class="min-h-[44px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] cursor-pointer hover:bg-[#F3F5FA]"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            @click="confirmarPeso"
+            class="min-h-[44px] px-5 rounded-full border-0 bg-[#23235B] text-white font-bold text-[14px] cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+          >
+            <Check class="w-4 h-4" aria-hidden="true" />
+            <span>Agregar</span>
+          </button>
         </div>
       </template>
     </Dialog>
-  </div>
+  </section>
 </template>
 
 <script setup>
@@ -249,13 +268,25 @@ import { getPaqueteByCodigo, getDetalleVentaPaquete } from "../../services/paque
 import { playBeep } from "../../utils/audio";
 import { showSuccess, showWarning } from "../../utils/errorHandler";
 
-import Button from "primevue/button";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import InputNumber from "primevue/inputnumber";
-import Tooltip from "primevue/tooltip";
 import Select from "primevue/select";
 import Dialog from "primevue/dialog";
+import {
+  ShoppingCart,
+  Search,
+  QrCode,
+  Plus,
+  Loader2,
+  CheckCircle2,
+  Info,
+  AlertTriangle,
+  Pencil,
+  AlertCircle,
+  Trash2,
+  Check,
+} from "lucide-vue-next";
 import ProductSearchModal from "../common/ProductSearchModal.vue";
 
 const props = defineProps({
@@ -274,8 +305,6 @@ const props = defineProps({
 });
 
 const emit = defineEmits(["update:items"]);
-
-const vTooltip = Tooltip;
 
 const showProductModal = ref(false);
 const barcodeQuery = ref("");

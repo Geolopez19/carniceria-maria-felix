@@ -92,7 +92,7 @@
       </div>
 
       <div class="flex justify-between" v-if="order?.is_gym">
-        <span>Beneficio Gym:</span>
+        <span>Descuento especial:</span>
         <span class="font-bold">-{{ formatCurrency(totalAmount * 0.15) }}</span>
       </div>
       <div class="flex justify-between" v-else-if="(order?.tax_total || 0) > 0">
