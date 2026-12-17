@@ -53,12 +53,55 @@ export async function crearLote(lote) {
   return data
 }
 
-export async function crearPaquete({ productoId, loteId, peso, precioPorUnidad, fechaEmpaque, fechaVencimiento, descontarGranel = true }) {
-  if (!productoId || !peso || !precioPorUnidad) {
+function mapCrearPaqueteError(error) {
+  const msg = `${error?.message || ''} ${error?.details || ''} ${error?.hint || ''}`
+  if (msg.includes('INSUFFICIENT_BULK_STOCK')) {
+    return new Error('Stock a granel insuficiente para empacar el peso indicado.')
+  }
+  if (msg.includes('PACKAGE_BARCODE_ALREADY_EXISTS') || error?.code === '23505') {
+    return new Error('Ya existe un paquete registrado con ese código de barras.')
+  }
+  if (msg.includes('INVALID_PACKAGE_WEIGHT')) {
+    return new Error('El peso del paquete debe ser mayor a cero.')
+  }
+  if (msg.includes('INVALID_PACKAGE_PRICE')) {
+    return new Error('El precio por unidad del paquete no es válido.')
+  }
+  if (msg.includes('PRODUCT_NOT_FOUND')) {
+    return new Error('No se encontró el producto asociado al paquete.')
+  }
+  if (msg.includes('PERMISSION_DENIED')) {
+    return new Error('No tienes permisos para crear paquetes.')
+  }
+  return error
+}
+
+function isMissingCrearPaqueteSignature(error) {
+  if (!error) return false
+  const msg = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`
+  return (
+    error.code === 'PGRST202' ||
+    error.code === '42883' ||
+    (/fn_crear_paquete/i.test(msg) && /not found|does not exist|schema cache/i.test(msg))
+  )
+}
+
+export async function crearPaquete({
+  productoId,
+  loteId,
+  peso,
+  precioPorUnidad,
+  fechaEmpaque,
+  fechaVencimiento,
+  descontarGranel = true,
+  codigoBarras = null
+}) {
+  if (!productoId || !peso || precioPorUnidad === undefined || precioPorUnidad === null || precioPorUnidad === '') {
     throw new Error('Producto, peso y precio por unidad son requeridos')
   }
 
-  const { data, error } = await supabase.rpc('fn_crear_paquete', {
+  const cleanBarcode = codigoBarras != null ? String(codigoBarras).trim() : ''
+  const baseArgs = {
     p_producto_id: productoId,
     p_lote_id: loteId || null,
     p_peso: Number(peso),
@@ -66,11 +109,54 @@ export async function crearPaquete({ productoId, loteId, peso, precioPorUnidad, 
     p_fecha_empaque: fechaEmpaque || null,
     p_fecha_vencimiento: fechaVencimiento || null,
     p_descontar_granel: descontarGranel
-  })
+  }
+
+  if (cleanBarcode) {
+    const { data, error } = await supabase.rpc('fn_crear_paquete', {
+      ...baseArgs,
+      p_codigo_barras: cleanBarcode
+    })
+
+    if (!error) {
+      return data
+    }
+
+    if (!isMissingCrearPaqueteSignature(error)) {
+      console.error('Error calling fn_crear_paquete RPC:', error.message)
+      throw mapCrearPaqueteError(error)
+    }
+
+    // Fallback si la firma de 8 argumentos en fix_paquetes_integrity.sql aún no se ha ejecutado
+    const { data: created, error: fallbackError } = await supabase.rpc('fn_crear_paquete', baseArgs)
+    if (fallbackError) {
+      console.error('Error calling fn_crear_paquete RPC (fallback 7 args):', fallbackError.message)
+      throw mapCrearPaqueteError(fallbackError)
+    }
+
+    if (created?.id) {
+      const { data: updatedPkg, error: updateError } = await supabase
+        .from('paquetes')
+        .update({ codigo_barras: cleanBarcode })
+        .eq('id', created.id)
+        .select()
+        .single()
+
+      if (!updateError && updatedPkg) {
+        return updatedPkg
+      }
+      if (updateError) {
+        console.warn('No se pudo asignar el código de barras personalizado al paquete:', updateError.message)
+      }
+    }
+
+    return created
+  }
+
+  const { data, error } = await supabase.rpc('fn_crear_paquete', baseArgs)
 
   if (error) {
     console.error('Error calling fn_crear_paquete RPC:', error.message)
-    throw error
+    throw mapCrearPaqueteError(error)
   }
   return data
 }

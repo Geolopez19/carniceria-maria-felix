@@ -3,9 +3,9 @@
 -- Ejecutar en el SQL Editor de Supabase.
 --
 -- Incluye:
---   1. public.fn_crear_paquete(...) actualizado: bloquea producto FOR UPDATE,
---      captura stock_anterior ANTES de actualizar stock_empacado/stock_granel
---      y registra tipo 'entrada' cuando p_descontar_granel = FALSE.
+--   1. public.fn_crear_paquete(...) actualizado: acepta p_codigo_barras opcional,
+--      bloquea producto FOR UPDATE, captura stock_anterior ANTES de actualizar
+--      stock_empacado/stock_granel y registra tipo 'entrada' cuando p_descontar_granel = FALSE.
 --   2. public.fn_anular_paquete(p_paquete_id, p_devolver_granel, p_motivo):
 --      anula/elimina un paquete DISPONIBLE no referenciado en ventas,
 --      recalcula stock_empacado desde paquetes DISPONIBLE restantes, opcionalmente
@@ -14,8 +14,11 @@
 
 -- ------------------------------------------------------------------------------
 -- 1. ACTUALIZAR public.fn_crear_paquete
---    Preserva exactamente la firma utilizada por src/services/paquetes.js
+--    Elimina la sobrecarga previa de 7 parámetros para evitar ambigüedad
+--    al agregar p_codigo_barras opcional.
 -- ------------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.fn_crear_paquete(UUID, UUID, NUMERIC, NUMERIC, TIMESTAMPTZ, TIMESTAMPTZ, BOOLEAN);
+
 CREATE OR REPLACE FUNCTION public.fn_crear_paquete(
     p_producto_id UUID,
     p_lote_id UUID,
@@ -23,7 +26,8 @@ CREATE OR REPLACE FUNCTION public.fn_crear_paquete(
     p_precio_por_unidad NUMERIC,
     p_fecha_empaque TIMESTAMPTZ,
     p_fecha_vencimiento TIMESTAMPTZ,
-    p_descontar_granel BOOLEAN DEFAULT TRUE
+    p_descontar_granel BOOLEAN DEFAULT TRUE,
+    p_codigo_barras TEXT DEFAULT NULL
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -34,6 +38,7 @@ DECLARE
     v_seq BIGINT;
     v_sub_codigo TEXT;
     v_codigo_barras TEXT;
+    v_custom_barcode TEXT;
     v_precio_total NUMERIC;
     v_prod public.productos;
     v_paquete public.paquetes;
@@ -55,6 +60,17 @@ BEGIN
         RAISE EXCEPTION 'INVALID_PACKAGE_PRICE';
     END IF;
 
+    v_custom_barcode := NULLIF(trim(COALESCE(p_codigo_barras, '')), '');
+
+    IF v_custom_barcode IS NOT NULL AND EXISTS (
+        SELECT 1
+        FROM public.paquetes
+        WHERE codigo_barras = v_custom_barcode
+           OR sub_codigo = v_custom_barcode
+    ) THEN
+        RAISE EXCEPTION 'PACKAGE_BARCODE_ALREADY_EXISTS';
+    END IF;
+
     -- Bloquear producto y capturar stock_anterior ANTES de modificar existencias
     SELECT * INTO v_prod
     FROM public.productos
@@ -71,10 +87,10 @@ BEGIN
 
     v_stock_anterior := COALESCE(v_prod.stock, 0);
 
-    -- Generar sub_codigo y código de barras incremental
+    -- Generar sub_codigo y código de barras incremental (o usar código personalizado)
     v_seq := nextval('public.paquete_seq');
     v_sub_codigo := 'PAQ-' || lpad(v_seq::text, 6, '0');
-    v_codigo_barras := '2' || lpad(v_seq::text, 11, '0');
+    v_codigo_barras := COALESCE(v_custom_barcode, '2' || lpad(v_seq::text, 11, '0'));
     v_precio_total := round(p_peso * p_precio_por_unidad, 2);
 
     -- Actualizar stock (trg_sync_total_stock recalcula stock = stock_granel + stock_empacado)
@@ -120,8 +136,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.fn_crear_paquete(UUID, UUID, NUMERIC, NUMERIC, TIMESTAMPTZ, TIMESTAMPTZ, BOOLEAN) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.fn_crear_paquete(UUID, UUID, NUMERIC, NUMERIC, TIMESTAMPTZ, TIMESTAMPTZ, BOOLEAN) TO authenticated;
+REVOKE ALL ON FUNCTION public.fn_crear_paquete(UUID, UUID, NUMERIC, NUMERIC, TIMESTAMPTZ, TIMESTAMPTZ, BOOLEAN, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.fn_crear_paquete(UUID, UUID, NUMERIC, NUMERIC, TIMESTAMPTZ, TIMESTAMPTZ, BOOLEAN, TEXT) TO authenticated;
 
 -- ------------------------------------------------------------------------------
 -- 2. NUEVO RPC public.fn_anular_paquete
