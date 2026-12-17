@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabaseClient'
+import { supabase, createEphemeralSupabaseClient } from '../lib/supabaseClient'
 import { useCompanyStore } from '../stores/companyStore'
 
 export async function sync_user_after_signup(authId, email, nombre, rol = 'colaborador') {
@@ -52,10 +52,85 @@ export async function getUserByAuthId(authId) {
 }
 
 export async function createUser({ email, password, nombre, rol, activo = true, empresas_autorizadas = ['carniceria'] }) {
-  const { data: authData, error: authError } = await supabase.auth.signUp({ email, password })
-  if (authError) throw authError
-  const { data, error } = await supabase.from('usuarios').insert({ auth_id: authData.user?.id || null, email, nombre, rol, activo, empresas_autorizadas }).select().single()
+  const cleanEmail = String(email || '').trim().toLowerCase()
+  const cleanName = String(nombre || '').trim()
+  if (!cleanName) throw new Error('Ingresa el nombre completo del usuario')
+  if (!cleanEmail) throw new Error('Ingresa el correo electrónico del usuario')
+  if (!password || String(password).length < 6) {
+    throw new Error('La contraseña debe tener al menos 6 caracteres')
+  }
+
+  const { data: existingProfile } = await supabase
+    .schema('public')
+    .from('usuarios')
+    .select('id')
+    .ilike('email', cleanEmail)
+    .maybeSingle()
+
+  if (existingProfile) {
+    throw new Error('Ya existe un usuario registrado con ese correo electrónico')
+  }
+
+  // Registrar en Supabase Auth usando un cliente efímero para no cerrar la sesión del admin
+  const ephemeralClient = createEphemeralSupabaseClient()
+  const { data: authData, error: authError } = await ephemeralClient.auth.signUp({
+    email: cleanEmail,
+    password,
+    options: {
+      data: {
+        nombre: cleanName,
+        rol
+      }
+    }
+  })
+
+  if (authError) {
+    const msg = String(authError.message || '').toLowerCase()
+    if (msg.includes('already registered') || msg.includes('already been registered')) {
+      throw new Error('Este correo ya tiene una cuenta en autenticación. Elimínala en Supabase Auth o usa otro correo.')
+    }
+    if (authError.status === 429 || msg.includes('rate limit')) {
+      throw new Error('Demasiados intentos de registro. Espera unos segundos e intenta de nuevo.')
+    }
+    throw authError
+  }
+
+  const authId = authData?.user?.id
+  if (!authId || (Array.isArray(authData?.user?.identities) && authData.user.identities.length === 0)) {
+    throw new Error('Este correo ya está registrado en autenticación.')
+  }
+
+  await ephemeralClient.auth.signOut().catch(() => {})
+
+  // El trigger on_auth_user_created inserta el perfil al crear auth.users; usamos upsert por auth_id para evitar 409
+  const companies = Array.isArray(empresas_autorizadas) && empresas_autorizadas.length > 0
+    ? empresas_autorizadas
+    : ['carniceria']
+
+  const { data, error } = await supabase
+    .schema('public')
+    .from('usuarios')
+    .upsert(
+      {
+        auth_id: authId,
+        email: cleanEmail,
+        nombre: cleanName,
+        rol,
+        activo,
+        empresas_autorizadas: companies
+      },
+      { onConflict: 'auth_id' }
+    )
+    .select()
+    .single()
+
   if (error) throw error
+
+  // Auto-confirmar correo si el RPC está instalado en Supabase (evita bloqueo "Email not confirmed")
+  try {
+    await supabase.rpc('fn_confirm_user_email', { p_auth_id: authId })
+  } catch (_) {}
+
   return data
 }
 

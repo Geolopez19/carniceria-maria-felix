@@ -422,8 +422,11 @@ const handleLogin = async () => {
     router.push('/')
   } catch (error) {
     console.error('Login: Error:', error)
-    if (error.message === 'Invalid login credentials' || error.message.includes('Email not confirmed')) {
-      errorMessage.value = 'Credenciales inválidas o correo no verificado.'
+    const msg = String(error?.message || '').toLowerCase()
+    if (msg.includes('email not confirmed')) {
+      errorMessage.value = 'Correo no verificado. Revisa tu correo o pide al administrador confirmar tu cuenta.'
+    } else if (msg.includes('invalid login credentials')) {
+      errorMessage.value = 'Correo o contraseña incorrectos.'
     } else {
       errorMessage.value = error.message || 'Ocurrió un error al iniciar sesión.'
     }

@@ -36,7 +36,7 @@
       </div>
     </div>
 
-    <template v-else>
+    <div v-else class="flex flex-col gap-6">
       <!-- Encabezado GL Solutions · Noche y Menta -->
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div class="flex flex-col gap-0.5">
@@ -205,7 +205,7 @@
           </div>
         </article>
       </div>
-    </template>
+    </div>
 
     <!-- Modal Formulario Usuario GL -->
     <Dialog
@@ -498,6 +498,20 @@ const openModal = (modo, user = null) => {
 }
 
 const saveUser = async () => {
+  if (!String(formData.value.nombre || '').trim()) {
+    showWarning('Ingresa el nombre completo del usuario')
+    return
+  }
+  if (modal.value.modo === 'crear') {
+    if (!String(formData.value.email || '').trim()) {
+      showWarning('Ingresa el correo electrónico del usuario')
+      return
+    }
+    if (!formData.value.password || String(formData.value.password).length < 6) {
+      showWarning('La contraseña debe tener al menos 6 caracteres')
+      return
+    }
+  }
   if (!formData.value.empresas_autorizadas?.length) {
     showWarning('Selecciona al menos una empresa autorizada')
     return

@@ -10,7 +10,9 @@ export function handleError(error, customMessage = null) {
   if (error?.code === 'PGRST116' || error?.message?.includes('does not exist')) message = 'El recurso no existe'
   else if (error?.code === '23505' || error?.message?.includes('duplicate')) {
     const raw = `${error?.message || ''} ${error?.details || ''} ${error?.hint || ''}`.toLowerCase()
-    if (raw.includes('codigo_barra')) {
+    if (raw.includes('email') || raw.includes('usuarios')) {
+      message = 'Ya existe un usuario registrado con ese correo electrónico'
+    } else if (raw.includes('codigo_barra')) {
       message = 'Ya existe un producto registrado con ese código de barras'
     } else if (raw.includes('codigo')) {
       message = 'Ya existe un producto registrado con ese código / SKU'
