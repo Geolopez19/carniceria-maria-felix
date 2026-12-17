@@ -159,6 +159,18 @@
             </div>
           </div>
 
+          <!-- Empresas autorizadas -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span
+              v-for="comp in getUserCompanies(u)"
+              :key="comp.id"
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-[#F3F5FA] border border-[#E1E4F0] text-[#43476B]"
+            >
+              <Building2 class="w-3 h-3 text-[#23235B]" aria-hidden="true" />
+              <span>{{ comp.id === 'mototech' ? 'MotoTech' : 'Carnicería' }}</span>
+            </span>
+          </div>
+
           <div class="flex items-center gap-2 pt-1 border-t border-[#EAECF5]">
             <button
               type="button"
@@ -249,6 +261,29 @@
           />
         </div>
 
+        <div class="flex flex-col gap-2">
+          <div>
+            <span class="text-[14px] font-bold text-[#14153A] block">Empresas autorizadas *</span>
+            <span class="text-[12px] text-[#54587A]">Define a qué negocios puede ingresar este usuario.</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              v-for="comp in COMPANIES"
+              :key="comp.id"
+              type="button"
+              :aria-pressed="isCompanySelected(comp.id)"
+              @click="toggleCompany(comp.id)"
+              class="min-h-[46px] px-3.5 py-2.5 rounded-[14px] border text-[13px] font-bold cursor-pointer transition-colors inline-flex items-center justify-between gap-2 text-left"
+              :class="isCompanySelected(comp.id)
+                ? 'bg-[#23235B] border-[#23235B] text-white'
+                : 'bg-white border-[#E1E4F0] text-[#43476B] hover:bg-[#F3F5FA]'"
+            >
+              <span class="truncate">{{ comp.name }}</span>
+              <Check v-if="isCompanySelected(comp.id)" class="w-4 h-4 shrink-0 text-[#7FD8BE]" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
         <div v-if="modal.modo === 'editar'" class="flex flex-col gap-2.5 p-4 bg-[#E8EAF8] rounded-[18px] border border-[#C9CCEB]">
           <span class="text-[12px] font-extrabold uppercase tracking-[0.06em] text-[#23235B]">Seguridad</span>
           <button
@@ -319,12 +354,12 @@
 import { ref, computed, onMounted } from 'vue'
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/vue-query'
 import { listUsers, deleteUser, toggleUserStatus, createUser, updateUser } from '../services/usuarios'
-import { useCompanyStore } from '../stores/companyStore'
+import { useCompanyStore, COMPANIES } from '../stores/companyStore'
 import { resolveQueryState } from '../composables/useQueryState'
 import QueryBanner from '../components/common/QueryBanner.vue'
-import { handleError, showSuccess } from '../utils/errorHandler'
+import { handleError, showSuccess, showWarning } from '../utils/errorHandler'
 import { useConfirm } from 'primevue/useconfirm'
-import { Lock, UserPlus, Pencil, UserMinus, UserCheck, Trash2, Mail } from 'lucide-vue-next'
+import { Lock, UserPlus, Pencil, UserMinus, UserCheck, Trash2, Mail, Building2, Check } from 'lucide-vue-next'
 import { supabase } from '../lib/supabaseClient'
 
 import Select from 'primevue/select'
@@ -369,7 +404,38 @@ const rolFilterPills = computed(() => {
 })
 
 const modal = ref({ visible: false, modo: 'crear', user: null })
-const formData = ref({ nombre: '', email: '', password: '', rol: 'colaborador', activo: true })
+const formData = ref({
+  nombre: '',
+  email: '',
+  password: '',
+  rol: 'colaborador',
+  activo: true,
+  empresas_autorizadas: ['carniceria']
+})
+
+const getUserCompanies = (user) => {
+  const ids = Array.isArray(user?.empresas_autorizadas) && user.empresas_autorizadas.length > 0
+    ? user.empresas_autorizadas
+    : ['carniceria']
+  return COMPANIES.filter(c => ids.includes(c.id))
+}
+
+const isCompanySelected = (companyId) => {
+  return (formData.value.empresas_autorizadas || []).includes(companyId)
+}
+
+const toggleCompany = (companyId) => {
+  const current = formData.value.empresas_autorizadas || []
+  if (current.includes(companyId)) {
+    if (current.length <= 1) {
+      showWarning('El usuario debe tener al menos una empresa autorizada')
+      return
+    }
+    formData.value.empresas_autorizadas = current.filter(id => id !== companyId)
+    return
+  }
+  formData.value.empresas_autorizadas = [...current, companyId]
+}
 
 // Computed
 const filteredUsers = computed(() => {
@@ -408,19 +474,34 @@ const loadUsers = () => {
 const openModal = (modo, user = null) => {
   modal.value = { visible: true, modo, user }
   if (user) {
+    const authCompanies = Array.isArray(user.empresas_autorizadas) && user.empresas_autorizadas.length > 0
+      ? [...user.empresas_autorizadas]
+      : ['carniceria']
     formData.value = {
       nombre: user.nombre,
       email: user.email,
       rol: user.rol,
       activo: user.activo,
-      password: ''
+      password: '',
+      empresas_autorizadas: authCompanies
     }
   } else {
-    formData.value = { nombre: '', email: '', password: '', rol: 'colaborador', activo: true }
+    formData.value = {
+      nombre: '',
+      email: '',
+      password: '',
+      rol: 'colaborador',
+      activo: true,
+      empresas_autorizadas: [companyStore.activeCompanyId || 'carniceria']
+    }
   }
 }
 
 const saveUser = async () => {
+  if (!formData.value.empresas_autorizadas?.length) {
+    showWarning('Selecciona al menos una empresa autorizada')
+    return
+  }
   try {
     isSaving.value = true
     if (modal.value.modo === 'crear') {
@@ -428,6 +509,9 @@ const saveUser = async () => {
       showSuccess('Usuario creado correctamente')
     } else {
       await updateUser(modal.value.user.id, formData.value)
+      if (modal.value.user.id === companyStore.userProfile?.id) {
+        await companyStore.loadAuthorizedCompanies({ force: true })
+      }
       showSuccess('Usuario actualizado correctamente')
     }
     modal.value.visible = false
