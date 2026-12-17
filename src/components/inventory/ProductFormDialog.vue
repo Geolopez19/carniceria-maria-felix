@@ -151,7 +151,7 @@
             </button>
           </div>
 
-          <div class="grid grid-cols-1 gap-3" :class="companyStore.isMotoTech ? 'sm:grid-cols-2' : 'sm:grid-cols-3'">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="flex flex-col gap-1.5">
               <label for="categoria" class="text-[13px] font-bold text-[#14153A]">Categoría</label>
               <Select 
@@ -163,7 +163,7 @@
                 class="w-full gl-select"
               />
             </div>
-            <div v-if="!companyStore.isMotoTech" class="flex flex-col gap-1.5">
+            <div class="flex flex-col gap-1.5">
               <label for="tipo_venta" class="text-[13px] font-bold text-[#14153A]">Tipo de venta</label>
               <Select 
                 id="tipo_venta" 
@@ -173,6 +173,7 @@
                 optionValue="value" 
                 placeholder="Seleccionar tipo" 
                 class="w-full gl-select"
+                @update:modelValue="onTipoVentaChange"
               />
             </div>
             <div class="flex flex-col gap-1.5">
@@ -194,7 +195,7 @@
         <div class="bg-[#F3F5FA] border border-[#E1E4F0] rounded-[18px] p-3.5 flex flex-col gap-3">
           <div
             class="grid gap-3 items-end"
-            :class="!companyStore.isMotoTech && mode === 'editar' ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'"
+            :class="isServicio || (!companyStore.isMotoTech && mode === 'editar') ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'"
           >
             <div class="flex flex-col gap-1">
               <label for="costo" class="text-[12.5px] font-bold text-[#14153A]">Costo</label>
@@ -212,7 +213,7 @@
             </div>
             <div class="flex flex-col gap-1">
               <label for="precio" class="text-[12.5px] font-bold text-[#14153A]">
-                {{ companyStore.isMotoTech ? 'Precio venta' : `Precio / ${getUnidadLabel(form.unidad_medida)}` }}
+                {{ isServicio ? 'Precio base (opcional / editable al vender)' : (companyStore.isMotoTech ? 'Precio venta' : `Precio / ${getUnidadLabel(form.unidad_medida)}`) }}
               </label>
               <InputNumber 
                 id="precio" 
@@ -220,6 +221,7 @@
                 mode="currency" 
                 currency="NIO" 
                 locale="es-NI" 
+                :min="0"
                 :minFractionDigits="2" 
                 :maxFractionDigits="2" 
                 placeholder="C$ 0.00"
@@ -228,11 +230,11 @@
             </div>
 
             <!-- Existencia inline cuando es un solo campo -->
-            <div v-if="companyStore.isMotoTech" class="flex flex-col gap-1">
+            <div v-if="companyStore.isMotoTech && !isServicio" class="flex flex-col gap-1">
               <label for="stock" class="text-[12.5px] font-bold text-[#14153A]">Stock ({{ form.unidad_medida || 'und' }})</label>
               <InputNumber id="stock" v-model="form.stock" :min="mode === 'crear' ? 0 : undefined" :minFractionDigits="0" :maxFractionDigits="stockMaxFractionDigits" placeholder="0" fluid />
             </div>
-            <div v-else-if="mode !== 'editar'" class="flex flex-col gap-1">
+            <div v-else-if="!companyStore.isMotoTech && mode !== 'editar' && !isServicio" class="flex flex-col gap-1">
               <label for="stock" class="text-[12.5px] font-bold text-[#14153A]">Stock inicial ({{ form.unidad_medida || 'lbs' }})</label>
               <InputNumber id="stock" v-model="form.stock" :min="0" :minFractionDigits="0" :maxFractionDigits="stockMaxFractionDigits" placeholder="0.00" fluid />
             </div>
@@ -246,7 +248,15 @@
             </div>
           </div>
 
-          <p v-if="mode === 'crear' && context === 'purchase'" class="m-0 text-[12px] font-semibold text-[#23235B] bg-[#E8EAF8] px-3 py-2 rounded-[12px]">
+          <div
+            v-if="isServicio"
+            role="status"
+            class="bg-[#E8EAF8] border border-[#C9CCEB] text-[#23235B] rounded-[12px] px-3.5 py-2.5 flex items-start gap-2.5 text-[12.5px] font-semibold"
+          >
+            <Info class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>Este tipo de producto no controla stock y permite cambiar el precio libremente en cada venta o cotización.</span>
+          </div>
+          <p v-else-if="mode === 'crear' && context === 'purchase'" class="m-0 text-[12px] font-semibold text-[#23235B] bg-[#E8EAF8] px-3 py-2 rounded-[12px]">
             Puedes crearlo con stock en 0 (y precio pendiente si aún no lo defines): la cantidad comprada se sumará al completar la compra.
           </p>
           <p v-else-if="mode === 'crear' && context === 'sale'" class="m-0 text-[12px] font-semibold text-[#54587A]">
@@ -254,7 +264,7 @@
           </p>
 
           <!-- Stock dual para Carnicería en modo edición -->
-          <div v-if="!companyStore.isMotoTech && mode === 'editar'" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div v-if="!companyStore.isMotoTech && mode === 'editar' && !isServicio" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="flex flex-col gap-1">
               <label for="stock_granel" class="text-[12.5px] font-bold text-[#14153A]">Stock a granel ({{ form.unidad_medida || 'lbs' }})</label>
               <InputNumber id="stock_granel" v-model="form.stock_granel" :minFractionDigits="0" :maxFractionDigits="stockMaxFractionDigits" placeholder="0.00" fluid />
@@ -305,7 +315,9 @@
               <div class="flex-1 min-w-0 flex flex-col gap-0.5">
                 <span class="text-[14px] font-extrabold text-[#14153A] truncate">{{ form.nombre || 'Nombre del producto' }}</span>
                 <div class="flex items-center justify-between gap-2 text-[12px]">
-                  <span class="text-[#54587A] truncate">{{ form.categoria || 'Sin categoría' }} · {{ previewStock }} {{ form.unidad_medida || 'und' }}</span>
+                  <span class="text-[#54587A] truncate">
+                    {{ form.categoria || 'Sin categoría' }} · {{ isServicio ? 'Servicio (sin stock)' : `${previewStock} ${form.unidad_medida || 'und'}` }}
+                  </span>
                   <span class="font-extrabold text-[#14153A] shrink-0">C$ {{ Number(form.precio || 0).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</span>
                 </div>
               </div>
@@ -339,7 +351,7 @@
 
 <script setup>
 import { ref, watch, computed } from 'vue'
-import { AlertTriangle, Package, QrCode, RefreshCw, X } from 'lucide-vue-next'
+import { AlertTriangle, Info, Package, QrCode, RefreshCw, X } from 'lucide-vue-next'
 import { addProducto, updateProducto, findDuplicateProducto } from '../../services/productos'
 import { actualizarPreciosPaquetesProducto } from '../../services/paquetes'
 import { handleError, showSuccess } from '../../utils/errorHandler'
@@ -380,28 +392,52 @@ const duplicateMatch = ref(null)
 let dupCheckTimer = null
 let dupCheckSeq = 0
 
-const tipoVentaOptions = [
-  { label: 'Por Unidad', value: 'UNIDAD' },
-  { label: 'Por Peso (Granel)', value: 'PESO' },
-  { label: 'Por Paquete (Peso Variable)', value: 'PAQUETE' },
-]
+const tipoVentaOptions = computed(() => {
+  if (companyStore.isMotoTech) {
+    return [
+      { label: 'Por Unidad', value: 'UNIDAD' },
+      { label: 'Servicio / Envío (sin stock, precio variable)', value: 'SERVICIO' },
+    ]
+  }
+  return [
+    { label: 'Por Unidad', value: 'UNIDAD' },
+    { label: 'Por Peso (Granel)', value: 'PESO' },
+    { label: 'Por Paquete (Peso Variable)', value: 'PAQUETE' },
+    { label: 'Servicio / Envío (sin stock, precio variable)', value: 'SERVICIO' },
+  ]
+})
 
 const carniceriaUnidades = [
   { label: 'Libras (lbs)', value: 'lbs' },
   { label: 'Cajas (cajas)', value: 'cajas' },
   { label: 'Kilos (kg)', value: 'kg' },
   { label: 'Unidades (pzas)', value: 'unidades' },
+  { label: 'Servicio (servicio)', value: 'servicio' },
 ]
 
 const motoUnidades = [
   { label: 'Unidades (und)', value: 'und' },
   { label: 'Pares (par)', value: 'par' },
   { label: 'Kits / Juegos (kit)', value: 'kit' },
+  { label: 'Servicio (servicio)', value: 'servicio' },
 ]
 
 const unidadOptionsList = computed(() => {
   return companyStore.isMotoTech ? motoUnidades : carniceriaUnidades
 })
+
+const isServicio = computed(() => form.value.tipo_venta === 'SERVICIO')
+
+function onTipoVentaChange(val) {
+  if (val === 'SERVICIO') {
+    form.value.unidad_medida = 'servicio'
+    form.value.stock = 0
+    form.value.stock_granel = 0
+    form.value.stock_empacado = 0
+  } else if (form.value.unidad_medida === 'servicio') {
+    form.value.unidad_medida = companyStore.isMotoTech ? 'und' : 'lbs'
+  }
+}
 
 const defaultMotoCategories = [
   'Cascos Integrales',
@@ -599,6 +635,9 @@ function resetForm(overrides = {}) {
     descripcion: '',
     ...cleanOverrides
   }
+  if (form.value.tipo_venta === 'SERVICIO' && !cleanOverrides.unidad_medida) {
+    form.value.unidad_medida = 'servicio'
+  }
   duplicateMatch.value = null
   qrDataUrl.value = ''
 }
@@ -621,7 +660,13 @@ async function save() {
     return
   }
 
-  if (props.context !== 'purchase' && (!form.value.precio || Number(form.value.precio) <= 0)) {
+  const precioNum = Number(form.value.precio ?? 0)
+  if (isServicio.value) {
+    if (Number.isNaN(precioNum) || precioNum < 0) {
+      handleError(new Error('El precio base no puede ser negativo'))
+      return
+    }
+  } else if (props.context !== 'purchase' && (!form.value.precio || precioNum <= 0)) {
     handleError(new Error('El precio de venta del producto debe ser mayor a 0'))
     return
   }
@@ -651,13 +696,22 @@ async function save() {
     }
 
     let result
+    const payload = isServicio.value
+      ? {
+          ...form.value,
+          precio: Number(form.value.precio ?? 0),
+          stock: 0,
+          stock_granel: 0,
+          stock_empacado: 0
+        }
+      : { ...form.value }
     
     if (props.mode === 'crear') {
-      result = await addProducto(form.value)
+      result = await addProducto(payload)
       showSuccess('Producto creado correctamente')
     } else {
-      const precioCambio = Number(props.initialData?.precio) !== Number(form.value.precio)
-      result = await updateProducto(form.value.id, form.value)
+      const precioCambio = Number(props.initialData?.precio) !== Number(payload.precio)
+      result = await updateProducto(payload.id, payload)
 
       if (props.initialData?.tipo_venta === 'PAQUETE' && precioCambio && syncPackagesPrice.value) {
         try {

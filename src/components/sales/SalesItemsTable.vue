@@ -82,7 +82,13 @@
           <template #body="{ data }">
             <div class="flex flex-col gap-0.5">
               <span class="font-semibold text-slate-900 text-sm">{{ data.product_name }}</span>
-              <span class="text-[10px] text-purple-600 font-mono font-medium">Unidad: {{ data.unidad_medida || 'lbs' }}</span>
+              <span
+                v-if="isServicioItem(data)"
+                class="inline-flex items-center self-start mt-0.5 px-2 py-0.5 rounded-full bg-[#E8EAF8] text-[#23235B] text-[10.5px] font-bold"
+              >
+                Servicio / Envío · Precio variable
+              </span>
+              <span v-else class="text-[10px] text-purple-600 font-mono font-medium">Unidad: {{ data.unidad_medida || 'lbs' }}</span>
               <span
                 v-if="willGoNegative(data)"
                 class="inline-flex items-center gap-1 self-start mt-0.5 px-2 py-0.5 rounded-full bg-[#FFF1E0] text-[#8A4B00] text-[10.5px] font-bold tabular-nums"
@@ -97,19 +103,20 @@
             <InputNumber
               v-model="data.qty"
               :disabled="readOnly"
-              :min="0.001"
+              :min="isServicioItem(data) ? 1 : 0.001"
               :minFractionDigits="0"
-              :maxFractionDigits="3"
+              :maxFractionDigits="isServicioItem(data) ? 0 : 3"
               :step="getQtyStep(data)"
               @update:modelValue="updateItemTotal(data)"
               class="w-full p-inputtext-sm font-mono"
             />
           </template>
         </Column>
-        <Column field="unit_price" header="Precio" style="width: 150px">
+        <Column field="unit_price" header="Precio" style="width: 165px">
           <template #body="{ data }">
             <div class="flex flex-col gap-0.5">
               <InputNumber
+                :ref="(el) => setPriceInputRef(data.id, el)"
                 v-model="data.unit_price"
                 :disabled="readOnly"
                 mode="currency"
@@ -118,12 +125,18 @@
                 :min="0"
                 :minFractionDigits="2"
                 :maxFractionDigits="2"
-                :class="{ '!border-rose-500 !bg-rose-50/50': !readOnly && (!data.unit_price || Number(data.unit_price) <= 0) }"
+                :inputClass="{
+                  '!border-[#23235B] !bg-[#E8EAF8]/60': !readOnly && isServicioItem(data) && (!data.unit_price || Number(data.unit_price) <= 0),
+                  '!border-rose-500 !bg-rose-50/50': !readOnly && !isServicioItem(data) && (!data.unit_price || Number(data.unit_price) <= 0)
+                }"
                 @update:modelValue="updateItemTotal(data)"
                 class="w-full p-inputtext-sm"
               />
-              <span v-if="!readOnly && (!data.unit_price || Number(data.unit_price) <= 0)" class="text-[10px] text-rose-500 font-bold flex items-center gap-0.5 animate-pulse">
-                <i class="pi pi-exclamation-circle text-[9px]"></i> Precio requerido
+              <span v-if="!readOnly && isServicioItem(data) && (!data.unit_price || Number(data.unit_price) <= 0)" class="text-[10.5px] text-[#23235B] font-bold flex items-center gap-1">
+                <i class="pi pi-pencil text-[9px]" aria-hidden="true"></i> Ingresa monto del envío
+              </span>
+              <span v-else-if="!readOnly && (!data.unit_price || Number(data.unit_price) <= 0)" class="text-[10px] text-rose-500 font-bold flex items-center gap-0.5 animate-pulse">
+                <i class="pi pi-exclamation-circle text-[9px]" aria-hidden="true"></i> Precio requerido
               </span>
             </div>
           </template>
@@ -285,7 +298,43 @@ const getAvailableStock = (p) => {
   return isMotoTech ? Number(p?.stock ?? 0) : Number(p?.stock_granel ?? p?.stock ?? 0);
 };
 
+const isServicioItem = (item) => item?.tipo_venta === 'SERVICIO';
+
+const priceInputRefs = new Map();
+const setPriceInputRef = (id, el) => {
+  if (!id) return;
+  if (el) {
+    priceInputRefs.set(id, el);
+  } else {
+    priceInputRefs.delete(id);
+  }
+};
+
+let pendingFocusPriceTimer = null;
+let shouldSkipBarcodeRefocus = false;
+
+const focusPriceInput = async (id) => {
+  shouldSkipBarcodeRefocus = true;
+  if (pendingFocusPriceTimer) clearTimeout(pendingFocusPriceTimer);
+  await nextTick();
+  const attemptFocus = () => {
+    const comp = priceInputRefs.get(id);
+    const input = comp?.$el?.querySelector('input');
+    if (input) {
+      input.focus();
+      input.select?.();
+    }
+  };
+  attemptFocus();
+  // PrimeVue Dialog restores focus on close transition; re-apply after transition settles
+  pendingFocusPriceTimer = setTimeout(() => {
+    attemptFocus();
+    shouldSkipBarcodeRefocus = false;
+  }, 180);
+};
+
 const getQtyStep = (item) => {
+  if (isServicioItem(item)) return 1;
   const unit = (item?.unidad_medida || '').toLowerCase();
   return item?.tipo_venta === 'PESO' || ['lbs', 'kg', 'g', 'gr', 'oz', 'l', 'lt', 'ml', 'm', 'mt'].includes(unit) ? 0.5 : 1;
 };
@@ -297,7 +346,7 @@ const getProjectedStock = (item) =>
   Math.round((Number(item?.stock_actual || 0) - Number(item?.qty || 0)) * 1000) / 1000;
 
 const willGoNegative = (item) =>
-  !props.readOnly && !item?.package_id && item?.stock_actual !== undefined && item?.stock_actual !== null && getProjectedStock(item) < 0;
+  !props.readOnly && !item?.package_id && !isServicioItem(item) && item?.stock_actual !== undefined && item?.stock_actual !== null && getProjectedStock(item) < 0;
 
 const hasNegativeStockItems = computed(() => (props.items || []).some(willGoNegative));
 
@@ -349,7 +398,7 @@ const handleBarcodeScan = async () => {
   } finally {
     isScanning.value = false;
     await nextTick();
-    if (barcodeInputRef.value) {
+    if (!shouldSkipBarcodeRefocus && barcodeInputRef.value) {
       barcodeInputRef.value.focus();
     }
   }
@@ -370,23 +419,29 @@ const addProduct = (p) => {
 
   const newItems = [...props.items];
   const existing = newItems.find((i) => i.product_id === p.id && !i.package_id);
-  const stockActual = getAvailableStock(p);
+  const isServicio = p.tipo_venta === 'SERVICIO';
+  const stockActual = isServicio ? 0 : getAvailableStock(p);
+  let focusItemId = null;
 
   if (existing) {
     existing.qty = Math.round((Number(existing.qty || 0) + 1) * 1000) / 1000;
     existing.stock_actual = stockActual;
     existing.tipo_venta = p.tipo_venta || existing.tipo_venta || 'UNIDAD';
     updateItemTotal(existing);
+    if (isServicio && Number(existing.unit_price || 0) <= 0) {
+      focusItemId = existing.id;
+    }
   } else {
     const qty = 1;
     const unit_price = Number(p.precio) || 0;
     const tax_rate = props.applyTax ? IVA_PORCENTAJE : 0;
     const base = qty * unit_price;
+    const newId = crypto.randomUUID();
     newItems.push({
-      id: crypto.randomUUID(),
+      id: newId,
       product_id: p.id,
       product_name: p.nombre,
-      unidad_medida: p.unidad_medida || 'lbs',
+      unidad_medida: p.unidad_medida || (isServicio ? 'servicio' : 'lbs'),
       tipo_venta: p.tipo_venta || 'UNIDAD',
       stock_actual: stockActual,
       qty,
@@ -396,12 +451,19 @@ const addProduct = (p) => {
     });
 
     if (unit_price <= 0) {
-      showWarning(`El producto "${p.nombre}" tiene precio en C$0.00. Ingrese el precio antes de facturar.`);
+      if (isServicio) {
+        focusItemId = newId;
+      } else {
+        showWarning(`El producto "${p.nombre}" tiene precio en C$0.00. Ingrese el precio antes de facturar.`);
+      }
     }
   }
 
   emit("update:items", newItems);
   showProductModal.value = false;
+  if (focusItemId) {
+    focusPriceInput(focusItemId);
+  }
 };
 
 const addPackageItem = (pkg) => {

@@ -115,6 +115,13 @@
                 <div class="flex items-center justify-between w-full sm:w-auto mt-1 sm:mt-0">
                   <div class="flex sm:flex-col items-center sm:items-end w-full sm:w-auto gap-3 sm:gap-1">
                     <span
+                      v-if="String(option.tipo_venta || '').toUpperCase() === 'SERVICIO' && Number(option.precio || 0) <= 0"
+                      class="text-sm sm:text-base font-bold px-2.5 py-0.5 rounded-lg border bg-[#E8EAF8] text-[#23235B] border-[#C9CCEB] flex-1 sm:flex-none"
+                    >
+                      Precio variable
+                    </span>
+                    <span
+                      v-else
                       class="text-base sm:text-lg font-bold bg-opacity-10 px-2 py-0.5 rounded-lg border border-opacity-20 flex-1 sm:flex-none"
                       :class="isPurple ? 'text-purple-600 bg-purple-50 border-purple-100' : 'text-indigo-600 bg-indigo-50 border-indigo-100'"
                     >
@@ -122,6 +129,14 @@
                     </span>
 
                     <div
+                      v-if="String(option.tipo_venta || '').toUpperCase() === 'SERVICIO'"
+                      class="flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border shrink-0 bg-[#E8EAF8] text-[#23235B] border-[#C9CCEB]"
+                    >
+                      <i class="pi pi-tag text-[10px]" aria-hidden="true"></i>
+                      <span>Servicio / Envío · Sin control de stock</span>
+                    </div>
+                    <div
+                      v-else
                       :class="[
                         'flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border shrink-0',
                         option.stock > 0

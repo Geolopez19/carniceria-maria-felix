@@ -1167,7 +1167,12 @@ const handleFacturar = async () => {
   }
 
   const hasNegativeProjection = items.value.some(
-    (i) => !i.package_id && i.stock_actual !== undefined && i.stock_actual !== null && (Number(i.stock_actual) - Number(i.qty || 0)) < 0
+    (i) =>
+      !i.package_id &&
+      String(i.tipo_venta || '').toUpperCase() !== 'SERVICIO' &&
+      i.stock_actual !== undefined &&
+      i.stock_actual !== null &&
+      (Number(i.stock_actual) - Number(i.qty || 0)) < 0
   );
   const negativeNote = hasNegativeProjection
     ? " Algunos productos quedarán en stock negativo temporal hasta que registres la compra."

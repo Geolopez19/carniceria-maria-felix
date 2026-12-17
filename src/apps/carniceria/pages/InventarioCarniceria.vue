@@ -163,26 +163,37 @@
               <div class="flex items-start gap-3">
                 <div
                   class="w-[42px] h-[42px] rounded-[14px] flex items-center justify-center shrink-0"
-                  :style="{ background: getStockVisual(prod.stock).tint, color: getStockVisual(prod.stock).ink }"
+                  :style="{ background: getStockVisual(prod.stock, prod.tipo_venta).tint, color: getStockVisual(prod.stock, prod.tipo_venta).ink }"
                 >
                   <Package class="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div class="flex-1 min-w-0">
                   <div class="flex items-start justify-between gap-2">
                     <span class="text-[15px] font-extrabold text-[#14153A] truncate">{{ prod.nombre }}</span>
-                    <span class="text-[15px] font-extrabold text-[#14153A] shrink-0">{{ formatCurrency(prod.precio) }}</span>
+                    <span
+                      v-if="prod.tipo_venta === 'SERVICIO' && Number(prod.precio || 0) <= 0"
+                      class="px-2.5 py-0.5 rounded-full bg-[#E8EAF8] text-[#23235B] text-[11.5px] font-extrabold shrink-0"
+                    >
+                      Precio variable
+                    </span>
+                    <span v-else class="text-[15px] font-extrabold text-[#14153A] shrink-0">{{ formatCurrency(prod.precio) }}</span>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-[12px] text-[#54587A]">
                     <span v-if="prod.codigo" class="font-mono">{{ prod.codigo }}</span>
                     <span v-if="prod.codigo && prod.categoria">·</span>
                     <span v-if="prod.categoria">{{ prod.categoria }}</span>
                   </div>
-                  <div class="flex items-center gap-2.5 mt-2">
-                    <span class="text-[12px] font-bold shrink-0" :style="{ color: getStockVisual(prod.stock).ink }">
-                      {{ formatStock(prod.stock) }} {{ prod.unidad_medida || 'lbs' }} · {{ getStockVisual(prod.stock).label }}
+                  <div v-if="prod.tipo_venta === 'SERVICIO'" class="flex items-center gap-2 mt-2">
+                    <span class="px-2.5 py-0.5 rounded-full bg-[#E8EAF8] text-[#23235B] text-[11.5px] font-extrabold">
+                      Servicio / Envío · Sin stock
+                    </span>
+                  </div>
+                  <div v-else class="flex items-center gap-2.5 mt-2">
+                    <span class="text-[12px] font-bold shrink-0" :style="{ color: getStockVisual(prod.stock, prod.tipo_venta).ink }">
+                      {{ formatStock(prod.stock) }} {{ prod.unidad_medida || 'lbs' }} · {{ getStockVisual(prod.stock, prod.tipo_venta).label }}
                     </span>
                     <div class="flex-1 h-[7px] rounded bg-[#E4E7F2] overflow-hidden">
-                      <div class="h-full rounded" :style="{ width: getStockVisual(prod.stock).pct, background: getStockVisual(prod.stock).bar }"></div>
+                      <div class="h-full rounded" :style="{ width: getStockVisual(prod.stock, prod.tipo_venta).pct, background: getStockVisual(prod.stock, prod.tipo_venta).bar }"></div>
                     </div>
                   </div>
                   <div v-if="prod.tipo_venta === 'PAQUETE'" class="text-[11px] text-[#54587A] font-mono mt-1">
@@ -195,7 +206,7 @@
                 <button type="button" @click="abrirModalEtiqueta(prod)" aria-label="Código QR y barras" class="w-11 h-11 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] flex items-center justify-center cursor-pointer">
                   <QrCode class="w-4 h-4" />
                 </button>
-                <button type="button" @click="abrirModalEntrada(prod)" aria-label="Agregar stock" class="w-11 h-11 rounded-full border border-[#E1E4F0] bg-[#E3F6EC] text-[#17714A] flex items-center justify-center cursor-pointer">
+                <button v-if="prod.tipo_venta !== 'SERVICIO'" type="button" @click="abrirModalEntrada(prod)" aria-label="Agregar stock" class="w-11 h-11 rounded-full border border-[#E1E4F0] bg-[#E3F6EC] text-[#17714A] flex items-center justify-center cursor-pointer">
                   <Plus class="w-4 h-4" />
                 </button>
                 <button v-if="prod.tipo_venta === 'PAQUETE'" type="button" @click="abrirModalVerPaquetes(prod)" aria-label="Ver paquetes" class="w-11 h-11 rounded-full border border-[#E1E4F0] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center cursor-pointer">
@@ -276,7 +287,7 @@
                     <span class="text-[13px] font-semibold text-[#43476B]">{{ data.categoria || '—' }}</span>
                     <span
                       class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase"
-                      :class="data.tipo_venta === 'PAQUETE' ? 'bg-[#E8EAF8] text-[#23235B]' : 'bg-[#F3F5FA] text-[#54587A]'"
+                      :class="data.tipo_venta === 'PAQUETE' || data.tipo_venta === 'SERVICIO' ? 'bg-[#E8EAF8] text-[#23235B]' : 'bg-[#F3F5FA] text-[#54587A]'"
                     >
                       {{ getTipoVentaLabel(data.tipo_venta) }}
                     </span>
@@ -285,7 +296,13 @@
               </Column>
               <Column field="stock" header="Existencias" sortable>
                 <template #body="{ data }">
-                  <div class="flex flex-col gap-1">
+                  <span
+                    v-if="data.tipo_venta === 'SERVICIO'"
+                    class="inline-block px-2.5 py-1 rounded-full bg-[#E8EAF8] text-[#23235B] text-[11.5px] font-extrabold whitespace-nowrap"
+                  >
+                    Sin stock
+                  </span>
+                  <div v-else class="flex flex-col gap-1">
                     <div class="flex items-center gap-2">
                       <span
                         class="font-extrabold text-[13.5px] whitespace-nowrap"
@@ -294,7 +311,7 @@
                         {{ formatStock(data.stock) }} <span class="text-[11px] font-semibold text-[#54587A]">{{ data.unidad_medida || 'lbs' }}</span>
                       </span>
                       <div class="w-14 h-2 rounded bg-[#E4E7F2] overflow-hidden shrink-0 hidden xl:block">
-                        <div class="h-full rounded" :style="{ width: getStockVisual(data.stock).pct, background: getStockVisual(data.stock).bar }"></div>
+                        <div class="h-full rounded" :style="{ width: getStockVisual(data.stock, data.tipo_venta).pct, background: getStockVisual(data.stock, data.tipo_venta).bar }"></div>
                       </div>
                     </div>
                     <span v-if="data.tipo_venta === 'PAQUETE'" class="text-[11px] text-[#54587A] font-mono whitespace-nowrap">
@@ -310,17 +327,25 @@
               </Column>
               <Column field="precio" header="Precio" sortable class="text-right">
                 <template #body="{ data }">
-                  <span class="font-extrabold text-[13.5px] text-[#14153A] whitespace-nowrap">{{ formatCurrency(data.precio) }}</span>
-                  <span class="text-[11px] text-[#54587A] whitespace-nowrap"> / {{ data.unidad_medida || 'lb' }}</span>
+                  <span
+                    v-if="data.tipo_venta === 'SERVICIO' && Number(data.precio || 0) <= 0"
+                    class="inline-block px-2.5 py-0.5 rounded-full bg-[#E8EAF8] text-[#23235B] text-[11.5px] font-extrabold whitespace-nowrap"
+                  >
+                    Variable
+                  </span>
+                  <template v-else>
+                    <span class="font-extrabold text-[13.5px] text-[#14153A] whitespace-nowrap">{{ formatCurrency(data.precio) }}</span>
+                    <span class="text-[11px] text-[#54587A] whitespace-nowrap"> / {{ data.unidad_medida || 'lb' }}</span>
+                  </template>
                 </template>
               </Column>
               <Column header="Estado">
                 <template #body="{ data }">
                   <span
                     class="inline-block px-2.5 py-1 rounded-full text-[11.5px] font-extrabold leading-tight"
-                    :style="{ background: getStockVisual(data.stock).tint, color: getStockVisual(data.stock).ink }"
+                    :style="{ background: getStockVisual(data.stock, data.tipo_venta).tint, color: getStockVisual(data.stock, data.tipo_venta).ink }"
                   >
-                    {{ getStockVisual(data.stock).label }}
+                    {{ getStockVisual(data.stock, data.tipo_venta).label }}
                   </span>
                 </template>
               </Column>
@@ -330,7 +355,7 @@
                     <button type="button" @click="abrirModalEtiqueta(data)" title="Ver / Imprimir Código de Barras / QR" aria-label="Ver código de barras y QR" class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-[#F3F5FA] text-[#43476B] flex items-center justify-center cursor-pointer transition-colors">
                       <QrCode class="w-4 h-4" />
                     </button>
-                    <button type="button" @click="abrirModalEntrada(data)" title="Agregar Stock" aria-label="Agregar stock" class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-[#E3F6EC] text-[#17714A] flex items-center justify-center cursor-pointer transition-colors">
+                    <button v-if="data.tipo_venta !== 'SERVICIO'" type="button" @click="abrirModalEntrada(data)" title="Agregar Stock" aria-label="Agregar stock" class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-[#E3F6EC] text-[#17714A] flex items-center justify-center cursor-pointer transition-colors">
                       <Plus class="w-4 h-4" />
                     </button>
                     <button v-if="data.tipo_venta === 'PAQUETE'" type="button" @click="abrirModalVerPaquetes(data)" title="Ver Paquetes" aria-label="Ver paquetes" class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-[#E8EAF8] text-[#23235B] flex items-center justify-center cursor-pointer transition-colors">
@@ -850,7 +875,10 @@ const isFractionalUnit = (prod) => {
   return ['PESO', 'PAQUETE'].includes(prod?.tipo_venta) || ['lbs', 'kg', 'g', 'gr', 'oz', 'l', 'lt', 'ml', 'm', 'mt'].includes(unit)
 }
 
-const getStockVisual = (stock) => {
+const getStockVisual = (stock, tipoVenta = null) => {
+  if (tipoVenta === 'SERVICIO') {
+    return { label: 'Servicio / Envío', pct: '100%', bar: '#23235B', tint: '#E8EAF8', ink: '#23235B' }
+  }
   const n = Number(stock || 0)
   if (n < 0) return { label: 'Stock negativo (pendiente compra)', pct: '0%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
   if (n === 0) return { label: 'Agotado', pct: '0%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
@@ -996,13 +1024,15 @@ const getEstadoSeverity = (estado) => ({
 const getTipoVentaLabel = (tipo) => ({
   UNIDAD: 'Unidad',
   PESO: 'Peso (Granel)',
-  PAQUETE: 'Paquete'
+  PAQUETE: 'Paquete',
+  SERVICIO: 'Servicio / Envío'
 }[tipo] || 'Unidad')
 
 const getTipoVentaSeverity = (tipo) => ({
   UNIDAD: 'secondary',
   PESO: 'info',
-  PAQUETE: 'success'
+  PAQUETE: 'success',
+  SERVICIO: 'info'
 }[tipo] || 'secondary')
 
 const abrirModalVerPaquetes = async (producto) => {

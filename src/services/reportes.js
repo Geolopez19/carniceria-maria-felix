@@ -223,11 +223,15 @@ export async function getItemsComprasPorFecha(fechaInicio, fechaFin) {
   return data || []
 }
 
+const isNotServicioProducto = (item) =>
+  String(item?.tipo_venta || '').trim().toUpperCase() !== 'SERVICIO'
+
 export async function getProductosStockBajo(umbral = 10, signal = null) {
   let query = getClient()
     .from('productos')
-    .select('id, nombre, codigo, categoria, stock, unidad_medida')
+    .select('id, nombre, codigo, categoria, stock, unidad_medida, tipo_venta')
     .lte('stock', umbral)
+    .or('tipo_venta.is.null,tipo_venta.neq.SERVICIO')
     .order('stock', { ascending: true })
 
   if (signal && typeof query.abortSignal === 'function') {
@@ -236,7 +240,7 @@ export async function getProductosStockBajo(umbral = 10, signal = null) {
 
   const { data, error } = await query
   if (error) throw error
-  return data || []
+  return (data || []).filter(isNotServicioProducto)
 }
 
 export async function getDashboardSummary(start7d, startToday, end, stockUmbral = 10, signal = null) {
@@ -256,7 +260,7 @@ export async function getDashboardSummary(start7d, startToday, end, stockUmbral 
       return {
         salesByDay: data.salesByDay || [],
         topProducts: data.topProducts || [],
-        lowStockProducts: data.lowStockProducts || [],
+        lowStockProducts: (data.lowStockProducts || []).filter(isNotServicioProducto),
         recentPurchases: data.recentPurchases || []
       }
     }

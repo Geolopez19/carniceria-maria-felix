@@ -100,11 +100,20 @@ export async function getProductos({
   }
 }
 
+function normalizeTipoVenta(value) {
+  const cleaned = cleanProductText(value)
+  return cleaned ? cleaned.toUpperCase() : 'UNIDAD'
+}
+
+function isServicioTipoVenta(value) {
+  return normalizeTipoVenta(value) === 'SERVICIO'
+}
+
 export async function getInventarioResumen(lowStockThreshold = 10, signal = null) {
   const supabase = getActiveSupabase()
   let query = supabase
     .from('productos')
-    .select('categoria, stock, precio, costo', { count: 'exact' })
+    .select('categoria, stock, precio, costo, tipo_venta', { count: 'exact' })
 
   if (signal && typeof query.abortSignal === 'function') {
     query = query.abortSignal(signal)
@@ -125,11 +134,12 @@ export async function getInventarioResumen(lowStockThreshold = 10, signal = null
   const categoriasSet = new Set()
 
   for (const p of rows) {
-    const stock = Number(p.stock || 0)
+    const isServicio = isServicioTipoVenta(p.tipo_venta)
+    const stock = isServicio ? 0 : Number(p.stock || 0)
     rawStock += stock
     valorTotal += Number(p.precio || 0) * stock
     inversionTotal += Number(p.costo || 0) * stock
-    if (stock < lowStockThreshold) bajoStock += 1
+    if (!isServicio && stock < lowStockThreshold) bajoStock += 1
     if (p.categoria) categoriasSet.add(p.categoria)
   }
 
@@ -149,10 +159,13 @@ function buildNormalizedProductFields(producto, isMotoTech, { isUpdate = false }
     codigo: cleanProductText(producto.codigo),
     categoria: cleanProductText(producto.categoria),
     unidad_medida: producto.unidad_medida || 'lbs',
-    tipo_venta: producto.tipo_venta || 'UNIDAD',
     precio: producto.precio ? Number(producto.precio) : 0,
     costo: producto.costo !== undefined && producto.costo !== null ? Number(producto.costo) : 0,
     descripcion: cleanProductText(producto.descripcion)
+  }
+
+  if (!isUpdate || producto.tipo_venta !== undefined) {
+    fields.tipo_venta = normalizeTipoVenta(producto.tipo_venta)
   }
 
   if (!isUpdate || producto.nombre !== undefined) {
@@ -177,9 +190,11 @@ function buildNormalizedProductFields(producto, isMotoTech, { isUpdate = false }
 export async function addProducto(producto) {
   const supabase = getActiveSupabase()
   const isMotoTech = isMotoTechCompany()
-  const stockInicial = Number(producto.stock || 0)
 
   const payload = buildNormalizedProductFields(producto, isMotoTech)
+  const isServicio = isServicioTipoVenta(payload.tipo_venta)
+  const stockInicial = isServicio ? 0 : Number(producto.stock || 0)
+
   payload.stock = stockInicial
   if (!isMotoTech) {
     payload.stock_granel = stockInicial
@@ -222,7 +237,9 @@ export async function updateProducto(id, producto) {
 
   const supabase = getActiveSupabase()
   const isMotoTech = isMotoTechCompany()
-  const selectFields = isMotoTech ? 'stock, nombre' : 'stock, stock_granel, stock_empacado, nombre'
+  const selectFields = isMotoTech
+    ? 'stock, nombre, tipo_venta'
+    : 'stock, stock_granel, stock_empacado, nombre, tipo_venta'
 
   const { data: productoAnterior } = await supabase
     .from('productos')
@@ -230,30 +247,41 @@ export async function updateProducto(id, producto) {
     .eq('id', id)
     .single()
 
-  const stockAnterior = productoAnterior?.stock || 0
-  const stockGranelAnterior = productoAnterior?.stock_granel || 0
-  const stockEmpacadoAnterior = productoAnterior?.stock_empacado || 0
+  const payload = buildNormalizedProductFields(producto, isMotoTech, { isUpdate: true })
+  const effectiveTipoVenta = payload.tipo_venta ?? normalizeTipoVenta(productoAnterior?.tipo_venta)
+  const isServicio = isServicioTipoVenta(effectiveTipoVenta)
 
-  const stockGranelNuevo = producto.stock_granel !== undefined ? Number(producto.stock_granel) : (producto.stock !== undefined ? Number(producto.stock) : stockGranelAnterior)
-  const stockEmpacadoNuevo = producto.stock_empacado !== undefined ? Number(producto.stock_empacado) : stockEmpacadoAnterior
+  const stockAnterior = Number(productoAnterior?.stock || 0)
+  const stockGranelAnterior = Number(productoAnterior?.stock_granel || 0)
+  const stockEmpacadoAnterior = Number(productoAnterior?.stock_empacado || 0)
 
-  const stockNuevoTotal = isMotoTech
-    ? (producto.stock !== undefined ? Number(producto.stock) : stockAnterior)
-    : (stockGranelNuevo + stockEmpacadoNuevo)
+  let stockNuevoTotal = 0
+  if (isServicio) {
+    payload.stock = 0
+    if (!isMotoTech) {
+      payload.stock_granel = 0
+      payload.stock_empacado = 0
+    }
+  } else {
+    const stockGranelNuevo = producto.stock_granel !== undefined ? Number(producto.stock_granel) : (producto.stock !== undefined ? Number(producto.stock) : stockGranelAnterior)
+    const stockEmpacadoNuevo = producto.stock_empacado !== undefined ? Number(producto.stock_empacado) : stockEmpacadoAnterior
+
+    stockNuevoTotal = isMotoTech
+      ? (producto.stock !== undefined ? Number(producto.stock) : stockAnterior)
+      : (stockGranelNuevo + stockEmpacadoNuevo)
+
+    if (producto.stock !== undefined) payload.stock = Number(producto.stock)
+
+    if (!isMotoTech) {
+      payload.stock_granel = stockGranelNuevo
+      payload.stock_empacado = stockEmpacadoNuevo
+    }
+  }
 
   // Redondear a 4 decimales para prevenir imprecisiones de coma flotante de JS (e.g. 4.44089e-16)
   const stockNuevoTotalRedondeado = Math.round(stockNuevoTotal * 10000) / 10000
   const stockAnteriorRedondeado = Math.round(stockAnterior * 10000) / 10000
   const diferencia = Math.round((stockNuevoTotalRedondeado - stockAnteriorRedondeado) * 10000) / 10000
-
-  const payload = buildNormalizedProductFields(producto, isMotoTech, { isUpdate: true })
-
-  if (producto.stock !== undefined) payload.stock = Number(producto.stock)
-
-  if (!isMotoTech) {
-    payload.stock_granel = stockGranelNuevo
-    payload.stock_empacado = stockEmpacadoNuevo
-  }
 
   const { data, error } = await supabase
     .from('productos')
