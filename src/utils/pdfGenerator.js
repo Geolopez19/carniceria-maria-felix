@@ -1,3 +1,5 @@
+import { buildCustomerOrderPricing } from './calculations'
+
 /**
  * Carga una imagen de forma segura y la convierte a DataURL PNG para jsPDF.
  * Retorna null si no hay DOM, si falla la carga o si hay bloqueo CORS.
@@ -62,7 +64,7 @@ function formatPaymentMethod(method, isFactura) {
   const lower = raw.toLowerCase()
   if (lower === 'efectivo') return 'Efectivo'
   if (lower === 'transferencia') return isFactura ? 'Transferencia (Ref. bancaria)' : 'Transferencia bancaria'
-  if (lower === 'tarjeta') return 'Tarjeta (POS)'
+  if (lower === 'tarjeta') return 'Tarjeta'
   if (lower === 'credito') return isFactura ? 'Crédito (Pendiente de pago)' : 'Crédito'
   return raw.charAt(0).toUpperCase() + raw.slice(1)
 }
@@ -121,7 +123,8 @@ export async function getInvoicePDF({ order = {}, items = [], business = {} } = 
   }
 
   const safeOrder = order || {}
-  const safeItems = Array.isArray(items) ? items : []
+  const pricing = buildCustomerOrderPricing(safeOrder, items)
+  const safeItems = pricing.items
   const safeBiz = {
     name: safeStr(business?.name, 'GL Solutions').trim() || 'GL Solutions',
     address: safeStr(business?.address).trim(),
@@ -429,12 +432,8 @@ export async function getInvoicePDF({ order = {}, items = [], business = {} } = 
       }
 
       const qty = safeNum(item?.qty, 0)
-      const unitPrice = safeNum(item?.unit_price, 0)
-      const itemDisc = safeNum(item?.discount, 0)
-      const rawLineTotal = item?.line_total
-      const lineTotal = rawLineTotal !== undefined && rawLineTotal !== null && Number.isFinite(Number(rawLineTotal))
-        ? Number(rawLineTotal)
-        : Math.max(0, qty * unitPrice - itemDisc)
+      const unitPrice = safeNum(item?.displayUnitPrice ?? item?.unit_price, 0)
+      const lineTotal = safeNum(item?.displayLineTotal, 0)
 
       const textY = yPos + 5.4
       pdf.setFont('helvetica', 'normal')
@@ -460,39 +459,12 @@ export async function getInvoicePDF({ order = {}, items = [], business = {} } = 
     })
   }
 
-  // --- CÁLCULO DE TOTALES CON RESPALDO ---
-  const itemsSubtotal = safeItems.reduce((acc, item) => {
-    const qty = safeNum(item?.qty, 0)
-    const price = safeNum(item?.unit_price, 0)
-    const itemDisc = safeNum(item?.discount, 0)
-    return acc + Math.max(0, qty * price - itemDisc)
-  }, 0)
-
-  const orderSubtotal = safeNum(safeOrder.subtotal, 0)
-  const subtotal = orderSubtotal > 0 ? orderSubtotal : (safeItems.length > 0 ? itemsSubtotal : 0)
-
-  const discountPercent = safeNum(safeOrder.discount_percent, 0)
-  let discountAmount = safeNum(safeOrder.discount_total ?? safeOrder.discount, 0)
-  if (discountAmount <= 0 && discountPercent > 0 && subtotal > 0) {
-    discountAmount = subtotal * (discountPercent / 100)
-  }
-
-  const taxAmount = safeNum(safeOrder.tax_total ?? safeOrder.tax, 0)
-  const baseAfterDiscount = Math.max(0, subtotal - discountAmount)
-  const orderTotal = safeNum(safeOrder.total, 0)
-
-  let posFeeAmount = safeNum(safeOrder.pos_fee ?? safeOrder.pos_fee_total, 0)
-  if (
-    posFeeAmount <= 0 &&
-    String(safeOrder.payment_method || '').toLowerCase() === 'tarjeta' &&
-    orderTotal > baseAfterDiscount + taxAmount + 0.01 &&
-    orderTotal - (baseAfterDiscount + taxAmount) <= Math.max(1, baseAfterDiscount * 0.15)
-  ) {
-    posFeeAmount = Math.round((orderTotal - (baseAfterDiscount + taxAmount)) * 100) / 100
-  }
-
-  const computedTotal = baseAfterDiscount + taxAmount + posFeeAmount
-  const total = orderTotal > 0 ? orderTotal : (safeItems.length > 0 ? computedTotal : 0)
+  // --- CÁLCULO DE TOTALES (homologado con el recibo: sin línea separada de Cargo POS) ---
+  const subtotal = pricing.subtotal
+  const discountPercent = pricing.discountPercent
+  const discountAmount = pricing.discount
+  const taxAmount = pricing.tax
+  const total = pricing.total
 
   // --- CAJA DE TOTALES ---
   const summaryRows = [
@@ -512,14 +484,6 @@ export async function getInvoicePDF({ order = {}, items = [], business = {} } = 
     summaryRows.push({
       label: 'IVA:',
       value: `${safeBiz.currency} ${fmtMoney(taxAmount)}`,
-      color: INK
-    })
-  }
-
-  if (posFeeAmount > 0) {
-    summaryRows.push({
-      label: 'Cargo tarjeta POS:',
-      value: `${safeBiz.currency} ${fmtMoney(posFeeAmount)}`,
       color: INK
     })
   }

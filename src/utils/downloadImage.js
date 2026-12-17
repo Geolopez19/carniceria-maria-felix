@@ -1,6 +1,7 @@
 import { showSuccess, handleError } from './errorHandler'
 import { formatDateTime, formatDateOnly } from './dateUtils'
 import { extractPlazos } from '../services/apartados'
+import { buildCustomerOrderPricing } from './calculations'
 
 const UNSUPPORTED_COLOR_REGEX = /(?:oklch|oklab|lab|lch|color-mix)\([^)]*(?:\([^)]*\)[^)]*)*\)/g
 
@@ -935,51 +936,13 @@ export async function downloadQuoteVoucherPNG({
     ].filter(Boolean).join(' · ')
     const addressLine = business?.address ? String(business.address).trim() : ''
 
-    const safeItems = Array.isArray(items) ? items : []
-    const itemsSubtotal = safeItems.reduce((sum, it) => {
-      const qty = Number(it?.qty || 0)
-      const unit = Number(it?.unit_price ?? it?.price ?? 0)
-      const itemDisc = Number(it?.discount || 0)
-      const lineBase = Math.max(0, qty * unit - itemDisc)
-      return sum + (Number.isFinite(lineBase) ? lineBase : 0)
-    }, 0)
-
-    const orderSubtotal = Number(order?.subtotal || 0)
-    const subtotal = orderSubtotal > 0 ? orderSubtotal : (safeItems.length > 0 ? itemsSubtotal : 0)
-
-    const rawDiscount = Math.max(0, Number(order?.discount_total ?? order?.discount ?? 0))
-    const discountPercent = Math.max(0, Number(order?.discount_percent || 0))
-    const discount = rawDiscount > 0
-      ? rawDiscount
-      : (discountPercent > 0 && subtotal > 0 ? Math.round(subtotal * (discountPercent / 100) * 100) / 100 : 0)
-
-    const itemsTax = safeItems.reduce((sum, it) => {
-      const qty = Number(it?.qty || 0)
-      const unit = Number(it?.unit_price ?? it?.price ?? 0)
-      const itemDisc = Number(it?.discount || 0)
-      const rate = Number(it?.tax_rate || 0)
-      if (rate <= 0) return sum
-      const lineBase = Math.max(0, qty * unit - itemDisc)
-      return sum + (lineBase * rate) / 100
-    }, 0)
-    const rawTax = Math.max(0, Number(order?.tax_total ?? order?.tax ?? 0))
-    const tax = rawTax > 0 ? rawTax : (safeItems.length > 0 ? Math.round(itemsTax * 100) / 100 : 0)
-
-    const baseAfterDiscount = Math.max(0, subtotal - discount)
-    const orderTotal = Math.max(0, Number(order?.total || 0))
-
-    let posFee = Math.max(0, Number(order?.pos_fee ?? order?.pos_fee_total ?? 0))
-    if (
-      posFee <= 0 &&
-      String(order?.payment_method || '').toLowerCase() === 'tarjeta' &&
-      orderTotal > baseAfterDiscount + tax + 0.01 &&
-      orderTotal - (baseAfterDiscount + tax) <= Math.max(1, baseAfterDiscount * 0.15)
-    ) {
-      posFee = Math.round((orderTotal - (baseAfterDiscount + tax)) * 100) / 100
-    }
-
-    const computedTotal = Math.max(0, baseAfterDiscount + tax + posFee)
-    const total = orderTotal > 0 ? orderTotal : (safeItems.length > 0 ? computedTotal : 0)
+    const pricing = buildCustomerOrderPricing(order, items)
+    const safeItems = pricing.items
+    const subtotal = pricing.subtotal
+    const discountPercent = pricing.discountPercent
+    const discount = pricing.discount
+    const tax = pricing.tax
+    const total = pricing.total
 
     const paymentLabel = order?.payment_method
       ? formatVoucherPaymentMethod(order.payment_method)
@@ -1238,11 +1201,8 @@ export async function downloadQuoteVoucherPNG({
             })
 
             const qtyStr = formatVoucherQty(item?.qty ?? 0)
-            const unitPrice = Number(item?.unit_price ?? item?.price ?? 0)
-            const itemDisc = Number(item?.discount || 0)
-            const lineTotal = item?.line_total !== undefined && item?.line_total !== null && Number.isFinite(Number(item.line_total))
-              ? Number(item.line_total)
-              : Math.max(0, Number(item?.qty || 0) * unitPrice - itemDisc)
+            const unitPrice = Number(item?.displayUnitPrice ?? item?.unit_price ?? item?.price ?? 0)
+            const lineTotal = Number(item?.displayLineTotal ?? 0)
 
             ctx.textAlign = 'right'
             ctx.fillStyle = '#14153A'
@@ -1278,9 +1238,6 @@ export async function downloadQuoteVoucherPNG({
       }
       if (tax > 0) {
         summaryLines.push({ label: 'IVA', value: formatVoucherCurrency(tax), color: '#14153A' })
-      }
-      if (posFee > 0) {
-        summaryLines.push({ label: 'Cargo POS', value: formatVoucherCurrency(posFee), color: '#14153A' })
       }
 
       const totalsTopGap = 18
