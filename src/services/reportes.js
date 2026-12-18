@@ -76,12 +76,16 @@ export async function getVentasPorFecha(fechaInicio, fechaFin) {
   const store = useCompanyStore()
   const client = getClient()
 
+  const salesCols = store.isMotoTech
+    ? 'id, customer_name, status, total, subtotal, discount_total, tax_total, paid_at, created_at, payment_method'
+    : 'id, customer_name, status, total, subtotal, discount, tax, paid_at, created_at, payment_method'
+
   const ventasPromise = fetchPaidSalesOrders(
     client,
     fechaInicio,
     fechaFin,
     store.isMotoTech,
-    'id, customer_name, status, total, subtotal, discount, tax, paid_at, created_at, payment_method'
+    salesCols
   )
 
   const abonosPromise = store.isMotoTech
@@ -97,9 +101,14 @@ export async function getVentasPorFecha(fechaInicio, fechaFin) {
   if (error) throw error
 
   // En MotoTech, excluir ventas generadas al entregar apartados para no duplicar ingresos ya sumados en apartados_abonos
-  const baseVentas = store.isMotoTech
+  const baseVentas = (store.isMotoTech
     ? (data || []).filter(v => !isDeliveredApartadoSale(v))
     : (data || [])
+  ).map(v => ({
+    ...v,
+    discount: Number(v.discount ?? v.discount_total ?? 0),
+    tax: Number(v.tax ?? v.tax_total ?? 0)
+  }))
   const ventas = [...baseVentas]
 
   // En MotoTech, incluir únicamente primas y abonos de apartados no cancelados/devueltos
@@ -289,24 +298,27 @@ export async function getDashboardSummary(start7d, startToday, end, stockUmbral 
 }
 
 export async function getResumenFinanciero(fechaInicio, fechaFin) {
-  try {
-    const { data: rpcData, error: rpcError } = await getClient().rpc('get_reportes_completos', {
-      p_fecha_inicio: fechaInicio,
-      p_fecha_fin: fechaFin
-    })
-    
-    if (!rpcError && rpcData?.resumen) {
-      const resumenData = rpcData.resumen
-      return {
-        ingresos: Number(resumenData.ingresos || 0),
-        gastos: Number(resumenData.gastos || 0),
-        ganancia: Number(resumenData.ganancia || 0),
-        totalVentas: Number(resumenData.totalVentas || resumenData.total_ventas || 0),
-        totalCompras: Number(resumenData.totalCompras || resumenData.total_compras || 0)
+  const store = useCompanyStore()
+  if (!store.isMotoTech) {
+    try {
+      const { data: rpcData, error: rpcError } = await getClient().rpc('get_reportes_completos', {
+        p_fecha_inicio: fechaInicio,
+        p_fecha_fin: fechaFin
+      })
+      
+      if (!rpcError && rpcData?.resumen) {
+        const resumenData = rpcData.resumen
+        return {
+          ingresos: Number(resumenData.ingresos || 0),
+          gastos: Number(resumenData.gastos || 0),
+          ganancia: Number(resumenData.ganancia || 0),
+          totalVentas: Number(resumenData.totalVentas || resumenData.total_ventas || 0),
+          totalCompras: Number(resumenData.totalCompras || resumenData.total_compras || 0)
+        }
       }
+    } catch (error) {
+      console.warn('Función RPC no disponible, usando método antiguo:', error)
     }
-  } catch (error) {
-    console.warn('Función RPC no disponible, usando método antiguo:', error)
   }
   
   const [ventas, compras] = await Promise.all([
@@ -328,35 +340,38 @@ export async function getResumenFinanciero(fechaInicio, fechaFin) {
 }
 
 export async function getReportesCompletos(fechaInicio, fechaFin, signal = null) {
-  // Intentar usar RPC primero
-  try {
-    let rpcCall = getClient().rpc('get_reportes_completos', {
-      p_fecha_inicio: fechaInicio,
-      p_fecha_fin: fechaFin
-    })
-    if (signal && typeof rpcCall.abortSignal === 'function') {
-      rpcCall = rpcCall.abortSignal(signal)
-    }
-    const { data, error } = await rpcCall
-    
-    if (!error && data) {
-      const resumenData = data.resumen || {}
-      return {
-        resumen: {
-          ingresos: Number(resumenData.ingresos || 0),
-          gastos: Number(resumenData.gastos || 0),
-          ganancia: Number(resumenData.ganancia || 0),
-          totalVentas: Number(resumenData.totalVentas || 0),
-          totalCompras: Number(resumenData.totalCompras || 0)
-        },
-        ventasPorDia: data.ventas_por_dia || data.ventasPorDia || [],
-        comprasPorDia: data.compras_por_dia || data.comprasPorDia || [],
-        productosMasVendidos: data.productos_mas_vendidos || data.productosMasVendidos || []
+  const store = useCompanyStore()
+  // Intentar usar RPC primero (solo existe en esquema public; MotoTech incluye además apartados/abonos)
+  if (!store.isMotoTech) {
+    try {
+      let rpcCall = getClient().rpc('get_reportes_completos', {
+        p_fecha_inicio: fechaInicio,
+        p_fecha_fin: fechaFin
+      })
+      if (signal && typeof rpcCall.abortSignal === 'function') {
+        rpcCall = rpcCall.abortSignal(signal)
       }
+      const { data, error } = await rpcCall
+      
+      if (!error && data) {
+        const resumenData = data.resumen || {}
+        return {
+          resumen: {
+            ingresos: Number(resumenData.ingresos || 0),
+            gastos: Number(resumenData.gastos || 0),
+            ganancia: Number(resumenData.ganancia || 0),
+            totalVentas: Number(resumenData.totalVentas || 0),
+            totalCompras: Number(resumenData.totalCompras || 0)
+          },
+          ventasPorDia: data.ventas_por_dia || data.ventasPorDia || [],
+          comprasPorDia: data.compras_por_dia || data.comprasPorDia || [],
+          productosMasVendidos: data.productos_mas_vendidos || data.productosMasVendidos || []
+        }
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError' || String(err?.message).includes('AbortError')) throw err
+      console.warn('RPC get_reportes_completos falló, usando cálculo manual:', err)
     }
-  } catch (err) {
-    if (err?.name === 'AbortError' || String(err?.message).includes('AbortError')) throw err
-    console.warn('RPC get_reportes_completos falló, usando cálculo manual:', err)
   }
 
   // Fallback: Cálculo manual cliente-side reutilizando los arreglos descargados (sin duplicar queries)
