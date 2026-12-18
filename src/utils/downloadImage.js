@@ -942,6 +942,7 @@ export async function downloadQuoteVoucherPNG({
     const discountPercent = pricing.discountPercent
     const discount = pricing.discount
     const tax = pricing.tax
+    const posFee = pricing.posFee
     const total = pricing.total
 
     const paymentLabel = order?.payment_method
@@ -1238,6 +1239,9 @@ export async function downloadQuoteVoucherPNG({
       }
       if (tax > 0) {
         summaryLines.push({ label: 'IVA', value: formatVoucherCurrency(tax), color: '#14153A' })
+      }
+      if (posFee > 0) {
+        summaryLines.push({ label: 'Comisión tarjeta POS (5.3%)', value: `+ ${formatVoucherCurrency(posFee)}`, color: '#23235B' })
       }
 
       const totalsTopGap = 18

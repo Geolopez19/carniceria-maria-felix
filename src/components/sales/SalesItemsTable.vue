@@ -262,6 +262,10 @@
                 <AlertCircle class="w-3 h-3 shrink-0" aria-hidden="true" />
                 <span>Precio requerido</span>
               </span>
+              <span v-else-if="!readOnly && isBelowCost(data)" class="text-[11px] text-[#8A4B00] font-bold flex items-center gap-1 tabular-nums">
+                <AlertTriangle class="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Bajo costo ({{ formatCurrency(data.costo) }})</span>
+              </span>
             </div>
           </template>
         </Column>
@@ -272,7 +276,7 @@
               :options="taxOptions"
               optionLabel="label"
               optionValue="value"
-              :disabled="readOnly"
+              :disabled="readOnly || !allowTax"
               @change="updateItemTotal(data)"
               class="w-full gl-select-sm"
               size="small"
@@ -611,7 +615,7 @@
 
 <script setup>
 import { ref, computed, nextTick, onMounted, onBeforeUnmount } from "vue";
-import { formatCurrency } from "../../utils/calculations";
+import { formatCurrency, round2 } from "../../utils/calculations";
 import { IVA_PORCENTAJE } from "../../constants";
 import { getProductoByCodigo, getProductos } from "../../services/productos";
 import { getPaqueteByCodigo, getDetalleVentaPaquete, getPaquetesByProducto, crearPaquete } from "../../services/paquetes";
@@ -656,6 +660,10 @@ const props = defineProps({
   applyTax: {
     type: Boolean,
     default: false,
+  },
+  allowTax: {
+    type: Boolean,
+    default: true,
   },
 });
 
@@ -714,10 +722,21 @@ const pesoDialogHeader = computed(() => {
   return "Ingresar peso";
 });
 
-const taxOptions = [
+const taxOptions = computed(() => {
+  if (!props.allowTax) {
+    return [{ label: 'Exento (0%)', value: 0 }];
+  }
+  return [
     { label: 'Exento (0%)', value: 0 },
     { label: `IVA (${IVA_PORCENTAJE}%)`, value: IVA_PORCENTAJE }
-];
+  ];
+});
+
+const isBelowCost = (item) => {
+  const cost = Number(item?.costo || 0);
+  const price = Number(item?.unit_price || 0);
+  return cost > 0 && price > 0 && price < cost;
+};
 
 const getAvailableStock = (p) =>
   isMotoTech.value ? Number(p?.stock ?? 0) : Number(p?.stock_granel ?? p?.stock ?? 0);
@@ -1156,7 +1175,9 @@ const addProduct = (p, { fromCatalog = false } = {}) => {
     existing.qty = Math.round((Number(existing.qty || 0) + qtyToAdd) * 1000) / 1000;
     existing.stock_actual = stockActual;
     existing.stock_empacado = Number(p.stock_empacado ?? existing.stock_empacado ?? 0);
+    existing.costo = Number(p.costo ?? existing.costo ?? 0);
     existing.tipo_venta = p.tipo_venta || existing.tipo_venta || 'UNIDAD';
+    if (!props.allowTax) existing.tax_rate = 0;
     if (resolvedCustomPrice !== null && resolvedCustomPrice > 0) {
       existing.unit_price = resolvedCustomPrice;
     }
@@ -1167,7 +1188,8 @@ const addProduct = (p, { fromCatalog = false } = {}) => {
   } else {
     const qty = qtyToAdd;
     const unit_price = resolvedCustomPrice !== null ? resolvedCustomPrice : (Number(p.precio) || 0);
-    const tax_rate = props.applyTax ? IVA_PORCENTAJE : 0;
+    const costo = Number(p.costo || 0);
+    const tax_rate = (props.allowTax && props.applyTax) ? IVA_PORCENTAJE : 0;
     const base = qty * unit_price;
     const newId = crypto.randomUUID();
     newItems.push({
@@ -1178,10 +1200,11 @@ const addProduct = (p, { fromCatalog = false } = {}) => {
       tipo_venta: p.tipo_venta || 'UNIDAD',
       stock_actual: stockActual,
       stock_empacado: stockEmpacado,
+      costo,
       qty,
       unit_price,
       tax_rate,
-      line_total: base + base * (tax_rate / 100),
+      line_total: round2(base + base * (tax_rate / 100)),
     });
 
     if (unit_price <= 0) {
@@ -1190,6 +1213,8 @@ const addProduct = (p, { fromCatalog = false } = {}) => {
       } else {
         showWarning(`El producto "${p.nombre}" tiene precio en C$0.00. Ingrese el precio antes de facturar.`);
       }
+    } else if (costo > 0 && unit_price < costo) {
+      showWarning(`"${p.nombre}" tiene precio (${formatCurrency(unit_price)}) menor al costo (${formatCurrency(costo)}).`);
     }
   }
 
@@ -1214,7 +1239,8 @@ const addPackageItem = (pkg, { replaceRowId = null } = {}) => {
 
   const qty = Number(pkg.peso);
   const unit_price = Number(pkg.precio_por_unidad);
-  const tax_rate = props.applyTax ? IVA_PORCENTAJE : 0;
+  const costo = Number(pkg.producto?.costo || 0);
+  const tax_rate = (props.allowTax && props.applyTax) ? IVA_PORCENTAJE : 0;
   const base = qty * unit_price;
 
   const packageRow = {
@@ -1223,10 +1249,11 @@ const addPackageItem = (pkg, { replaceRowId = null } = {}) => {
     product_name: `${pkg.producto.nombre} (${pkg.sub_codigo})`,
     unidad_medida: pkg.producto.unidad_medida || 'lbs',
     tipo_venta: pkg.producto?.tipo_venta || 'PAQUETE',
+    costo,
     qty,
     unit_price,
     tax_rate,
-    line_total: base + base * (tax_rate / 100),
+    line_total: round2(base + base * (tax_rate / 100)),
     package_id: pkg.id
   };
 
@@ -1263,12 +1290,15 @@ const confirmarPeso = async () => {
     existing.qty = Math.round((Number(existing.qty || 0) + peso) * 1000) / 1000;
     existing.stock_actual = stockActual;
     existing.stock_empacado = Number(p.stock_empacado ?? existing.stock_empacado ?? 0);
+    existing.costo = Number(p.costo ?? existing.costo ?? 0);
     existing.tipo_venta = p.tipo_venta || existing.tipo_venta || 'PESO';
+    if (!props.allowTax) existing.tax_rate = 0;
     updateItemTotal(existing);
   } else {
     const qty = peso;
     const unit_price = Number(p.precio) || 0;
-    const tax_rate = props.applyTax ? IVA_PORCENTAJE : 0;
+    const costo = Number(p.costo || 0);
+    const tax_rate = (props.allowTax && props.applyTax) ? IVA_PORCENTAJE : 0;
     const base = qty * unit_price;
     newItems.push({
       id: crypto.randomUUID(),
@@ -1278,14 +1308,17 @@ const confirmarPeso = async () => {
       tipo_venta: p.tipo_venta || 'PESO',
       stock_actual: stockActual,
       stock_empacado: stockEmpacado,
+      costo,
       qty,
       unit_price,
       tax_rate,
-      line_total: base + base * (tax_rate / 100),
+      line_total: round2(base + base * (tax_rate / 100)),
     });
 
     if (unit_price <= 0) {
       showWarning(`El producto "${p.nombre}" tiene precio en C$0.00. Ingrese el precio antes de facturar.`);
+    } else if (costo > 0 && unit_price < costo) {
+      showWarning(`"${p.nombre}" tiene precio (${formatCurrency(unit_price)}) menor al costo (${formatCurrency(costo)}).`);
     }
   }
 
@@ -1297,8 +1330,10 @@ const confirmarPeso = async () => {
 };
 
 const updateItemTotal = (item) => {
-  const base = (item.qty || 0) * (item.unit_price || 0);
-  item.line_total = base + base * ((item.tax_rate || 0) / 100);
+  if (!props.allowTax) item.tax_rate = 0;
+  const base = Math.max(0, (Number(item.qty) || 0) * (Number(item.unit_price) || 0) - (Number(item.discount) || 0));
+  const rate = Number(item.tax_rate) || 0;
+  item.line_total = round2(base + base * (rate / 100));
   emit("update:items", [...props.items]);
 };
 

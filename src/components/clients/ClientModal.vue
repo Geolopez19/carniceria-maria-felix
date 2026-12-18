@@ -40,8 +40,10 @@
             v-model="formData.phone"
             type="text"
             placeholder="Ej. 8888-8888"
-            class="h-[48px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+            class="h-[48px] px-3.5 rounded-[14px] border bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+            :class="errors.phone ? 'border-[#9B2C1F]' : 'border-[#E1E4F0]'"
           />
+          <small v-if="errors.phone" class="text-[12px] font-bold text-[#9B2C1F]">{{ errors.phone }}</small>
         </div>
         <div class="flex flex-col gap-1.5">
           <label for="cli_email" class="text-[14px] font-bold text-[#14153A]">Correo electrónico</label>
@@ -50,8 +52,10 @@
             v-model="formData.email"
             type="email"
             placeholder="cliente@email.com"
-            class="h-[48px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+            class="h-[48px] px-3.5 rounded-[14px] border bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+            :class="errors.email ? 'border-[#9B2C1F]' : 'border-[#E1E4F0]'"
           />
+          <small v-if="errors.email" class="text-[12px] font-bold text-[#9B2C1F]">{{ errors.email }}</small>
         </div>
       </div>
 
@@ -92,7 +96,7 @@
 
 <script setup>
 import { ref, watch } from 'vue'
-import { createCustomer, updateCustomer } from '../../services/clientes'
+import { createCustomer, updateCustomer, validateCustomerContact } from '../../services/clientes'
 import { showSuccess, handleError } from '../../utils/errorHandler'
 import Dialog from 'primevue/dialog'
 
@@ -145,9 +149,13 @@ const validate = () => {
   errors.value = {}
   if (!formData.value.name?.trim()) {
     errors.value.name = 'El nombre es obligatorio'
-    return false
   }
-  return true
+  const contactErrors = validateCustomerContact({
+    phone: formData.value.phone,
+    email: formData.value.email
+  })
+  errors.value = { ...errors.value, ...contactErrors }
+  return Object.keys(errors.value).length === 0
 }
 
 const close = () => {

@@ -45,13 +45,13 @@
           <div class="hidden lg:block h-px bg-[#EAECF5] my-1.5 mx-2"></div>
           <router-link
             to="/usuarios"
-            class="min-h-[48px] px-4 rounded-[16px] font-bold text-[15px] text-[#43476B] hover:bg-[#F3F5FA] no-underline inline-flex items-center justify-between gap-3 whitespace-nowrap transition-colors"
+            class="min-h-[48px] px-3.5 py-2.5 rounded-[16px] font-bold text-[14px] text-[#43476B] hover:bg-[#F3F5FA] no-underline inline-flex items-center justify-between gap-2 whitespace-nowrap lg:whitespace-normal transition-colors"
           >
-            <span class="inline-flex items-center gap-3">
+            <span class="inline-flex items-center gap-2.5 min-w-0">
               <Users class="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Usuarios y permisos</span>
+              <span class="leading-snug">Usuarios y permisos</span>
             </span>
-            <ChevronRight class="w-4 h-4 text-[#54587A] hidden lg:block" aria-hidden="true" />
+            <ChevronRight class="w-4 h-4 text-[#54587A] hidden lg:block shrink-0" aria-hidden="true" />
           </router-link>
         </template>
       </nav>
@@ -206,6 +206,64 @@
                 />
                 <span class="text-[12px] text-[#54587A]">Se utiliza en facturas impresas, tickets y reportes financieros.</span>
               </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label for="cf_stock_umbral" class="text-[14px] font-bold text-[#14153A]">Umbral de stock bajo</label>
+                <input
+                  id="cf_stock_umbral"
+                  v-model.number="form.stockBajoUmbral"
+                  type="number"
+                  min="1"
+                  step="1"
+                  placeholder="10"
+                  class="h-[52px] px-4 rounded-[16px] border border-[#E1E4F0] bg-white text-[15px] font-extrabold text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+                />
+                <span class="text-[12px] text-[#54587A]">Cantidad máxima (mayor a 0) para alertar stock bajo en Inicio, Inventario y Reportes.</span>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-3 pt-2 border-t border-[#EAECF5]">
+              <div class="flex items-center justify-between gap-4">
+                <div>
+                  <span class="text-[14px] font-bold text-[#14153A] block">Cobrar IVA (15%) en ventas</span>
+                  <span class="text-[12px] text-[#54587A]">Si está apagado, todas las ventas quedan exentas (0%). Compras conserva IVA de proveedores.</span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  :aria-checked="form.cobraIva"
+                  aria-label="Cobrar IVA en ventas"
+                  @click="form.cobraIva = !form.cobraIva"
+                  class="w-[56px] h-[32px] rounded-full border-0 relative cursor-pointer transition-colors shrink-0"
+                  :style="{ backgroundColor: form.cobraIva ? '#23235B' : '#C9CCEB' }"
+                >
+                  <span
+                    class="absolute top-1 w-6 h-6 rounded-full bg-white shadow transition-all"
+                    :style="{ left: form.cobraIva ? '28px' : '4px' }"
+                  ></span>
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between gap-4 pt-3 border-t border-[#EAECF5]">
+                <div>
+                  <span class="text-[14px] font-bold text-[#14153A] block">Imprimir ticket automáticamente al facturar</span>
+                  <span class="text-[12px] text-[#54587A]">Si está apagado, tras facturar podrás elegir imprimir ticket o factura manualmente.</span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  :aria-checked="form.autoPrintInvoice"
+                  aria-label="Imprimir ticket automáticamente al facturar"
+                  @click="form.autoPrintInvoice = !form.autoPrintInvoice"
+                  class="w-[56px] h-[32px] rounded-full border-0 relative cursor-pointer transition-colors shrink-0"
+                  :style="{ backgroundColor: form.autoPrintInvoice ? '#23235B' : '#C9CCEB' }"
+                >
+                  <span
+                    class="absolute top-1 w-6 h-6 rounded-full bg-white shadow transition-all"
+                    :style="{ left: form.autoPrintInvoice ? '28px' : '4px' }"
+                  ></span>
+                </button>
+              </div>
             </div>
 
             <div class="bg-[#E8EAF8] border border-[#C9CCEB] rounded-[20px] p-5 flex items-start gap-3.5">
@@ -272,7 +330,10 @@ const form = ref({
   email: '',
   website: '',
   ruc: '',
-  currency: ''
+  currency: '',
+  cobraIva: false,
+  stockBajoUmbral: 10,
+  autoPrintInvoice: false
 })
 
 const businessInitials = computed(() => {

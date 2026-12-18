@@ -154,9 +154,9 @@
     <template v-else-if="!isMissingBackend">
       <!-- Tarjeta Héroe: Efectivo esperado en caja -->
       <section class="bg-[#23235B] text-white rounded-[28px] p-6 sm:p-7 flex flex-wrap items-center justify-between gap-6">
-        <div class="flex-1 min-w-[260px] flex flex-col gap-2">
+        <div class="flex-1 min-w-0 sm:min-w-[260px] flex flex-col gap-2">
           <span class="text-[14px] font-semibold text-[#C9CCEB]">Efectivo esperado en caja</span>
-          <span class="text-[38px] sm:text-[52px] font-extrabold tracking-[-0.04em] leading-[1.05] gl-fade-in">
+          <span class="text-[30px] sm:text-[40px] xl:text-[52px] font-extrabold tracking-[-0.04em] leading-[1.08] break-words gl-fade-in">
             {{ isError ? '—' : formatCurrency(heroEfectivoEsperado) }}
           </span>
           <p class="m-0 text-[13px] text-[#C9CCEB] leading-relaxed">

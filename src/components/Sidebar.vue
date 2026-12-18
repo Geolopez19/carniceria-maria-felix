@@ -11,7 +11,7 @@
     <div class="sb-brand" :class="{ 'justify-center': isCollapsed }">
       <div class="sb-logo"><Package class="w-[18px] h-[18px]" /></div>
       <div v-if="!isCollapsed" class="flex flex-col min-w-0">
-        <span class="truncate text-[15px] font-bold leading-tight">{{ companyStore.currentCompany.shortName }}</span>
+        <span class="truncate text-[15px] font-bold leading-tight">{{ sidebarBusinessName }}</span>
         <span class="truncate text-[11px] sb-muted">{{ companyStore.currentCompany.type }}</span>
       </div>
     </div>
@@ -81,10 +81,17 @@ import {
 import { useRoute } from 'vue-router'
 import { supabase } from '../lib/supabaseClient'
 import { useCompanyStore } from '../stores/companyStore'
+import { useBusinessStore } from '../stores/businessStore'
 import { computed } from 'vue'
 
 const companyStore = useCompanyStore()
+const businessStore = useBusinessStore()
 const route = useRoute()
+
+const sidebarBusinessName = computed(() => {
+  const configured = String(businessStore.settings?.name || '').trim()
+  return configured || companyStore.currentCompany.shortName
+})
 
 const props = defineProps({
   isCollapsed: {

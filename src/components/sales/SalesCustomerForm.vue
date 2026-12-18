@@ -78,9 +78,11 @@
           :disabled="readOnly"
           type="text"
           placeholder="8888-8888"
-          class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] disabled:bg-[#F3F5FA] disabled:text-[#54587A]"
-          @input="emit('update:modelValue', internalCustomer)"
+          class="h-[46px] px-3.5 rounded-[14px] border bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] disabled:bg-[#F3F5FA] disabled:text-[#54587A]"
+          :class="inlineErrors.phone ? 'border-[#9B2C1F]' : 'border-[#E1E4F0]'"
+          @input="onContactInput"
         />
+        <small v-if="inlineErrors.phone" class="text-[11px] font-bold text-[#9B2C1F]">{{ inlineErrors.phone }}</small>
       </div>
 
       <div class="flex flex-col gap-1.5">
@@ -96,9 +98,11 @@
           :disabled="readOnly"
           type="email"
           placeholder="cliente@correo.com"
-          class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] disabled:bg-[#F3F5FA] disabled:text-[#54587A]"
-          @input="emit('update:modelValue', internalCustomer)"
+          class="h-[46px] px-3.5 rounded-[14px] border bg-white text-[14px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B] disabled:bg-[#F3F5FA] disabled:text-[#54587A]"
+          :class="inlineErrors.email ? 'border-[#9B2C1F]' : 'border-[#E1E4F0]'"
+          @input="onContactInput"
         />
+        <small v-if="inlineErrors.email" class="text-[11px] font-bold text-[#9B2C1F]">{{ inlineErrors.email }}</small>
       </div>
     </div>
 
@@ -330,9 +334,9 @@
 </template>
 
 <script setup>
-import { ref, watch } from "vue";
-import { searchCustomers, createCustomer } from "../../services/clientes";
-import { showSuccess, handleError } from "../../utils/errorHandler";
+import { ref, computed, watch } from "vue";
+import { searchCustomers, createCustomer, validateCustomerContact } from "../../services/clientes";
+import { showSuccess, showWarning, handleError } from "../../utils/errorHandler";
 import Dialog from "primevue/dialog";
 import AutoComplete from "primevue/autocomplete";
 import {
@@ -445,6 +449,12 @@ const onNameInput = () => {
   emit("update:modelValue", internalCustomer.value);
 };
 
+const inlineErrors = computed(() => validateCustomerContact(internalCustomer.value));
+
+const onContactInput = () => {
+  emit("update:modelValue", internalCustomer.value);
+};
+
 const openCreateModal = () => {
     newCustomer.value = { name: '', phone: '', email: '', national_id: '', address: '' };
     // Pre-fill name if searched
@@ -455,7 +465,18 @@ const openCreateModal = () => {
 };
 
 const handleCreateCustomer = async () => {
-    if (!newCustomer.value.name) return;
+    if (!newCustomer.value.name?.trim()) {
+        showWarning('Ingresa el nombre del cliente');
+        return;
+    }
+    const contactErrors = validateCustomerContact({
+        phone: newCustomer.value.phone,
+        email: newCustomer.value.email,
+    });
+    if (contactErrors.phone || contactErrors.email) {
+        showWarning(contactErrors.phone || contactErrors.email);
+        return;
+    }
 
     try {
         isCreating.value = true;

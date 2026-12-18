@@ -7,6 +7,7 @@ export async function listOffers(options = {}) {
     limit = 50,
     offset = 0,
     statuses = null,
+    paymentMethod = null,
     search = '',
     withCount = false,
     signal = null
@@ -18,6 +19,10 @@ export async function listOffers(options = {}) {
 
   if (Array.isArray(statuses) && statuses.length > 0) {
     query = query.in('status', statuses)
+  }
+
+  if (paymentMethod) {
+    query = query.eq('payment_method', paymentMethod)
   }
 
   if (search && search.trim()) {
@@ -41,6 +46,94 @@ export async function listOffers(options = {}) {
     return { data: data || [], total: count ?? (data?.length || 0) }
   }
   return data || []
+}
+
+export async function getSalesKPIs(signal = null) {
+  const supabase = getActiveSupabase()
+  try {
+    let rpcCall = supabase.rpc('get_sales_kpis')
+    if (signal && typeof rpcCall.abortSignal === 'function') {
+      rpcCall = rpcCall.abortSignal(signal)
+    }
+    const { data, error } = await rpcCall
+    if (!error && data) {
+      return {
+        totalCount: Number(data.total_count || 0),
+        facturadoTotal: Number(data.facturado_total || 0),
+        facturadoCount: Number(data.facturado_count || 0),
+        porCobrarTotal: Number(data.por_cobrar_total || 0),
+        porCobrarCount: Number(data.por_cobrar_count || 0),
+        ofertasTotal: Number(data.ofertas_total || 0),
+        ofertasCount: Number(data.ofertas_count || 0),
+        canceladasTotal: Number(data.canceladas_total || 0),
+        canceladasCount: Number(data.canceladas_count || 0),
+        monthTotal: Number(data.month_total || 0),
+        monthCount: Number(data.month_count || 0)
+      }
+    }
+  } catch (err) {
+    if (err?.name === 'AbortError' || String(err?.message).includes('AbortError')) throw err
+  }
+
+  // Fallback paginado sin tope de 500/1000 filas si el RPC get_sales_kpis aún no fue ejecutado
+  const pageSize = 1000
+  let offset = 0
+  const allRows = []
+  while (true) {
+    let q = supabase
+      .from('sales_orders')
+      .select('status, total, payment_method, paid_at, created_at')
+      .order('created_at', { ascending: false })
+      .range(offset, offset + pageSize - 1)
+    if (signal && typeof q.abortSignal === 'function') q = q.abortSignal(signal)
+    const { data, error } = await q
+    if (error) throw error
+    const batch = data || []
+    allRows.push(...batch)
+    if (batch.length < pageSize) break
+    offset += pageSize
+  }
+
+  const now = new Date()
+  const curMonth = now.getMonth()
+  const curYear = now.getFullYear()
+  const acc = {
+    totalCount: allRows.length,
+    facturadoTotal: 0,
+    facturadoCount: 0,
+    porCobrarTotal: 0,
+    porCobrarCount: 0,
+    ofertasTotal: 0,
+    ofertasCount: 0,
+    canceladasTotal: 0,
+    canceladasCount: 0,
+    monthTotal: 0,
+    monthCount: 0
+  }
+
+  for (const o of allRows) {
+    const t = Number(o.total || 0)
+    if (o.status === 'paid') {
+      acc.facturadoTotal += t
+      acc.facturadoCount += 1
+      if (o.payment_method === 'credito') {
+        acc.porCobrarTotal += t
+        acc.porCobrarCount += 1
+      }
+      const d = new Date(o.paid_at || o.created_at)
+      if (!Number.isNaN(d.getTime()) && d.getMonth() === curMonth && d.getFullYear() === curYear) {
+        acc.monthTotal += t
+        acc.monthCount += 1
+      }
+    } else if (o.status === 'draft') {
+      acc.ofertasTotal += t
+      acc.ofertasCount += 1
+    } else if (o.status === 'cancelled') {
+      acc.canceladasTotal += t
+      acc.canceladasCount += 1
+    }
+  }
+  return acc
 }
 
 export async function getOrderItems(orderId) {
@@ -97,8 +190,8 @@ export async function searchProducts(q, limit = 8) {
   const s = (q || '').trim().replace(/"/g, '')
   const isMotoTech = (localStorage.getItem('active_company_id') === 'mototech')
   const selectCols = isMotoTech
-    ? 'id,nombre,codigo,codigo_barra,precio,stock,unidad_medida,tipo_venta'
-    : 'id,nombre,codigo,precio,stock,stock_granel,stock_empacado,unidad_medida,tipo_venta'
+    ? 'id,nombre,codigo,codigo_barra,precio,costo,stock,unidad_medida,tipo_venta'
+    : 'id,nombre,codigo,precio,costo,stock,stock_granel,stock_empacado,unidad_medida,tipo_venta'
 
   let query = supabase.from('productos').select(selectCols)
   if (s) {
@@ -118,7 +211,7 @@ export async function getProductsStockMap(productIds = []) {
   if (ids.length === 0) return new Map()
   const supabase = getActiveSupabase()
   const isMotoTech = (localStorage.getItem('active_company_id') === 'mototech')
-  const selectCols = isMotoTech ? 'id,stock,unidad_medida,tipo_venta' : 'id,stock,stock_granel,unidad_medida,tipo_venta'
+  const selectCols = isMotoTech ? 'id,costo,stock,unidad_medida,tipo_venta' : 'id,costo,stock,stock_granel,unidad_medida,tipo_venta'
   const { data, error } = await supabase.from('productos').select(selectCols).in('id', ids)
   if (error) throw error
   return new Map((data || []).map(p => [p.id, p]))

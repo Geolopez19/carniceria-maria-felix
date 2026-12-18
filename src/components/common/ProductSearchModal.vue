@@ -176,13 +176,10 @@
                 <span
                   :class="[
                     'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums',
-                    Number(getInlineStock(activeProduct)) > 0
-                      ? 'bg-[#E3F6EC] text-[#17714A]'
-                      : 'bg-[#FDE9E3] text-[#9B2C1F]',
+                    getStockBadgeMeta(getInlineStock(activeProduct)).badgeClass,
                   ]"
                 >
-                  <CheckCircle2 v-if="Number(getInlineStock(activeProduct)) > 0" class="w-3 h-3 shrink-0" aria-hidden="true" />
-                  <XCircle v-else class="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <component :is="getStockBadgeMeta(getInlineStock(activeProduct)).icon" class="w-3 h-3 shrink-0" aria-hidden="true" />
                   <span>
                     {{ !companyStore.isMotoTech && isPackageOrWeightProduct(activeProduct) ? 'Granel' : 'Stock' }}:
                     {{ formatQty(getInlineStock(activeProduct)) }} {{ productUnit(activeProduct) }}
@@ -658,13 +655,10 @@
                     v-else
                     :class="[
                       'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 tabular-nums',
-                      Number(option.stock || 0) > 0
-                        ? 'bg-[#E3F6EC] text-[#17714A]'
-                        : 'bg-[#FDE9E3] text-[#9B2C1F]',
+                      getStockBadgeMeta(option.stock).badgeClass,
                     ]"
                   >
-                    <CheckCircle2 v-if="Number(option.stock || 0) > 0" class="w-3 h-3 shrink-0" aria-hidden="true" />
-                    <XCircle v-else class="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <component :is="getStockBadgeMeta(option.stock).icon" class="w-3 h-3 shrink-0" aria-hidden="true" />
                     <span>Stock: {{ option.stock ?? 0 }} {{ option.unidad_medida || (companyStore.isMotoTech ? 'und' : 'lbs') }}</span>
                   </span>
                 </div>
@@ -769,6 +763,7 @@ import { getPaquetesByProducto, crearPaquete } from '../../services/paquetes'
 import { formatCurrency } from '../../utils/calculations'
 import { handleError, showSuccess } from '../../utils/errorHandler'
 import { useCompanyStore } from '../../stores/companyStore'
+import { useBusinessStore } from '../../stores/businessStore'
 
 import Dialog from 'primevue/dialog'
 import InputNumber from 'primevue/inputnumber'
@@ -794,6 +789,23 @@ import {
 import ProductFormDialog from '../inventory/ProductFormDialog.vue'
 
 const companyStore = useCompanyStore()
+const businessStore = useBusinessStore()
+
+const stockUmbral = computed(() => {
+  const configured = Number(businessStore.settings?.stockBajoUmbral)
+  if (Number.isFinite(configured) && configured > 0) return configured
+  return companyStore.isMotoTech ? 6 : 10
+})
+
+const getStockBadgeMeta = (stockVal) => {
+  const n = Number(stockVal || 0)
+  const umbral = stockUmbral.value
+  const criticoUmbral = Math.max(1, Math.floor(umbral / 2))
+  if (n <= 0) return { badgeClass: 'bg-[#FDE9E3] text-[#9B2C1F]', icon: XCircle }
+  if (n <= criticoUmbral) return { badgeClass: 'bg-[#FDE9E3] text-[#9B2C1F]', icon: AlertTriangle }
+  if (n <= umbral) return { badgeClass: 'bg-[#FFF1E0] text-[#8A4B00]', icon: AlertTriangle }
+  return { badgeClass: 'bg-[#E3F6EC] text-[#17714A]', icon: CheckCircle2 }
+}
 
 const props = defineProps({
   theme: {

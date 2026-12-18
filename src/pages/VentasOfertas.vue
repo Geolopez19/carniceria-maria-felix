@@ -25,60 +25,60 @@
 
     <!-- Resumen KPIs -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 tabular-nums">
-      <div class="bg-[#23235B] text-white rounded-[24px] p-5 flex flex-col gap-1">
+      <div class="bg-[#23235B] text-white rounded-[24px] p-5 flex flex-col gap-1 min-w-0">
         <span class="text-[13px] font-semibold text-[#C9CCEB]">Facturado</span>
-        <template v-if="isInitialLoading">
+        <template v-if="kpisInitialLoading">
           <span class="gl-sk-dark h-9 w-36 my-0.5"></span>
           <span class="gl-sk-dark h-4 w-28"></span>
         </template>
         <template v-else>
-          <span class="text-[30px] font-extrabold tracking-[-0.03em] gl-fade-in">
-            {{ isError ? '—' : formatCurrency(kpiStats.facturadoTotal) }}
+          <span class="text-[22px] sm:text-[26px] xl:text-[30px] leading-tight font-extrabold tracking-[-0.03em] break-words gl-fade-in">
+            {{ kpisError ? '—' : formatCurrency(kpiStats.facturadoTotal) }}
           </span>
           <span class="text-[13px] text-[#C9CCEB] gl-fade-in">
-            {{ isError ? 'Sin datos' : `${kpiStats.facturadoCount} facturas emitidas` }}
+            {{ kpisError ? 'Sin datos' : `${kpiStats.facturadoCount} facturas emitidas` }}
           </span>
         </template>
       </div>
-      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1">
+      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1 min-w-0">
         <span class="text-[13px] font-semibold text-[#54587A]">Por cobrar</span>
-        <template v-if="isInitialLoading">
+        <template v-if="kpisInitialLoading">
           <span class="gl-sk h-9 w-32 my-0.5"></span>
           <span class="gl-sk h-4 w-28"></span>
         </template>
         <template v-else>
-          <span class="text-[30px] font-extrabold tracking-[-0.03em] text-[#8A4B00] gl-fade-in">
-            {{ isError ? '—' : formatCurrency(kpiStats.porCobrarTotal) }}
+          <span class="text-[22px] sm:text-[26px] xl:text-[30px] leading-tight font-extrabold tracking-[-0.03em] text-[#8A4B00] break-words gl-fade-in">
+            {{ kpisError ? '—' : formatCurrency(kpiStats.porCobrarTotal) }}
           </span>
           <span class="text-[13px] text-[#54587A] gl-fade-in">
-            {{ isError ? 'Sin datos' : `${kpiStats.porCobrarCount} ventas a crédito` }}
+            {{ kpisError ? 'Sin datos' : `${kpiStats.porCobrarCount} ventas a crédito` }}
           </span>
         </template>
       </div>
-      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1">
+      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1 min-w-0">
         <span class="text-[13px] font-semibold text-[#54587A]">Ofertas abiertas</span>
-        <template v-if="isInitialLoading">
+        <template v-if="kpisInitialLoading">
           <span class="gl-sk h-9 w-16 my-0.5"></span>
           <span class="gl-sk h-4 w-28"></span>
         </template>
         <template v-else>
-          <span class="text-[30px] font-extrabold tracking-[-0.03em] text-[#14153A] gl-fade-in">
-            {{ isError ? '—' : kpiStats.ofertasCount }}
+          <span class="text-[22px] sm:text-[26px] xl:text-[30px] leading-tight font-extrabold tracking-[-0.03em] text-[#14153A] break-words gl-fade-in">
+            {{ kpisError ? '—' : kpiStats.ofertasCount }}
           </span>
           <span class="text-[13px] text-[#54587A] gl-fade-in">
-            {{ isError ? 'Sin datos' : `${formatCurrency(kpiStats.ofertasTotal)} en juego` }}
+            {{ kpisError ? 'Sin datos' : `${formatCurrency(kpiStats.ofertasTotal)} en juego` }}
           </span>
         </template>
       </div>
-      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1">
+      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1 min-w-0">
         <span class="text-[13px] font-semibold text-[#54587A]">Total registros</span>
-        <template v-if="isInitialLoading">
+        <template v-if="kpisInitialLoading">
           <span class="gl-sk h-9 w-16 my-0.5"></span>
           <span class="gl-sk h-4 w-28"></span>
         </template>
         <template v-else>
-          <span class="text-[30px] font-extrabold tracking-[-0.03em] text-[#14153A] gl-fade-in">
-            {{ isError ? '—' : kpiStats.totalCount }}
+          <span class="text-[22px] sm:text-[26px] xl:text-[30px] leading-tight font-extrabold tracking-[-0.03em] text-[#14153A] break-words gl-fade-in">
+            {{ kpisError ? '—' : kpiStats.totalCount }}
           </span>
           <span class="text-[13px] text-[#54587A] gl-fade-in">
             Ofertas y facturas
@@ -116,11 +116,13 @@
         v-else
         :value="offers"
         :loading="false"
-        v-model:filters="filters"
-        :globalFilterFields="['customer_name', 'invoice_number']"
+        lazy
         paginator
-        :rows="15"
+        :first="pageOffset"
+        :rows="pageSize"
+        :totalRecords="totalRecords"
         :rowsPerPageOptions="[15, 30, 50]"
+        @page="onPageChange"
         paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink RowsPerPageDropdown"
         stripedRows
         scrollable
@@ -350,6 +352,45 @@
 
       <div class="flex flex-col h-full min-h-0 bg-[#F3F5FA] tabular-nums">
         <div class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5">
+          <!-- Banner tras facturar (sin impresión automática bloqueante) -->
+          <div
+            v-if="justFinalized && currentOrder?.status === 'paid'"
+            role="status"
+            class="bg-[#E3F6EC] border border-[#7FD8BE] rounded-[20px] p-4 flex flex-wrap items-center justify-between gap-3"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-[12px] bg-[#17714A] text-white flex items-center justify-center shrink-0">
+                <CheckCircle2 class="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div class="min-w-0">
+                <span class="block text-[14px] font-extrabold text-[#14153A]">
+                  Factura #{{ currentOrder?.invoice_number ?? currentOrder?.number ?? '—' }} emitida
+                </span>
+                <span class="block text-[12px] text-[#17714A] font-semibold">
+                  Elegí si querés imprimir el ticket o la factura formal.
+                </span>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                @click="(e) => handlePrintTicket(currentOrder, e, true)"
+                class="min-h-[44px] px-4 rounded-full border border-[#17714A]/30 bg-white text-[#14153A] font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 hover:bg-[#F3F5FA]"
+              >
+                <Receipt class="w-4 h-4" aria-hidden="true" />
+                <span>Imprimir ticket</span>
+              </button>
+              <button
+                type="button"
+                @click="(e) => handlePrint(currentOrder, e, true)"
+                class="min-h-[44px] px-4 rounded-full border-0 bg-[#23235B] text-white font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90"
+              >
+                <Printer class="w-4 h-4" aria-hidden="true" />
+                <span>Imprimir factura</span>
+              </button>
+            </div>
+          </div>
+
           <!-- Cliente -->
           <SalesCustomerForm
             v-model="customer"
@@ -464,13 +505,14 @@
           <SalesItemsTable 
             v-model:items="items" 
             :readOnly="readOnly" 
-            :applyTax="applyTax" 
+            :applyTax="cobraIva && applyTax"
+            :allowTax="cobraIva"
           />
 
           <!-- Resumen de Totales -->
           <SalesTotals 
             :totals="totals" 
-            :applyTax="applyTax || totals.tax_total > 0" 
+            :applyTax="cobraIva && (applyTax || totals.tax_total > 0)" 
             :isGym="isGym"
           />
         </div>
@@ -597,6 +639,7 @@ import QueryBanner from "../components/common/QueryBanner.vue";
 import TableSkeleton from "../components/common/TableSkeleton.vue";
 import {
   listOffers,
+  getSalesKPIs,
   getOrderItems,
   getProductsStockMap,
   createDraftOrder,
@@ -606,7 +649,7 @@ import {
   finalizeOrder,
   cancelOrder,
 } from "../services/ventas";
-import { createCustomer } from "../services/clientes";
+import { createCustomer, validateCustomerContact } from "../services/clientes";
 import { formatCurrency, calculateOrderTotals } from "../utils/calculations";
 import { handleError, showSuccess, showWarning } from "../utils/errorHandler";
 import { useBusinessStore } from "../stores/businessStore";
@@ -629,7 +672,6 @@ import Drawer from "primevue/drawer";
 import Select from "primevue/select";
 import Tooltip from "primevue/tooltip";
 import ConfirmDialog from "primevue/confirmdialog";
-import { FilterMatchMode } from "@primevue/core/api";
 import {
   Plus,
   Search,
@@ -717,56 +759,65 @@ const getPaymentMethodIcon = (val) => {
   return opt ? opt.icon : "pi pi-wallet";
 };
 
-// Search and filters
+const cobraIva = computed(() => Boolean(businessStore.settings?.cobraIva));
+const justFinalized = ref(false);
+
+// Search and server-side pagination
 const searchText = ref("");
-const filters = ref({
-  global: { value: null, matchMode: FilterMatchMode.CONTAINS },
-});
+const debouncedSearch = ref("");
+const pageOffset = ref(0);
+const pageSize = ref(15);
 
-// Watch searchText and update filter
+let searchTimer = null;
 watch(searchText, (newVal) => {
-  filters.value.global.value = newVal;
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    debouncedSearch.value = String(newVal || "").trim();
+    pageOffset.value = 0;
+  }, 250);
 });
 
-// Fetch principal
-const offersQuery = useQuery({
-  queryKey: ["sales-offers"],
+const onPageChange = (event) => {
+  pageOffset.value = event.first;
+  pageSize.value = event.rows;
+};
+
+const kpisQuery = useQuery({
+  queryKey: ["sales-kpis", computed(() => companyStore.activeCompanyId)],
   placeholderData: keepPreviousData,
-  queryFn: ({ signal }) => listOffers({ limit: 500, signal }),
+  queryFn: ({ signal }) => getSalesKPIs(signal),
 });
-const { data: offers } = offersQuery;
+const { isInitialLoading: kpisInitialLoading, isError: kpisError } = resolveQueryState(kpisQuery);
+
+// Fetch principal paginado en servidor
+const offersQuery = useQuery({
+  queryKey: ["sales-offers", computed(() => companyStore.activeCompanyId), debouncedSearch, pageOffset, pageSize],
+  placeholderData: keepPreviousData,
+  queryFn: ({ signal }) =>
+    listOffers({
+      limit: pageSize.value,
+      offset: pageOffset.value,
+      search: debouncedSearch.value,
+      withCount: true,
+      signal,
+    }),
+});
+const { data: offersRes } = offersQuery;
 const { isInitialLoading, isRefreshing, isError } = resolveQueryState(offersQuery);
 
+const offers = computed(() => offersRes.value?.data || []);
+const totalRecords = computed(() => offersRes.value?.total ?? 0);
+
 const kpiStats = computed(() => {
-  const list = offers.value || [];
-  let facturadoTotal = 0;
-  let facturadoCount = 0;
-  let porCobrarTotal = 0;
-  let porCobrarCount = 0;
-  let ofertasTotal = 0;
-  let ofertasCount = 0;
-  for (const o of list) {
-    const t = Number(o.total || 0);
-    if (o.status === "paid") {
-      facturadoTotal += t;
-      facturadoCount += 1;
-    } else if (o.status === "draft") {
-      ofertasTotal += t;
-      ofertasCount += 1;
-    }
-    if (o.payment_method === "credito" && o.status !== "cancelled") {
-      porCobrarTotal += t;
-      porCobrarCount += 1;
-    }
-  }
+  const k = kpisQuery.data.value || {};
   return {
-    facturadoTotal,
-    facturadoCount,
-    porCobrarTotal,
-    porCobrarCount,
-    ofertasTotal,
-    ofertasCount,
-    totalCount: list.length,
+    facturadoTotal: Number(k.facturadoTotal || 0),
+    facturadoCount: Number(k.facturadoCount || 0),
+    porCobrarTotal: Number(k.porCobrarTotal || 0),
+    porCobrarCount: Number(k.porCobrarCount || 0),
+    ofertasTotal: Number(k.ofertasTotal || 0),
+    ofertasCount: Number(k.ofertasCount || 0),
+    totalCount: Number(k.totalCount || 0),
   };
 });
 
@@ -796,14 +847,10 @@ const changeGiven = ref(0);
 const discountOptions = computed(() => {
   const opts = [
     { label: "Sin descuento", value: "none" },
-    { label: "Cliente especial (sin IVA)", value: "special" },
-    { label: "5% descuento", value: "pct_5" },
-    { label: "10% descuento", value: "pct_10" },
-    { label: "15% descuento", value: "pct_15" },
-    { label: "20% descuento", value: "pct_20" },
+    { label: "Cliente especial", value: "special" },
   ];
   const pct = Number(discountPercent.value) || 0;
-  if (pct > 0 && !BASE_DISCOUNT_PRESETS.includes(pct)) {
+  if (readOnly.value && pct > 0) {
     opts.push({ label: `${pct}% descuento`, value: `pct_${pct}` });
   }
   return opts;
@@ -869,30 +916,11 @@ const printingItems = ref([]);
 
 const readOnly = computed(() => currentOrder.value?.status !== "draft");
 
-// Totales calculados incluyendo descuento porcentual, IVA por ítem (si aplica) y comisión POS (5.3%)
+// Totales calculados con redondeo uniforme a 2 decimales (Subtotal - Descuento + IVA + Comisión POS)
 const posFeePercent = computed(() => (paymentMethod.value === "tarjeta" ? 5.3 : 0));
-const totals = computed(() => {
-  const baseTotals = calculateOrderTotals(items.value, discountPercent.value, posFeePercent.value);
-  const itemTaxTotal = (items.value || []).reduce((acc, item) => {
-    const qty = Number(item.qty) || 0;
-    const price = Number(item.unit_price) || 0;
-    const itemDiscount = Number(item.discount) || 0;
-    const base = Math.max(0, qty * price - itemDiscount);
-    const rate = Number(item.tax_rate) || 0;
-    return acc + (rate > 0 ? base * (rate / 100) : 0);
-  }, 0);
-  if (itemTaxTotal <= 0) {
-    return baseTotals;
-  }
-  const taxableBase = Math.max(0, baseTotals.subtotal - baseTotals.discount_total) + itemTaxTotal;
-  const posFeeTotal = taxableBase * ((posFeePercent.value || 0) / 100);
-  return {
-    ...baseTotals,
-    tax_total: Math.round(itemTaxTotal * 100) / 100,
-    pos_fee_total: Math.round(posFeeTotal * 100) / 100,
-    total: Math.round((taxableBase + posFeeTotal) * 100) / 100,
-  };
-});
+const totals = computed(() =>
+  calculateOrderTotals(items.value, discountPercent.value, posFeePercent.value)
+);
 
 // Funciones
 const statusLabel = (s) =>
@@ -910,6 +938,7 @@ const statusSeverity = (s) =>
   }[s] || "info");
 
 const createOffer = () => {
+  justFinalized.value = false;
   currentOrder.value = { status: "draft", invoice_number: null };
   items.value = [];
   customer.value = { name: "", phone: "", email: "" };
@@ -935,6 +964,7 @@ const onRowClick = (e) => {
 
 const openOffer = async (order) => {
   try {
+    justFinalized.value = false;
     currentOrder.value = order;
     customer.value = {
       name: order.customer_name || "",
@@ -974,16 +1004,34 @@ const openOffer = async (order) => {
         const stockMap = await getProductsStockMap(loadedItems.map((i) => i.product_id));
         items.value = loadedItems.map((it) => {
           const p = stockMap.get(it.product_id);
-          if (!p || it.package_id) return it;
+          const nextTaxRate = cobraIva.value ? (Number(it.tax_rate) || 0) : 0;
+          const base = Math.max(0, (Number(it.qty) || 0) * (Number(it.unit_price) || 0) - (Number(it.discount) || 0));
+          const nextLineTotal = nextTaxRate !== (Number(it.tax_rate) || 0)
+            ? Math.round((base + base * (nextTaxRate / 100)) * 100) / 100
+            : it.line_total;
+          if (!p || it.package_id) {
+            return {
+              ...it,
+              costo: Number(p?.costo ?? it.costo ?? 0),
+              tax_rate: nextTaxRate,
+              line_total: nextLineTotal,
+            };
+          }
           return {
             ...it,
             unidad_medida: p.unidad_medida || it.unidad_medida,
             tipo_venta: p.tipo_venta || it.tipo_venta,
+            costo: Number(p.costo ?? it.costo ?? 0),
             stock_actual: isMotoTech ? Number(p.stock ?? 0) : Number(p.stock_granel ?? p.stock ?? 0),
+            tax_rate: nextTaxRate,
+            line_total: nextLineTotal,
           };
         });
       } catch (_) {
         items.value = loadedItems;
+      }
+      if (!cobraIva.value) {
+        applyTax.value = false;
       }
     } else {
       items.value = loadedItems;
@@ -1005,6 +1053,14 @@ const saveOffer = async (options = { closeDrawerOnSuccess: true }) => {
   const resolvedCustomerName = getCustomerNameString();
   if (!resolvedCustomerName) {
     showWarning("Selecciona un cliente");
+    return false;
+  }
+  const contactErrors = validateCustomerContact({
+    phone: customer.value?.phone,
+    email: customer.value?.email,
+  });
+  if (contactErrors.phone || contactErrors.email) {
+    showWarning(contactErrors.phone || contactErrors.email);
     return false;
   }
   if (items.value.length === 0) {
@@ -1067,14 +1123,15 @@ const saveOffer = async (options = { closeDrawerOnSuccess: true }) => {
       subtotal: Number(totals.value.subtotal) || 0,
       discount_total: Number(totals.value.discount_total) || 0,
       discount_percent: Number(totals.value.discount_percent) || 0,
-      tax_total: Number(totals.value.tax_total) || 0,
+      tax_total: cobraIva.value ? (Number(totals.value.tax_total) || 0) : 0,
+      pos_fee_total: Number(totals.value.pos_fee_total) || 0,
       total: Number(totals.value.total) || 0,
       customer_id: customerId.value && typeof customerId.value === 'string' && customerId.value.length > 10 ? customerId.value : null,
       customer_name: resolvedCustomerName || 'Cliente General',
       customer_phone: customer.value.phone?.trim() || null,
       customer_email: customer.value.email?.trim() || null,
       payment_method: paymentMethod.value || null,
-      apply_tax: Boolean(applyTax.value || totals.value.tax_total > 0),
+      apply_tax: Boolean(cobraIva.value && (applyTax.value || totals.value.tax_total > 0)),
       is_gym: Boolean(isGym.value),
       amount_received: Number(amountReceived.value) || 0,
       change_given: Number(changeGiven.value) || 0,
@@ -1087,6 +1144,7 @@ const saveOffer = async (options = { closeDrawerOnSuccess: true }) => {
       console.warn("Reintentando guardar orden con payload reducido:", patchErr);
       // Reintentar descartando columnas opcionales que podrían no existir en el esquema
       const fallbackPayload = { ...patchPayload };
+      delete fallbackPayload.pos_fee_total;
       delete fallbackPayload.discount_percent;
       delete fallbackPayload.is_gym;
       delete fallbackPayload.amount_received;
@@ -1113,6 +1171,7 @@ const saveOffer = async (options = { closeDrawerOnSuccess: true }) => {
     showSuccess("Oferta guardada correctamente");
     await queryClient.invalidateQueries({ queryKey: ["sales-offers"] });
     queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
+    queryClient.invalidateQueries({ queryKey: ["sales-kpis"] });
     if (options.closeDrawerOnSuccess) {
       drawerVisible.value = false;
     }
@@ -1155,15 +1214,21 @@ const executeFinalizeOrder = async () => {
 
     showSuccess("Venta facturada exitosamente");
     cashDialogVisible.value = false;
-    drawerVisible.value = false;
     queryClient.invalidateQueries({ queryKey: ["sales-offers"] });
     queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
+    queryClient.invalidateQueries({ queryKey: ["sales-kpis"] });
     queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
+    queryClient.invalidateQueries({ queryKey: ["reportes-completos"] });
     queryClient.invalidateQueries({ queryKey: ["productos"] });
     queryClient.invalidateQueries({ queryKey: ["inventario-resumen"] });
 
-    // Ofrecer impresión automática del ticket con vuelto e invoice_number recién asignado
-    await handlePrintTicket(finalizedOrder, null, false, items.value);
+    if (businessStore.settings?.autoPrintInvoice) {
+      drawerVisible.value = false;
+      await handlePrintTicket(finalizedOrder, null, false, items.value);
+    } else {
+      justFinalized.value = true;
+      drawerVisible.value = true;
+    }
   } catch (err) {
     if (err?.message && err.message.includes('INSUFFICIENT_STOCK')) {
       const matches = err.message.match(/for product ([a-f0-9-]+) \(need (\d+(\.\d+)?), have (-?\d+(\.\d+)?)\)/);
@@ -1194,8 +1259,16 @@ const onCashPaymentConfirmed = ({ amountReceived: received, changeGiven: change 
 };
 
 const handleFacturar = async () => {
-  if (!customer.value.name) {
+  if (!getCustomerNameString()) {
     showWarning("Selecciona un cliente");
+    return;
+  }
+  const contactErrors = validateCustomerContact({
+    phone: customer.value?.phone,
+    email: customer.value?.email,
+  });
+  if (contactErrors.phone || contactErrors.email) {
+    showWarning(contactErrors.phone || contactErrors.email);
     return;
   }
   if (items.value.length === 0) {
@@ -1230,8 +1303,18 @@ const handleFacturar = async () => {
     return;
   }
 
+  const belowCostCount = items.value.filter(
+    (i) => Number(i.costo || 0) > 0 && Number(i.unit_price || 0) > 0 && Number(i.unit_price) < Number(i.costo)
+  ).length;
+  const belowCostNote = belowCostCount > 0
+    ? ` Aviso: hay ${belowCostCount} ${belowCostCount === 1 ? 'producto' : 'productos'} con precio debajo del costo.`
+    : "";
+
   // Si el método es EFECTIVO, abrir el modal interactivo de billete y vuelto
   if (paymentMethod.value === "efectivo") {
+    if (belowCostCount > 0) {
+      showWarning(`Hay ${belowCostCount} ${belowCostCount === 1 ? 'producto' : 'productos'} con precio debajo del costo.`);
+    }
     cashDialogVisible.value = true;
     return;
   }
@@ -1251,7 +1334,7 @@ const handleFacturar = async () => {
   // Si el método es CRÉDITO (Pendiente de pago)
   if (paymentMethod.value === "credito") {
     confirm.require({
-      message: `¿Facturar esta venta al CRÉDITO (Pendiente de Pago)? Se descontará del inventario.${negativeNote}`,
+      message: `¿Facturar esta venta al CRÉDITO (Pendiente de Pago)? Se descontará del inventario.${negativeNote}${belowCostNote}`,
       header: "Confirmar Venta al Crédito",
       icon: "pi pi-clock",
       acceptLabel: "Sí, facturar crédito",
@@ -1266,7 +1349,7 @@ const handleFacturar = async () => {
 
   // Si no es efectivo ni crédito (tarjeta, transferencia, etc.), confirmar directamente
   confirm.require({
-    message: `¿Convertir esta oferta en factura? Se descontará del stock.${negativeNote}`,
+    message: `¿Convertir esta oferta en factura? Se descontará del stock.${negativeNote}${belowCostNote}`,
     header: "Confirmar Facturación",
     icon: "pi pi-exclamation-triangle",
     acceptLabel: "Sí, facturar",
@@ -1292,8 +1375,9 @@ const handleCancelar = async () => {
         showSuccess("Venta cancelada");
         drawerVisible.value = false;
         queryClient.invalidateQueries({ queryKey: ["sales-offers"] });
-    queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
-    queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
+        queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
+        queryClient.invalidateQueries({ queryKey: ["sales-kpis"] });
+        queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
       } catch (err) {
         handleError(err);
       } finally {

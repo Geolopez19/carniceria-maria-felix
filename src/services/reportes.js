@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabaseClient'
 import { useCompanyStore } from '../stores/companyStore'
 import { getLocalDateString } from '../utils/dateUtils'
+import { round2 } from '../utils/calculations'
 
 const getClient = () => {
   const store = useCompanyStore()
@@ -152,61 +153,56 @@ export async function getItemsVentasPorFecha(fechaInicio, fechaFin) {
   const store = useCompanyStore()
   const client = getClient()
 
-  const ordersPromise = fetchPaidSalesOrders(
+  const { data: orders, error: ordersError } = await fetchPaidSalesOrders(
     client,
     fechaInicio,
     fechaFin,
-    store.isMotoTech,
-    'id, customer_name'
+    false,
+    'id'
   )
-
-  const aptsPromise = store.isMotoTech
-    ? client
-        .from('apartados')
-        .select('id, items:apartados_items(product_id, product_name, qty, unit_price, line_total)')
-        .gte('created_at', fechaInicio)
-        .lte('created_at', fechaFin)
-        .neq('status', 'cancelado')
-    : Promise.resolve({ data: null })
-
-  const [{ data: orders, error: ordersError }, { data: apts }] = await Promise.all([ordersPromise, aptsPromise])
   if (ordersError) throw ordersError
-  
-  let allItems = []
 
-  const filteredOrders = store.isMotoTech
-    ? (orders || []).filter(o => !isDeliveredApartadoSale(o))
-    : (orders || [])
+  const orderIds = (orders || []).map(o => o.id)
+  if (orderIds.length === 0) return []
 
-  if (filteredOrders.length > 0) {
-    const orderIds = filteredOrders.map(o => o.id)
-    const { data, error } = await client
+  // Resiliencia si costo_unitario aún no existe en sales_order_items
+  let { data: items, error } = await client
+    .from('sales_order_items')
+    .select('product_id, product_name, qty, unit_price, line_total, costo_unitario')
+    .in('order_id', orderIds)
+
+  if (error && (error.code === 'PGRST204' || error.code === '42703')) {
+    ;({ data: items, error } = await client
       .from('sales_order_items')
       .select('product_id, product_name, qty, unit_price, line_total')
-      .in('order_id', orderIds)
-    
-    if (error) throw error
-    allItems = [...(data || [])]
+      .in('order_id', orderIds))
+  }
+  if (error) throw error
+
+  const allItems = items || []
+  const productIds = [...new Set(allItems.map(i => i.product_id).filter(Boolean))]
+  const prodMap = new Map()
+
+  if (productIds.length > 0) {
+    const { data: prods } = await client
+      .from('productos')
+      .select('id, costo, tipo_venta')
+      .in('id', productIds)
+    for (const p of prods || []) {
+      prodMap.set(p.id, p)
+    }
   }
 
-  // En MotoTech, incluir los items de apartados creados en este período
-  if (store.isMotoTech && apts?.length > 0) {
-    apts.forEach(apt => {
-      if (apt.items?.length > 0) {
-        apt.items.forEach(it => {
-          allItems.push({
-            product_id: it.product_id,
-            product_name: it.product_name,
-            qty: Number(it.qty || 1),
-            unit_price: Number(it.unit_price || 0),
-            line_total: Number(it.line_total || 0)
-          })
-        })
-      }
-    })
-  }
-  
-  return allItems
+  return allItems.map(it => {
+    const prod = prodMap.get(it.product_id)
+    return {
+      ...it,
+      tipo_venta: prod?.tipo_venta || 'UNIDAD',
+      costo_unitario: it.costo_unitario !== null && it.costo_unitario !== undefined
+        ? Number(it.costo_unitario)
+        : Number(prod?.costo || 0)
+    }
+  })
 }
 
 export async function getItemsComprasPorFecha(fechaInicio, fechaFin) {
@@ -239,6 +235,7 @@ export async function getProductosStockBajo(umbral = 10, signal = null) {
   let query = getClient()
     .from('productos')
     .select('id, nombre, codigo, categoria, stock, unidad_medida, tipo_venta')
+    .gt('stock', 0)
     .lte('stock', umbral)
     .or('tipo_venta.is.null,tipo_venta.neq.SERVICIO')
     .order('stock', { ascending: true })
@@ -268,8 +265,10 @@ export async function getDashboardSummary(start7d, startToday, end, stockUmbral 
     if (!error && data) {
       return {
         salesByDay: data.salesByDay || [],
-        topProducts: data.topProducts || [],
-        lowStockProducts: (data.lowStockProducts || []).filter(isNotServicioProducto),
+        topProducts: (data.topProducts || []).filter(isNotServicioProducto),
+        lowStockProducts: (data.lowStockProducts || [])
+          .filter(isNotServicioProducto)
+          .filter(p => Number(p.stock || 0) > 0 && Number(p.stock || 0) <= stockUmbral),
         recentPurchases: data.recentPurchases || []
       }
     }
@@ -298,41 +297,42 @@ export async function getDashboardSummary(start7d, startToday, end, stockUmbral 
 }
 
 export async function getResumenFinanciero(fechaInicio, fechaFin) {
-  const store = useCompanyStore()
-  if (!store.isMotoTech) {
-    try {
-      const { data: rpcData, error: rpcError } = await getClient().rpc('get_reportes_completos', {
-        p_fecha_inicio: fechaInicio,
-        p_fecha_fin: fechaFin
-      })
-      
-      if (!rpcError && rpcData?.resumen) {
-        const resumenData = rpcData.resumen
-        return {
-          ingresos: Number(resumenData.ingresos || 0),
-          gastos: Number(resumenData.gastos || 0),
-          ganancia: Number(resumenData.ganancia || 0),
-          totalVentas: Number(resumenData.totalVentas || resumenData.total_ventas || 0),
-          totalCompras: Number(resumenData.totalCompras || resumenData.total_compras || 0)
-        }
+  try {
+    const { data: rpcData, error: rpcError } = await getClient().rpc('get_reportes_completos', {
+      p_fecha_inicio: fechaInicio,
+      p_fecha_fin: fechaFin
+    })
+
+    if (!rpcError && rpcData?.resumen) {
+      const resumenData = rpcData.resumen
+      return {
+        ingresos: Number(resumenData.ingresos || 0),
+        gastos: Number(resumenData.gastos || 0),
+        costoVendido: Number(resumenData.costoVendido || resumenData.costo_vendido || 0),
+        ganancia: Number(resumenData.ganancia || 0),
+        totalVentas: Number(resumenData.totalVentas || resumenData.total_ventas || 0),
+        totalCompras: Number(resumenData.totalCompras || resumenData.total_compras || 0)
       }
-    } catch (error) {
-      console.warn('Función RPC no disponible, usando método antiguo:', error)
     }
+  } catch (error) {
+    console.warn('Función RPC no disponible, usando método manual:', error)
   }
-  
-  const [ventas, compras] = await Promise.all([
+
+  const [ventas, compras, items] = await Promise.all([
     getVentasPorFecha(fechaInicio, fechaFin),
-    getComprasPorFecha(fechaInicio, fechaFin)
+    getComprasPorFecha(fechaInicio, fechaFin),
+    getItemsVentasPorFecha(fechaInicio, fechaFin)
   ])
-  
-  const ingresos = ventas.reduce((sum, v) => sum + Number(v.total || 0), 0)
-  const gastos = compras.reduce((sum, c) => sum + Number(c.total || 0), 0)
-  const ganancia = ingresos - gastos
-  
+
+  const ingresos = round2(ventas.reduce((sum, v) => sum + Number(v.total || 0), 0))
+  const gastos = round2(compras.reduce((sum, c) => sum + Number(c.total || 0), 0))
+  const costoVendido = round2(items.reduce((sum, it) => sum + (Number(it.qty || 0) * Number(it.costo_unitario || 0)), 0))
+  const ganancia = round2(ingresos - costoVendido)
+
   return {
     ingresos,
     gastos,
+    costoVendido,
     ganancia,
     totalVentas: ventas.length,
     totalCompras: compras.length
@@ -340,62 +340,62 @@ export async function getResumenFinanciero(fechaInicio, fechaFin) {
 }
 
 export async function getReportesCompletos(fechaInicio, fechaFin, signal = null) {
-  const store = useCompanyStore()
-  // Intentar usar RPC primero (solo existe en esquema public; MotoTech incluye además apartados/abonos)
-  if (!store.isMotoTech) {
-    try {
-      let rpcCall = getClient().rpc('get_reportes_completos', {
-        p_fecha_inicio: fechaInicio,
-        p_fecha_fin: fechaFin
-      })
-      if (signal && typeof rpcCall.abortSignal === 'function') {
-        rpcCall = rpcCall.abortSignal(signal)
-      }
-      const { data, error } = await rpcCall
-      
-      if (!error && data) {
-        const resumenData = data.resumen || {}
-        return {
-          resumen: {
-            ingresos: Number(resumenData.ingresos || 0),
-            gastos: Number(resumenData.gastos || 0),
-            ganancia: Number(resumenData.ganancia || 0),
-            totalVentas: Number(resumenData.totalVentas || 0),
-            totalCompras: Number(resumenData.totalCompras || 0)
-          },
-          ventasPorDia: data.ventas_por_dia || data.ventasPorDia || [],
-          comprasPorDia: data.compras_por_dia || data.comprasPorDia || [],
-          productosMasVendidos: data.productos_mas_vendidos || data.productosMasVendidos || []
-        }
-      }
-    } catch (err) {
-      if (err?.name === 'AbortError' || String(err?.message).includes('AbortError')) throw err
-      console.warn('RPC get_reportes_completos falló, usando cálculo manual:', err)
+  try {
+    let rpcCall = getClient().rpc('get_reportes_completos', {
+      p_fecha_inicio: fechaInicio,
+      p_fecha_fin: fechaFin
+    })
+    if (signal && typeof rpcCall.abortSignal === 'function') {
+      rpcCall = rpcCall.abortSignal(signal)
     }
+    const { data, error } = await rpcCall
+
+    if (!error && data) {
+      const resumenData = data.resumen || {}
+      return {
+        resumen: {
+          ingresos: Number(resumenData.ingresos || 0),
+          gastos: Number(resumenData.gastos || 0),
+          costoVendido: Number(resumenData.costoVendido || resumenData.costo_vendido || 0),
+          ganancia: Number(resumenData.ganancia || 0),
+          totalVentas: Number(resumenData.totalVentas || 0),
+          totalCompras: Number(resumenData.totalCompras || 0)
+        },
+        ventasPorDia: data.ventas_por_dia || data.ventasPorDia || [],
+        comprasPorDia: data.compras_por_dia || data.comprasPorDia || [],
+        productosMasVendidos: (data.productos_mas_vendidos || data.productosMasVendidos || [])
+          .filter(isNotServicioProducto)
+      }
+    }
+  } catch (err) {
+    if (err?.name === 'AbortError' || String(err?.message).includes('AbortError')) throw err
+    console.warn('RPC get_reportes_completos falló, usando cálculo manual:', err)
   }
 
-  // Fallback: Cálculo manual cliente-side reutilizando los arreglos descargados (sin duplicar queries)
+  // Fallback manual cuando el RPC aún no existe en BD
   try {
-    const [ventas, compras, productosMasVendidos] = await Promise.all([
+    const [ventas, compras, items] = await Promise.all([
       getVentasPorFecha(fechaInicio, fechaFin),
       getComprasPorFecha(fechaInicio, fechaFin),
-      getProductosMasVendidos(fechaInicio, fechaFin)
+      getItemsVentasPorFecha(fechaInicio, fechaFin)
     ])
 
-    const ingresos = ventas.reduce((sum, v) => sum + Number(v.total || 0), 0)
-    const gastos = compras.reduce((sum, c) => sum + Number(c.total || 0), 0)
+    const ingresos = round2(ventas.reduce((sum, v) => sum + Number(v.total || 0), 0))
+    const gastos = round2(compras.reduce((sum, c) => sum + Number(c.total || 0), 0))
+    const costoVendido = round2(items.reduce((sum, it) => sum + (Number(it.qty || 0) * Number(it.costo_unitario || 0)), 0))
 
     return {
       resumen: {
         ingresos,
         gastos,
-        ganancia: ingresos - gastos,
+        costoVendido,
+        ganancia: round2(ingresos - costoVendido),
         totalVentas: ventas.length,
         totalCompras: compras.length
       },
       ventasPorDia: aggregateVentasPorDia(ventas),
       comprasPorDia: aggregateComprasPorDia(compras),
-      productosMasVendidos
+      productosMasVendidos: aggregateProductosMasVendidos(items)
     }
   } catch (error) {
     console.error('Error generando reportes manuales:', error)
@@ -403,11 +403,11 @@ export async function getReportesCompletos(fechaInicio, fechaFin, signal = null)
   }
 }
 
-export async function getProductosMasVendidos(fechaInicio, fechaFin, limit = 10) {
-  const items = await getItemsVentasPorFecha(fechaInicio, fechaFin)
+function aggregateProductosMasVendidos(items = [], limit = 10) {
   const productos = {}
-  items.forEach(item => {
-    const key = item.product_id || item.product_name
+  for (const item of items) {
+    if (!isNotServicioProducto(item)) continue
+    const key = item.product_id || String(item.product_name || '').trim().toLowerCase()
     if (!productos[key]) {
       productos[key] = {
         product_id: item.product_id,
@@ -418,15 +418,20 @@ export async function getProductosMasVendidos(fechaInicio, fechaFin, limit = 10)
     }
     productos[key].cantidad += Number(item.qty || 0)
     productos[key].ingresos += Number(item.line_total || 0)
-  })
+  }
   return Object.values(productos)
     .map(p => ({
       ...p,
-      cantidad: Number(p.cantidad.toFixed(2)),
-      ingresos: Number(p.ingresos.toFixed(2))
+      cantidad: round2(p.cantidad),
+      ingresos: round2(p.ingresos)
     }))
-    .sort((a, b) => b.cantidad - a.cantidad)
+    .sort((a, b) => (b.ingresos - a.ingresos) || (b.cantidad - a.cantidad))
     .slice(0, limit)
+}
+
+export async function getProductosMasVendidos(fechaInicio, fechaFin, limit = 10) {
+  const items = await getItemsVentasPorFecha(fechaInicio, fechaFin)
+  return aggregateProductosMasVendidos(items, limit)
 }
 
 export async function getVentasPorDia(fechaInicio, fechaFin) {

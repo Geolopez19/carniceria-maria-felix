@@ -4,6 +4,38 @@ export function normalizeCedula(n) {
   return (n || '').toString().toLowerCase().replace(/[^a-z0-9]/g, '')
 }
 
+export function validateCustomerContact({ phone, email } = {}) {
+  const errors = {}
+  const cleanPhone = String(phone || '').trim()
+  const cleanEmail = String(email || '').trim()
+
+  if (cleanPhone) {
+    if (!/^[0-9+\-\s]+$/.test(cleanPhone) || !/\d/.test(cleanPhone)) {
+      errors.phone = 'El teléfono solo acepta dígitos, espacios, "+" y "-"'
+    }
+  }
+
+  if (cleanEmail) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      errors.email = 'Ingresa un correo electrónico válido'
+    }
+  }
+
+  return errors
+}
+
+export async function getTotalCustomersCount(signal = null) {
+  const supabase = getActiveSupabase()
+  const table = getCustomersTable()
+  let query = supabase.from(table).select('id', { count: 'exact', head: true })
+  if (signal && typeof query.abortSignal === 'function') {
+    query = query.abortSignal(signal)
+  }
+  const { count, error } = await query
+  if (error) throw error
+  return count ?? 0
+}
+
 const getCustomersTable = () => {
   const activeCompany = localStorage.getItem('active_company_id') || 'carniceria'
   return activeCompany === 'mototech' ? 'clientes' : 'customers'
@@ -114,6 +146,10 @@ export async function getCustomer(id) {
 }
 
 export async function createCustomer({ name, national_id, phone, email, address }) {
+  const contactErrors = validateCustomerContact({ phone, email })
+  if (contactErrors.phone) throw new Error(contactErrors.phone)
+  if (contactErrors.email) throw new Error(contactErrors.email)
+
   const supabase = getActiveSupabase()
   const table = getCustomersTable()
   const isMoto = (table === 'clientes')
@@ -171,6 +207,10 @@ export async function createCustomer({ name, national_id, phone, email, address 
 
 export async function updateCustomer(id, { name, national_id, phone, email, address }) {
   if (!id) throw new Error('ID no válido para actualización')
+  const contactErrors = validateCustomerContact({ phone, email })
+  if (contactErrors.phone) throw new Error(contactErrors.phone)
+  if (contactErrors.email) throw new Error(contactErrors.email)
+
   const supabase = getActiveSupabase()
   const table = getCustomersTable()
   const isMoto = (table === 'clientes')
@@ -248,6 +288,10 @@ export async function deleteCustomer(id) {
 
 export async function findOrCreateCustomer({ name, phone, email, national_id, address }) {
   if (!name || !name.trim()) return null
+  const contactErrors = validateCustomerContact({ phone, email })
+  if (contactErrors.phone) throw new Error(contactErrors.phone)
+  if (contactErrors.email) throw new Error(contactErrors.email)
+
   const supabase = getActiveSupabase()
   const cleanName = name.trim()
   const cleanPhone = phone?.trim() || null

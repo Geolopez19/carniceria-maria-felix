@@ -10,7 +10,7 @@
 
     <!-- Héroe -->
     <section class="bg-[#23235B] text-white rounded-[32px] p-6 sm:p-8 flex flex-wrap gap-7 items-center justify-between">
-      <div class="flex-1 min-w-[260px] flex flex-col gap-1.5">
+      <div class="flex-1 min-w-0 sm:min-w-[260px] flex flex-col gap-1.5">
         <span class="text-[15px] font-semibold opacity-90">{{ greeting }}, {{ userName }}</span>
         <span class="text-[15px] font-semibold opacity-90 mt-2.5">Ventas del día</span>
 
@@ -22,7 +22,7 @@
           </div>
         </template>
         <template v-else>
-          <span class="text-[42px] sm:text-[56px] font-extrabold tracking-[-0.04em] leading-[1.05] gl-fade-in">
+          <span class="text-[32px] sm:text-[42px] xl:text-[52px] font-extrabold tracking-[-0.04em] leading-[1.08] break-words gl-fade-in">
             {{ isError ? '—' : formatCurrency(todayTotal) }}
           </span>
           <div class="flex flex-wrap items-center gap-2.5 mt-1.5 gl-fade-in">
@@ -115,17 +115,17 @@
     <!-- Alertas -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
       <!-- Stock bajo -->
-      <div class="bg-white border border-[#E1E4F0] rounded-[28px] p-6 flex flex-col gap-3.5">
-        <div class="flex items-center gap-3">
+      <div class="bg-white border border-[#E1E4F0] rounded-[28px] p-6 flex flex-col gap-3.5 min-w-0">
+        <div class="flex items-center gap-3 min-w-0">
           <div class="w-[44px] h-[44px] rounded-[16px] bg-[#FFF1E0] flex items-center justify-center shrink-0">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8A4B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>
             </svg>
           </div>
-          <div class="flex flex-col leading-tight">
-            <span class="text-[14px] font-semibold text-[#54587A]">Stock bajo</span>
+          <div class="flex flex-col leading-tight min-w-0">
+            <span class="text-[14px] font-semibold text-[#54587A]">Stock bajo (≤ {{ stockBajoUmbral }})</span>
             <span v-if="isInitialLoading" class="gl-sk h-7 w-32 mt-1"></span>
-            <span v-else class="text-[26px] font-extrabold tracking-[-0.02em] text-[#14153A] gl-fade-in">
+            <span v-else class="text-[22px] sm:text-[26px] font-extrabold tracking-[-0.02em] text-[#14153A] break-words gl-fade-in">
               {{ isError ? '—' : `${lowStockProducts.length} ${lowStockProducts.length === 1 ? 'producto' : 'productos'}` }}
             </span>
           </div>
@@ -158,17 +158,17 @@
       </div>
 
       <!-- Compras pendientes -->
-      <div class="bg-white border border-[#E1E4F0] rounded-[28px] p-6 flex flex-col gap-3.5">
-        <div class="flex items-center gap-3">
+      <div class="bg-white border border-[#E1E4F0] rounded-[28px] p-6 flex flex-col gap-3.5 min-w-0">
+        <div class="flex items-center gap-3 min-w-0">
           <div class="w-[44px] h-[44px] rounded-[16px] bg-[#E3F6EC] flex items-center justify-center shrink-0">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#17714A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/>
             </svg>
           </div>
-          <div class="flex flex-col leading-tight">
+          <div class="flex flex-col leading-tight min-w-0">
             <span class="text-[14px] font-semibold text-[#54587A]">Compras pendientes</span>
             <span v-if="isInitialLoading" class="gl-sk h-7 w-32 mt-1"></span>
-            <span v-else class="text-[26px] font-extrabold tracking-[-0.02em] text-[#14153A] gl-fade-in">
+            <span v-else class="text-[22px] sm:text-[26px] font-extrabold tracking-[-0.02em] text-[#14153A] break-words gl-fade-in">
               {{ isError ? '—' : `${pendingPurchasesCount} por recibir` }}
             </span>
           </div>
@@ -216,14 +216,14 @@
         </div>
         <div v-else-if="!isError && topProducts.length > 0" class="flex flex-col gap-3.5 gl-fade-in">
           <div v-for="item in topProducts" :key="item.product_id || item.product_name" class="flex flex-col gap-1.5">
-            <div class="flex justify-between text-[14px] font-bold text-[#14153A]">
+            <div class="flex justify-between gap-2 text-[14px] font-bold text-[#14153A]">
               <span class="truncate pr-2">{{ item.product_name }}</span>
-              <span class="text-[#54587A] shrink-0">{{ item.cantidad }} unidades</span>
+              <span class="text-[#54587A] shrink-0">{{ item.cantidad }} · {{ formatCurrency(item.ingresos) }}</span>
             </div>
             <div class="h-2.5 rounded-[5px] bg-[#E4E7F2] overflow-hidden">
               <div
                 class="h-2.5 rounded-[5px] bg-[#23235B]"
-                :style="{ width: `${Math.max(8, Math.round((item.cantidad / maxTopQty) * 100))}%` }"
+                :style="{ width: `${Math.max(8, Math.round(((Number(item.ingresos || 0)) / maxTopRevenue) * 100))}%` }"
               ></div>
             </div>
           </div>
@@ -282,19 +282,31 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useQuery, keepPreviousData } from '@tanstack/vue-query'
 import { useCompanyStore } from '../stores/companyStore'
+import { useBusinessStore } from '../stores/businessStore'
 import { getDashboardSummary } from '../services/reportes'
 import { getLocalDateString } from '../utils/dateUtils'
 import { resolveQueryState } from '../composables/useQueryState'
 import QueryBanner from '../components/common/QueryBanner.vue'
 
 const companyStore = useCompanyStore()
+const businessStore = useBusinessStore()
 const userName = computed(() => companyStore.userProfile?.nombre || companyStore.session?.user?.email?.split('@')[0] || 'Usuario')
 
+const stockBajoUmbral = computed(() => {
+  const configured = Number(businessStore.settings?.stockBajoUmbral)
+  if (Number.isFinite(configured) && configured > 0) return configured
+  return companyStore.isMotoTech ? 6 : 10
+})
+
+onMounted(() => {
+  businessStore.fetchSettings().catch(() => {})
+})
+
 const summaryQuery = useQuery({
-  queryKey: ['dashboard-summary', computed(() => companyStore.activeCompanyId)],
+  queryKey: ['dashboard-summary', computed(() => companyStore.activeCompanyId), stockBajoUmbral],
   placeholderData: keepPreviousData,
   queryFn: ({ signal }) => {
     const end = new Date()
@@ -305,7 +317,7 @@ const summaryQuery = useQuery({
     const todayStart = new Date()
     todayStart.setHours(0, 0, 0, 0)
 
-    return getDashboardSummary(start7.toISOString(), todayStart.toISOString(), end.toISOString(), 10, signal)
+    return getDashboardSummary(start7.toISOString(), todayStart.toISOString(), end.toISOString(), stockBajoUmbral.value, signal)
   }
 })
 
@@ -378,8 +390,8 @@ const weekBars = computed(() => {
   })
 })
 
-const maxTopQty = computed(() => {
-  return Math.max(...topProducts.value.map(p => Number(p.cantidad || 0)), 1)
+const maxTopRevenue = computed(() => {
+  return Math.max(...topProducts.value.map(p => Number(p.ingresos || 0)), 1)
 })
 
 const pendingPurchasesCount = computed(() => {
@@ -396,7 +408,9 @@ const purchasesProgress = computed(() => {
 })
 
 const formatCurrency = (val) => {
-  return 'C$ ' + Number(val || 0).toLocaleString('en-US', {
+  const num = Math.round(Number(val || 0))
+  const sign = num < 0 ? '-' : ''
+  return `${sign}C$ ` + Math.abs(num).toLocaleString('en-US', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0
   })

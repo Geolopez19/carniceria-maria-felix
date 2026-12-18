@@ -78,7 +78,7 @@
           </template>
         </Column>
 
-        <Column field="qty" header="Cant. / Peso">
+        <Column field="qty" header="Cant. / Peso" style="min-width: 140px">
           <template #body="{ data }">
             <div class="flex items-center gap-1">
               <InputNumber
@@ -90,7 +90,8 @@
                 :step="!companyStore.isMotoTech && data.tipo_ingreso === 'granel' ? 0.5 : 1"
                 @update:modelValue="updateItemTotal(data)"
                 size="small"
-                class="w-full max-w-[115px]"
+                fluid
+                class="w-full min-w-[95px]"
                 inputClass="p-2 text-center w-full font-mono font-bold"
               />
               <button
@@ -107,7 +108,7 @@
           </template>
         </Column>
 
-        <Column field="unit_cost" header="Costo unit.">
+        <Column field="unit_cost" header="Costo unit." style="min-width: 165px">
           <template #body="{ data }">
             <InputNumber
               v-model="data.unit_cost"
@@ -120,7 +121,8 @@
               :maxFractionDigits="4"
               @update:modelValue="updateItemTotal(data)"
               size="small"
-              class="w-full max-w-[135px]"
+              fluid
+              class="w-full min-w-[145px]"
               inputClass="p-2 w-full font-mono"
             />
           </template>

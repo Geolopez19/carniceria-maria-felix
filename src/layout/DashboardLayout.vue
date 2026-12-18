@@ -9,8 +9,8 @@
       <header class="bg-[#FFFFFF] border-b border-[#E1E4F0] h-[64px] px-4 lg:px-8 flex items-center gap-3 lg:gap-4 sticky top-0 z-30">
         <Package class="w-5 h-5 lg:hidden text-[#23235B] flex-shrink-0" />
         <span class="text-[15px] font-extrabold text-[#14153A] truncate">
-          <span class="lg:hidden">{{ companyStore.currentCompany.shortName }}</span>
-          <span class="hidden lg:inline">{{ companyStore.currentCompany.name }}</span>
+          <span class="lg:hidden">{{ headerBusinessShortName }}</span>
+          <span class="hidden lg:inline">{{ headerBusinessName }}</span>
         </span>
 
         <template v-if="companyStore.authorizedCompaniesList.length > 1">
@@ -55,23 +55,43 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import Sidebar from '../components/Sidebar.vue'
 import MobileNav from '../components/MobileNav.vue'
 import { Package } from 'lucide-vue-next'
 import { useCompanyStore } from '../stores/companyStore'
+import { useBusinessStore } from '../stores/businessStore'
 
 const companyStore = useCompanyStore()
+const businessStore = useBusinessStore()
 const isCollapsed = ref(false)
 
 const toggleSidebar = () => {
   isCollapsed.value = !isCollapsed.value
 }
 
+const headerBusinessName = computed(() => {
+  const configured = String(businessStore.settings?.name || '').trim()
+  return configured || companyStore.currentCompany.name
+})
+
+const headerBusinessShortName = computed(() => {
+  const configured = String(businessStore.settings?.name || '').trim()
+  return configured || companyStore.currentCompany.shortName
+})
+
+watch(
+  () => companyStore.activeCompanyId,
+  () => {
+    businessStore.fetchSettings(true).catch(() => {})
+  }
+)
+
 onMounted(() => {
   if (!companyStore.userProfile && companyStore.session?.user) {
     companyStore.loadAuthorizedCompanies({ knownSession: companyStore.session })
   }
+  businessStore.fetchSettings().catch(() => {})
 })
 
 const displayName = computed(() => companyStore.displayName)

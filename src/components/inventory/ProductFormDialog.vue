@@ -43,8 +43,10 @@
               id="nombre"
               v-model="form.nombre"
               type="text"
+              @blur="runDuplicateCheck"
               :placeholder="companyStore.isMotoTech ? 'Ej. Casco Integral LS2 Storm FF800' : 'Ej. Lomo de Cerdo, Carne Molida...'"
-              class="h-[46px] px-3.5 rounded-[14px] border border-[#E1E4F0] bg-white text-[14px] font-semibold text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+              class="h-[46px] px-3.5 rounded-[14px] border bg-white text-[14px] font-semibold text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+              :class="duplicateMatch?.matchType === 'nombre' ? 'border-[#8A4B00] bg-[#FFF1E0]/30' : 'border-[#E1E4F0]'"
             />
           </div>
 
@@ -352,7 +354,7 @@
 <script setup>
 import { ref, watch, computed } from 'vue'
 import { AlertTriangle, Info, Package, QrCode, RefreshCw, X } from 'lucide-vue-next'
-import { addProducto, updateProducto, findDuplicateProducto } from '../../services/productos'
+import { addProducto, updateProducto, findDuplicateProducto, normalizeComparableText } from '../../services/productos'
 import { actualizarPreciosPaquetesProducto } from '../../services/paquetes'
 import { handleError, showSuccess } from '../../utils/errorHandler'
 
@@ -452,10 +454,17 @@ const defaultMotoCategories = [
 ]
 
 const categoriesList = computed(() => {
-  if (companyStore.isMotoTech) {
-    return defaultMotoCategories
+  const base = companyStore.isMotoTech
+    ? [...defaultMotoCategories, ...(props.categories || [])]
+    : (props.categories.length > 0 ? props.categories : ['Res', 'Cerdo', 'Pollo', 'Embutidos', 'Mariscos', 'Otros'])
+  const dedup = new Map()
+  for (const cat of base) {
+    const trimmed = String(cat || '').trim()
+    if (!trimmed) continue
+    const norm = normalizeComparableText(trimmed)
+    if (!dedup.has(norm)) dedup.set(norm, trimmed)
   }
-  return props.categories.length > 0 ? props.categories : ['Res', 'Cerdo', 'Pollo', 'Embutidos', 'Mariscos', 'Otros']
+  return Array.from(dedup.values())
 })
 
 const getUnidadLabel = (val) => {
@@ -576,7 +585,8 @@ async function runDuplicateCheck() {
       duplicateMatch.value = match
     }
     return match
-  } catch {
+  } catch (err) {
+    console.warn('Error verificando producto duplicado:', err)
     return null
   }
 }

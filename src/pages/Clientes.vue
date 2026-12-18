@@ -7,8 +7,8 @@
           Clientes
         </h1>
         <p class="text-[15px] text-[#54587A] m-0 flex items-center gap-2">
-          <span v-if="isInitialLoading" class="gl-sk h-4 w-40 inline-block"></span>
-          <span v-else>{{ totalRecords }} {{ totalRecords === 1 ? 'cliente registrado' : 'clientes registrados' }} · Directorio y contacto.</span>
+          <span v-if="totalCustomersLoading" class="gl-sk h-4 w-40 inline-block"></span>
+          <span v-else>{{ totalCustomers }} {{ totalCustomers === 1 ? 'cliente registrado' : 'clientes registrados' }} · Directorio y contacto.</span>
         </p>
       </div>
 
@@ -255,7 +255,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/vue-query'
-import { listCustomers, deleteCustomer } from '../services/clientes'
+import { listCustomers, deleteCustomer, getTotalCustomersCount } from '../services/clientes'
 import { useCompanyStore } from '../stores/companyStore'
 import { resolveQueryState } from '../composables/useQueryState'
 import QueryBanner from '../components/common/QueryBanner.vue'
@@ -287,6 +287,14 @@ watch(searchInput, (val) => {
     currentPage.value = 0
   }, 300)
 })
+
+const totalCustomersQuery = useQuery({
+  queryKey: ['customers-total', computed(() => companyStore.activeCompanyId)],
+  placeholderData: keepPreviousData,
+  queryFn: ({ signal }) => getTotalCustomersCount(signal)
+})
+const { isInitialLoading: totalCustomersLoading } = resolveQueryState(totalCustomersQuery, { isEmpty: () => false })
+const totalCustomers = computed(() => totalCustomersQuery.data.value ?? totalRecords.value)
 
 const customersQuery = useQuery({
   queryKey: ['customers', computed(() => companyStore.activeCompanyId), debouncedSearch, currentPage, rowsPerPage],
@@ -336,6 +344,7 @@ const onPage = (event) => {
 
 const loadCustomers = () => {
   queryClient.invalidateQueries({ queryKey: ['customers'] })
+  queryClient.invalidateQueries({ queryKey: ['customers-total'] })
 }
 
 const openModal = (mode, customer = null) => {

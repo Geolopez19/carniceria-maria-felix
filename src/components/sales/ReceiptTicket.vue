@@ -79,30 +79,35 @@
       
       <div class="flex justify-between" v-if="order?.is_gym">
         <span>Precio regular:</span>
-        <span class="font-bold">{{ formatCurrency(totalAmount * 1.15) }}</span>
+        <span class="font-bold">{{ formatCurrency(pricing.subtotal + Math.round(pricing.subtotal * 0.15 * 100) / 100) }}</span>
       </div>
       <div class="flex justify-between" v-else>
         <span>Subtotal:</span>
-        <span class="font-bold">{{ formatCurrency(totalAmount) }}</span>
+        <span class="font-bold">{{ formatCurrency(pricing.subtotal) }}</span>
       </div>
 
-      <div class="flex justify-between" v-if="order?.discount > 0">
-        <span>Descuento:</span>
-        <span class="font-bold">-{{ formatCurrency(order.discount) }}</span>
+      <div class="flex justify-between" v-if="pricing.discount > 0">
+        <span>Descuento{{ pricing.discountPercent > 0 ? ` (${pricing.discountPercent}%)` : '' }}:</span>
+        <span class="font-bold">-{{ formatCurrency(pricing.discount) }}</span>
       </div>
 
       <div class="flex justify-between" v-if="order?.is_gym">
         <span>Descuento especial:</span>
-        <span class="font-bold">-{{ formatCurrency(totalAmount * 0.15) }}</span>
+        <span class="font-bold">-{{ formatCurrency(Math.round(pricing.subtotal * 0.15 * 100) / 100) }}</span>
       </div>
-      <div class="flex justify-between" v-else-if="(order?.tax_total || 0) > 0">
+      <div class="flex justify-between" v-if="pricing.tax > 0">
         <span>IVA:</span>
-        <span class="font-bold">{{ formatCurrency(order.tax_total) }}</span>
+        <span class="font-bold">{{ formatCurrency(pricing.tax) }}</span>
+      </div>
+
+      <div class="flex justify-between" v-if="pricing.posFee > 0">
+        <span>Comisión tarjeta (5.3%):</span>
+        <span class="font-bold">+{{ formatCurrency(pricing.posFee) }}</span>
       </div>
       
       <div class="flex justify-between font-extrabold text-base mt-2 border-t-2 border-dashed border-black pt-2">
         <span>TOTAL:</span>
-        <span>{{ formatCurrency(order?.payment_method === 'tarjeta' ? totalAmount : (order?.total || totalAmount)) }}</span>
+        <span>{{ formatCurrency(pricing.total) }}</span>
       </div>
 
       <!-- Desglose de Efectivo y Vuelto si aplica -->
@@ -133,6 +138,7 @@
 import { computed } from 'vue'
 import { useCompanyStore } from '../../stores/companyStore'
 import { formatDateTime } from '../../utils/dateUtils'
+import { buildCustomerOrderPricing } from '../../utils/calculations'
 
 const companyStore = useCompanyStore()
 
@@ -165,25 +171,14 @@ const businessName = computed(() => {
   return isMotoTech.value ? 'JyG MotoTech' : 'Carnicería María Félix'
 })
 
-const displayItems = computed(() => {
-  if (!props.items) return []
-  const factor = props.order?.payment_method === 'tarjeta' ? 1.053 : 1
-  return props.items.map(item => {
-    const qty = Number(item.qty) || 0
-    const rawPrice = Number(item.unit_price) || 0
-    const discount = Number(item.discount) || 0
-    const lineTotal = Math.round((qty * rawPrice * factor - discount) * 100) / 100
-    const unitPrice = qty > 0 ? (lineTotal / qty) : (rawPrice * factor)
-    return {
-      ...item,
-      unitPrice,
-      lineTotal
-    }
-  })
-})
+const pricing = computed(() => buildCustomerOrderPricing(props.order, props.items))
 
-const totalAmount = computed(() => {
-  return displayItems.value.reduce((sum, item) => sum + item.lineTotal, 0)
+const displayItems = computed(() => {
+  return pricing.value.items.map(item => ({
+    ...item,
+    unitPrice: item.displayUnitPrice,
+    lineTotal: item.displayLineTotal
+  }))
 })
 
 const totalQuantity = computed(() => {

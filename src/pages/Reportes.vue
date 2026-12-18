@@ -92,39 +92,41 @@
 
       <!-- 3 KPIs principales (Reportes.html) -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="bg-[#23235B] text-white rounded-[24px] p-6 flex flex-col gap-1">
+        <div class="bg-[#23235B] text-white rounded-[24px] p-6 flex flex-col gap-1 min-w-0">
           <span class="text-[13px] font-semibold text-[#C9CCEB]">Ingresos (Ventas)</span>
           <span v-if="reportState.isInitialLoading.value" class="gl-sk-dark h-10 w-40 my-0.5"></span>
           <template v-else>
-            <span class="text-[30px] sm:text-[32px] font-extrabold tracking-[-0.03em] gl-fade-in">
+            <span class="text-[22px] sm:text-[26px] xl:text-[32px] leading-tight font-extrabold tracking-[-0.03em] break-words gl-fade-in">
               {{ reportState.isError.value ? '—' : formatCurrency(resumen.ingresos) }}
             </span>
             <span class="text-[13px] text-[#C9CCEB]">{{ resumen.totalVentas }} {{ resumen.totalVentas === 1 ? 'venta registrada' : 'ventas registradas' }}</span>
           </template>
         </div>
 
-        <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-6 flex flex-col gap-1">
-          <span class="text-[13px] font-semibold text-[#54587A]">Gastos (Compras)</span>
+        <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-6 flex flex-col gap-1 min-w-0">
+          <span class="text-[13px] font-semibold text-[#54587A]">Compras del período</span>
           <span v-if="reportState.isInitialLoading.value" class="gl-sk h-10 w-40 my-0.5"></span>
           <template v-else>
-            <span class="text-[30px] sm:text-[32px] font-extrabold tracking-[-0.03em] text-[#14153A] gl-fade-in">
+            <span class="text-[22px] sm:text-[26px] xl:text-[32px] leading-tight font-extrabold tracking-[-0.03em] text-[#14153A] break-words gl-fade-in">
               {{ reportState.isError.value ? '—' : formatCurrency(resumen.gastos) }}
             </span>
             <span class="text-[13px] text-[#54587A]">{{ resumen.totalCompras }} {{ resumen.totalCompras === 1 ? 'orden de compra' : 'órdenes de compra' }}</span>
           </template>
         </div>
 
-        <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-6 flex flex-col gap-1">
+        <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-6 flex flex-col gap-1 min-w-0">
           <span class="text-[13px] font-semibold text-[#54587A]">Ganancia neta</span>
           <span v-if="reportState.isInitialLoading.value" class="gl-sk h-10 w-40 my-0.5"></span>
           <template v-else>
             <span
-              class="text-[30px] sm:text-[32px] font-extrabold tracking-[-0.03em] gl-fade-in"
+              class="text-[22px] sm:text-[26px] xl:text-[32px] leading-tight font-extrabold tracking-[-0.03em] break-words gl-fade-in"
               :class="resumen.ganancia >= 0 ? 'text-[#17714A]' : 'text-[#9B2C1F]'"
             >
               {{ reportState.isError.value ? '—' : formatCurrency(resumen.ganancia) }}
             </span>
-            <span class="text-[13px] text-[#54587A]">Margen del {{ profitMarginPct }}%</span>
+            <span class="text-[13px] text-[#54587A]">
+              Costo vendido: {{ formatCurrency(resumen.costoVendido || 0) }} · Margen {{ profitMarginPct }}%
+            </span>
           </template>
         </div>
       </div>
@@ -194,7 +196,7 @@
             </div>
             <div>
               <h2 class="m-0 text-[18px] font-extrabold tracking-[-0.02em] text-[#14153A]">Alerta de stock bajo</h2>
-              <p class="m-0 text-[13px] text-[#54587A]">Productos con 15 unidades o menos en existencia</p>
+              <p class="m-0 text-[13px] text-[#54587A]">Productos con existencia mayor a 0 y hasta {{ stockBajoUmbral }} unidades</p>
             </div>
           </div>
           <span
@@ -292,6 +294,7 @@ import {
   getFechaFinMesAnterior
 } from '../services/reportes'
 import { useCompanyStore } from '../stores/companyStore'
+import { useBusinessStore } from '../stores/businessStore'
 import { formatCurrency } from '../utils/calculations'
 import { handleError } from '../utils/errorHandler'
 import { resolveQueryState, isAbortError } from '../composables/useQueryState'
@@ -305,6 +308,7 @@ import Column from 'primevue/column'
 import Chart from 'primevue/chart'
 
 const companyStore = useCompanyStore()
+const businessStore = useBusinessStore()
 
 // Estados
 const isAdmin = computed(() => companyStore.isAdmin)
@@ -312,6 +316,11 @@ const checkingAuth = ref(!companyStore.userProfile)
 const periodo = ref('mes-actual')
 const fechaInicio = ref(null)
 const fechaFin = ref(null)
+const stockBajoUmbral = computed(() => {
+  const configured = Number(businessStore.settings?.stockBajoUmbral)
+  if (Number.isFinite(configured) && configured > 0) return configured
+  return companyStore.isMotoTech ? 6 : 10
+})
 
 const dateRange = computed(() => {
   let inicio, fin
@@ -353,9 +362,9 @@ const reportQuery = useQuery({
 })
 
 const stockBajoQuery = useQuery({
-  queryKey: ['reportes-stock-bajo', computed(() => companyStore.activeCompanyId)],
+  queryKey: ['reportes-stock-bajo', computed(() => companyStore.activeCompanyId), stockBajoUmbral],
   placeholderData: keepPreviousData,
-  queryFn: ({ signal }) => getProductosStockBajo(15, signal),
+  queryFn: ({ signal }) => getProductosStockBajo(stockBajoUmbral.value, signal),
   enabled: computed(() => !checkingAuth.value && isAdmin.value)
 })
 
@@ -364,7 +373,7 @@ const productosStockBajo = computed(() => stockBajoQuery.data.value || [])
 const reportState = resolveQueryState(reportQuery, { isEmpty: () => false })
 const stockState = resolveQueryState(stockBajoQuery)
 
-const resumen = computed(() => reportData.value?.resumen || { ingresos: 0, gastos: 0, ganancia: 0, totalVentas: 0, totalCompras: 0 })
+const resumen = computed(() => reportData.value?.resumen || { ingresos: 0, gastos: 0, costoVendido: 0, ganancia: 0, totalVentas: 0, totalCompras: 0 })
 const productosMasVendidos = computed(() => reportData.value?.productosMasVendidos || [])
 
 const profitMarginPct = computed(() => {
@@ -445,7 +454,8 @@ const exportCSV = () => {
   const lines = [
     ['Resumen financiero', 'Valor'].map(esc).join(','),
     ['Ingresos', resumen.value.ingresos].map(esc).join(','),
-    ['Gastos', resumen.value.gastos].map(esc).join(','),
+    ['Costo de lo vendido', resumen.value.costoVendido || 0].map(esc).join(','),
+    ['Compras del período', resumen.value.gastos].map(esc).join(','),
     ['Ganancia neta', resumen.value.ganancia].map(esc).join(','),
     ['Total ventas', resumen.value.totalVentas].map(esc).join(','),
     ['Total compras', resumen.value.totalCompras].map(esc).join(','),
@@ -466,6 +476,7 @@ const exportCSV = () => {
 }
 
 onMounted(async () => {
+  businessStore.fetchSettings().catch(() => {})
   if (!companyStore.userProfile) {
     try {
       await companyStore.loadAuthorizedCompanies()

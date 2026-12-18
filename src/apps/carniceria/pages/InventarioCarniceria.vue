@@ -52,36 +52,36 @@
     <template v-if="activeTab === '0'">
       <!-- Resumen KPIs -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-[#23235B] text-white rounded-[24px] p-5 flex flex-col gap-1 col-span-2 lg:col-span-1">
+        <div class="bg-[#23235B] text-white rounded-[24px] p-5 flex flex-col gap-1 col-span-2 lg:col-span-1 min-w-0">
           <span class="text-[13px] font-semibold text-[#C9CCEB]">Valor del inventario</span>
           <span v-if="resumenState.isInitialLoading.value" class="gl-sk-dark h-9 w-36 my-0.5"></span>
-          <span v-else class="text-[28px] sm:text-[30px] font-extrabold tracking-[-0.03em] gl-fade-in">
+          <span v-else class="text-[22px] sm:text-[26px] xl:text-[30px] leading-tight font-extrabold tracking-[-0.03em] break-words gl-fade-in">
             {{ formatCurrency(metricas.valorTotal) }}
           </span>
         </div>
 
-        <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1">
+        <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1 min-w-0">
           <span class="text-[13px] font-semibold text-[#54587A]">Inversión (Costo)</span>
           <span v-if="resumenState.isInitialLoading.value" class="gl-sk h-9 w-32 my-0.5"></span>
-          <span v-else class="text-[26px] sm:text-[30px] font-extrabold tracking-[-0.03em] text-[#14153A] gl-fade-in">
+          <span v-else class="text-[22px] sm:text-[26px] xl:text-[30px] leading-tight font-extrabold tracking-[-0.03em] text-[#14153A] break-words gl-fade-in">
             {{ formatCurrency(metricas.inversionTotal) }}
           </span>
         </div>
 
-        <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1">
+        <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1 min-w-0">
           <span class="text-[13px] font-semibold text-[#54587A]">Stock total</span>
           <span v-if="resumenState.isInitialLoading.value" class="gl-sk h-9 w-24 my-0.5"></span>
-          <span v-else class="text-[26px] sm:text-[30px] font-extrabold tracking-[-0.03em] text-[#14153A] gl-fade-in">
+          <span v-else class="text-[22px] sm:text-[26px] xl:text-[30px] leading-tight font-extrabold tracking-[-0.03em] text-[#14153A] break-words gl-fade-in">
             {{ formatStock(metricas.stockTotal) }}
           </span>
         </div>
 
-        <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1 col-span-2 lg:col-span-1">
+        <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1 col-span-2 lg:col-span-1 min-w-0">
           <span class="text-[13px] font-semibold text-[#54587A]">Productos</span>
           <span v-if="resumenState.isInitialLoading.value && productosState.isInitialLoading.value" class="gl-sk h-9 w-20 my-0.5"></span>
-          <div v-else class="flex items-center justify-between gap-2 gl-fade-in">
-            <span class="text-[26px] sm:text-[30px] font-extrabold tracking-[-0.03em] text-[#14153A]">{{ totalProductos }}</span>
-            <span v-if="metricas.bajoStock > 0" class="px-3 py-1 rounded-full bg-[#FFF1E0] text-[#8A4B00] text-[12px] font-extrabold">
+          <div v-else class="flex items-center justify-between gap-2 flex-wrap gl-fade-in">
+            <span class="text-[22px] sm:text-[26px] xl:text-[30px] leading-tight font-extrabold tracking-[-0.03em] text-[#14153A]">{{ totalProductos }}</span>
+            <span v-if="metricas.bajoStock > 0" class="px-3 py-1 rounded-full bg-[#FFF1E0] text-[#8A4B00] text-[12px] font-extrabold whitespace-nowrap">
               {{ metricas.bajoStock }} bajo
             </span>
           </div>
@@ -133,7 +133,7 @@
               Todas
             </button>
             <button
-              v-for="cat in todasLasCategorias.slice(0, 7)"
+              v-for="cat in todasLasCategorias"
               :key="cat"
               type="button"
               @click="filtroCategoria = filtroCategoria === cat ? null : cat"
@@ -248,13 +248,14 @@
             </div>
           </div>
 
-          <!-- Vista Escritorio (Tabla GL Solutions sin scroll horizontal) -->
+          <!-- Vista Escritorio (con acciones fijadas a la derecha) -->
           <div class="hidden lg:block gl-fade-in">
             <DataTable 
               :value="productos" 
               :loading="false" 
               lazy
               paginator
+              scrollable
               :rows="rowsPerPage"
               :totalRecords="totalProductos"
               :rowsPerPageOptions="[20, 50, 100]"
@@ -349,7 +350,7 @@
                   </span>
                 </template>
               </Column>
-              <Column header="Acciones">
+              <Column header="Acciones" style="min-width: 150px" frozen alignFrozen="right">
                 <template #body="{ data }">
                   <div class="flex items-center justify-end gap-0.5 whitespace-nowrap">
                     <button type="button" @click="abrirModalEtiqueta(data)" title="Ver / Imprimir Código de Barras / QR" aria-label="Ver código de barras y QR" class="w-8 h-8 rounded-full border-0 bg-transparent hover:bg-[#F3F5FA] text-[#43476B] flex items-center justify-center cursor-pointer transition-colors">
@@ -479,7 +480,7 @@
           <InputNumber
             id="cantidad_entrada"
             v-model="modalEntrada.cantidad"
-            :min="0.001"
+            :min="0"
             :minFractionDigits="0"
             :maxFractionDigits="3"
             :step="isFractionalUnit(modalEntrada.producto) ? 0.5 : 1"
@@ -828,7 +829,7 @@
 </template>
 
 <script setup>
-import { ref, watch, computed } from 'vue'
+import { ref, watch, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/vue-query'
 import { getProductos, getInventarioResumen, updateProducto, deleteProducto } from '../../../services/productos'
@@ -843,8 +844,10 @@ import { useConfirm } from "primevue/useconfirm"
 import ProductFormDialog from '../../../components/inventory/ProductFormDialog.vue'
 import ProductLabelModal from '../../../components/inventory/ProductLabelModal.vue'
 import { useCompanyStore } from '../../../stores/companyStore'
+import { useBusinessStore } from '../../../stores/businessStore'
 
 const companyStore = useCompanyStore()
+const businessStore = useBusinessStore()
 const queryClient = useQueryClient()
 
 import { Package, Plus, Search, QrCode, Boxes, Tag as TagIcon, Pencil, Trash2, Printer, RefreshCw, DollarSign, RotateCcw, AlertTriangle } from 'lucide-vue-next'
@@ -875,15 +878,26 @@ const isFractionalUnit = (prod) => {
   return ['PESO', 'PAQUETE'].includes(prod?.tipo_venta) || ['lbs', 'kg', 'g', 'gr', 'oz', 'l', 'lt', 'ml', 'm', 'mt'].includes(unit)
 }
 
+const stockBajoUmbral = computed(() => {
+  const configured = Number(businessStore.settings?.stockBajoUmbral)
+  return Number.isFinite(configured) && configured > 0 ? configured : 10
+})
+
+onMounted(() => {
+  businessStore.fetchSettings().catch(() => {})
+})
+
 const getStockVisual = (stock, tipoVenta = null) => {
   if (tipoVenta === 'SERVICIO') {
     return { label: 'Servicio / Envío', pct: '100%', bar: '#23235B', tint: '#E8EAF8', ink: '#23235B' }
   }
   const n = Number(stock || 0)
+  const umbral = stockBajoUmbral.value
+  const criticoUmbral = Math.max(1, Math.floor(umbral / 2))
   if (n < 0) return { label: 'Stock negativo (pendiente compra)', pct: '0%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
   if (n === 0) return { label: 'Agotado', pct: '0%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
-  if (n <= 5) return { label: 'Crítico', pct: '12%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
-  if (n < 10) return { label: 'Stock bajo', pct: '28%', bar: '#C2700C', tint: '#FFF1E0', ink: '#8A4B00' }
+  if (n <= criticoUmbral) return { label: 'Crítico', pct: '12%', bar: '#B5381F', tint: '#FDE9E3', ink: '#9B2C1F' }
+  if (n <= umbral) return { label: 'Stock bajo', pct: '28%', bar: '#C2700C', tint: '#FFF1E0', ink: '#8A4B00' }
   const pct = Math.min(100, Math.max(20, Math.round(n)))
   return { label: 'Disponible', pct: `${pct}%`, bar: '#17714A', tint: '#E3F6EC', ink: '#17714A' }
 }
@@ -931,9 +945,14 @@ const productosQuery = useQuery({
 })
 
 const resumenQuery = useQuery({
-  queryKey: ['inventario-resumen', computed(() => companyStore.activeCompanyId)],
+  queryKey: ['inventario-resumen', computed(() => companyStore.activeCompanyId), debouncedBusqueda, filtroCategoria, stockBajoUmbral],
   placeholderData: keepPreviousData,
-  queryFn: ({ signal }) => getInventarioResumen(10, signal)
+  queryFn: ({ signal }) => getInventarioResumen({
+    search: debouncedBusqueda.value,
+    categoria: filtroCategoria.value,
+    lowStockThreshold: stockBajoUmbral.value,
+    signal
+  })
 })
 
 const productosRes = productosQuery.data
@@ -942,7 +961,7 @@ const productosState = resolveQueryState(productosQuery, { isEmpty: (d) => !d?.d
 const resumenState = resolveQueryState(resumenQuery, { isEmpty: () => false })
 
 const productos = computed(() => productosRes.value?.data || [])
-const totalProductos = computed(() => productosRes.value?.total ?? resumenRes.value?.totalProductos ?? 0)
+const totalProductos = computed(() => resumenRes.value?.totalProductos ?? productosRes.value?.total ?? 0)
 const metricas = computed(() => ({
   stockTotal: resumenRes.value?.stockTotal || 0,
   valorTotal: resumenRes.value?.valorTotal || 0,
@@ -1432,7 +1451,12 @@ const abrirModalEntrada = (producto) => {
 }
 
 const guardarEntradaStock = async () => {
-  if (!modalEntrada.value.producto || modalEntrada.value.cantidad <= 0) return
+  if (!modalEntrada.value.producto) return
+  const cantidadCheck = Number(modalEntrada.value.cantidad || 0)
+  if (!Number.isFinite(cantidadCheck) || cantidadCheck <= 0) {
+    showWarning('Ingresa una cantidad mayor a 0')
+    return
+  }
 
   try {
     guardando.value = true

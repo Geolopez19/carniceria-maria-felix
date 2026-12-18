@@ -72,7 +72,10 @@ export async function getProductos({
   }
 
   if (categoria) {
-    query = query.eq('categoria', categoria)
+    const cleanedCat = cleanProductText(categoria)
+    if (cleanedCat) {
+      query = query.ilike('categoria', escapeIlikePattern(cleanedCat))
+    }
   }
 
   query = query.order(orderBy, { ascending })
@@ -109,48 +112,150 @@ function isServicioTipoVenta(value) {
   return normalizeTipoVenta(value) === 'SERVICIO'
 }
 
-export async function getInventarioResumen(lowStockThreshold = 10, signal = null) {
+export async function resolveCanonicalCategory(rawCategoria) {
+  const cleaned = cleanProductText(rawCategoria)
+  if (!cleaned) return null
+  const targetNorm = normalizeComparableText(cleaned)
   const supabase = getActiveSupabase()
-  let query = supabase
+
+  const { data, error } = await supabase
     .from('productos')
-    .select('categoria, stock, precio, costo, tipo_venta', { count: 'exact' })
+    .select('categoria')
+    .not('categoria', 'is', null)
+    .limit(1000)
 
-  if (signal && typeof query.abortSignal === 'function') {
-    query = query.abortSignal(signal)
+  if (!error && Array.isArray(data)) {
+    const counts = new Map()
+    for (const row of data) {
+      const cat = cleanProductText(row?.categoria)
+      if (!cat) continue
+      const norm = normalizeComparableText(cat)
+      if (norm !== targetNorm) continue
+      counts.set(cat, (counts.get(cat) || 0) + 1)
+    }
+    if (counts.size > 0) {
+      // Reusar la variante más usada (o primera) que coincida sin distinguir mayúsculas ni tildes
+      return Array.from(counts.entries()).sort((a, b) => b[1] - a[1])[0][0]
+    }
+  }
+  return cleaned
+}
+
+export async function getInventarioResumen(optionsOrThreshold = 10, legacySignal = null) {
+  const opts = typeof optionsOrThreshold === 'object' && optionsOrThreshold !== null
+    ? optionsOrThreshold
+    : { lowStockThreshold: optionsOrThreshold, signal: legacySignal }
+
+  const lowStockThreshold = Number(opts.lowStockThreshold) > 0 ? Number(opts.lowStockThreshold) : 10
+  const search = cleanProductText(opts.search) || null
+  const categoria = cleanProductText(opts.categoria) || null
+  const signal = opts.signal || null
+  const supabase = getActiveSupabase()
+
+  try {
+    let rpcCall = supabase.rpc('get_inventario_resumen', {
+      p_search: search,
+      p_categoria: categoria,
+      p_umbral: lowStockThreshold
+    })
+    if (signal && typeof rpcCall.abortSignal === 'function') {
+      rpcCall = rpcCall.abortSignal(signal)
+    }
+    const { data, error } = await rpcCall
+    if (!error && data) {
+      return {
+        totalProductos: Number(data.totalProductos || 0),
+        stockTotal: Number(data.stockTotal || 0),
+        valorTotal: Number(data.valorTotal || 0),
+        inversionTotal: Number(data.inversionTotal || 0),
+        gananciaProyectada: Number(data.gananciaProyectada || 0),
+        bajoStock: Number(data.bajoStock || 0),
+        agotados: Number(data.agotados || 0),
+        categorias: Array.isArray(data.categorias) ? data.categorias : []
+      }
+    }
+  } catch (err) {
+    if (err?.name === 'AbortError' || String(err?.message).includes('AbortError')) throw err
   }
 
-  const { data, error, count } = await query
+  // Fallback paginado sin tope de 1000 filas si el RPC aún no fue ejecutado
+  const pageSize = 1000
+  let offset = 0
+  const allRows = []
+  const selectCols = isMotoTechCompany()
+    ? 'nombre, codigo, codigo_barra, marca, modelo, categoria, stock, precio, costo, tipo_venta'
+    : 'nombre, codigo, categoria, stock, precio, costo, tipo_venta'
 
-  if (error) {
-    console.error('❌ Error al obtener métricas de inventario:', error.message)
-    throw error
+  while (true) {
+    let q = supabase
+      .from('productos')
+      .select(selectCols)
+      .order('created_at', { ascending: false })
+      .range(offset, offset + pageSize - 1)
+    if (signal && typeof q.abortSignal === 'function') q = q.abortSignal(signal)
+    const { data, error } = await q
+    if (error) {
+      console.error('❌ Error al obtener métricas de inventario:', error.message)
+      throw error
+    }
+    const batch = data || []
+    allRows.push(...batch)
+    if (batch.length < pageSize) break
+    offset += pageSize
   }
 
-  const rows = data || []
+  const normSearch = normalizeComparableText(search)
+  const normCatFilter = normalizeComparableText(categoria)
+
+  let totalProductos = 0
   let rawStock = 0
   let valorTotal = 0
   let inversionTotal = 0
   let bajoStock = 0
-  const categoriasSet = new Set()
+  let agotados = 0
+  const categoriasMap = new Map()
 
-  for (const p of rows) {
+  for (const p of allRows) {
+    if (p.categoria) {
+      const cleanedCat = cleanProductText(p.categoria)
+      const normCat = normalizeComparableText(cleanedCat)
+      if (cleanedCat && !categoriasMap.has(normCat)) {
+        categoriasMap.set(normCat, cleanedCat)
+      }
+    }
+
+    if (normCatFilter && normalizeComparableText(p.categoria) !== normCatFilter) {
+      continue
+    }
+    if (normSearch) {
+      const haystack = [p.nombre, p.codigo, p.codigo_barra, p.marca, p.modelo]
+        .map(normalizeComparableText)
+        .join(' ')
+      if (!haystack.includes(normSearch)) continue
+    }
+
+    totalProductos += 1
     const isServicio = isServicioTipoVenta(p.tipo_venta)
     const stock = isServicio ? 0 : Number(p.stock || 0)
     rawStock += stock
     valorTotal += Number(p.precio || 0) * stock
     inversionTotal += Number(p.costo || 0) * stock
-    if (!isServicio && stock < lowStockThreshold) bajoStock += 1
-    if (p.categoria) categoriasSet.add(p.categoria)
+    if (!isServicio) {
+      // Opción B: solo contar existencias positivas <= umbral (excluye 0 y negativos)
+      if (stock > 0 && stock <= lowStockThreshold) bajoStock += 1
+      else if (stock <= 0) agotados += 1
+    }
   }
 
   return {
-    totalProductos: count ?? rows.length,
+    totalProductos,
     stockTotal: Math.round(rawStock * 100) / 100,
-    valorTotal,
-    inversionTotal,
-    gananciaProyectada: valorTotal - inversionTotal,
+    valorTotal: Math.round(valorTotal * 100) / 100,
+    inversionTotal: Math.round(inversionTotal * 100) / 100,
+    gananciaProyectada: Math.round((valorTotal - inversionTotal) * 100) / 100,
     bajoStock,
-    categorias: Array.from(categoriasSet).sort()
+    agotados,
+    categorias: Array.from(categoriasMap.values()).sort((a, b) => a.localeCompare(b, 'es'))
   }
 }
 
@@ -192,6 +297,9 @@ export async function addProducto(producto) {
   const isMotoTech = isMotoTechCompany()
 
   const payload = buildNormalizedProductFields(producto, isMotoTech)
+  if (payload.categoria) {
+    payload.categoria = await resolveCanonicalCategory(payload.categoria)
+  }
   const isServicio = isServicioTipoVenta(payload.tipo_venta)
   const stockInicial = isServicio ? 0 : Number(producto.stock || 0)
 
@@ -248,6 +356,9 @@ export async function updateProducto(id, producto) {
     .single()
 
   const payload = buildNormalizedProductFields(producto, isMotoTech, { isUpdate: true })
+  if (payload.categoria) {
+    payload.categoria = await resolveCanonicalCategory(payload.categoria)
+  }
   const effectiveTipoVenta = payload.tipo_venta ?? normalizeTipoVenta(productoAnterior?.tipo_venta)
   const isServicio = isServicioTipoVenta(effectiveTipoVenta)
 
@@ -451,18 +562,27 @@ export async function findDuplicateProducto({
 
   let match = findNormalizedMatch(exactCandidates)
 
-  // 2) Búsqueda tolerante a tildes y espacios múltiples
+  // 2) Búsqueda tolerante a tildes y espacios múltiples (con paginación si supera 1000)
   if (!match) {
     const pattern = buildAccentTolerantTokenPattern(cleanedNombre)
-    let nameQuery = supabase.from('productos').select(selectFields)
-    if (excludeId) nameQuery = nameQuery.neq('id', excludeId)
-    nameQuery = pattern
-      ? nameQuery.ilike('nombre', pattern).limit(1000)
-      : nameQuery.order('created_at', { ascending: true }).limit(1000)
+    const pageSize = 1000
+    let offset = 0
+    while (!match) {
+      let nameQuery = supabase.from('productos').select(selectFields)
+      if (excludeId) nameQuery = nameQuery.neq('id', excludeId)
+      if (pattern) {
+        nameQuery = nameQuery.ilike('nombre', pattern).range(offset, offset + pageSize - 1)
+      } else {
+        nameQuery = nameQuery.order('created_at', { ascending: true }).range(offset, offset + pageSize - 1)
+      }
 
-    const { data: candidates, error: nameError } = await nameQuery
-    if (nameError) throw nameError
-    match = findNormalizedMatch(candidates)
+      const { data: candidates, error: nameError } = await nameQuery
+      if (nameError) throw nameError
+      const batch = candidates || []
+      match = findNormalizedMatch(batch)
+      if (batch.length < pageSize) break
+      offset += pageSize
+    }
   }
 
   if (match) {

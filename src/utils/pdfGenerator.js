@@ -459,11 +459,12 @@ export async function getInvoicePDF({ order = {}, items = [], business = {} } = 
     })
   }
 
-  // --- CÁLCULO DE TOTALES (homologado con el recibo: sin línea separada de Cargo POS) ---
+  // --- CÁLCULO DE TOTALES (homologado con Oferta, Factura, Ticket e Imagen PNG) ---
   const subtotal = pricing.subtotal
   const discountPercent = pricing.discountPercent
   const discountAmount = pricing.discount
   const taxAmount = pricing.tax
+  const posFeeAmount = pricing.posFee
   const total = pricing.total
 
   // --- CAJA DE TOTALES ---
@@ -485,6 +486,14 @@ export async function getInvoicePDF({ order = {}, items = [], business = {} } = 
       label: 'IVA:',
       value: `${safeBiz.currency} ${fmtMoney(taxAmount)}`,
       color: INK
+    })
+  }
+
+  if (posFeeAmount > 0) {
+    summaryRows.push({
+      label: 'Comisión tarjeta (5.3%):',
+      value: `+${safeBiz.currency} ${fmtMoney(posFeeAmount)}`,
+      color: NAVY
     })
   }
 

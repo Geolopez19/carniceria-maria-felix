@@ -732,6 +732,22 @@ const savePurchase = async (options = {}) => {
 const confirmFinalize = () => {
   if (isSaving.value) return
 
+  if (!supplier.value?.name || !supplier.value.name.trim()) {
+    showWarning('Selecciona o ingresa un proveedor antes de finalizar')
+    return
+  }
+
+  if (!Array.isArray(items.value) || items.value.length === 0) {
+    showWarning('Agrega al menos un producto a la compra')
+    return
+  }
+
+  const invalidQtyItem = items.value.find((i) => !i.qty || Number(i.qty) <= 0)
+  if (invalidQtyItem) {
+    showWarning(`Ingresa una cantidad válida mayor a 0 en "${invalidQtyItem.product_name}".`)
+    return
+  }
+
   if (companyStore.isCarniceria) {
     const invalidPkgItems = items.value.filter(
       (i) => i.tipo_ingreso === 'paquete' && (!Array.isArray(i.paquetes_list) || i.paquetes_list.length === 0)

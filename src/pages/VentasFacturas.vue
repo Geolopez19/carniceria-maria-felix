@@ -27,23 +27,23 @@
 
     <!-- Tarjetas KPI reales (estilo GL Ventas.html) -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="bg-[#23235B] text-white rounded-[24px] p-5 flex flex-col gap-1 col-span-2 lg:col-span-1">
+      <div class="bg-[#23235B] text-white rounded-[24px] p-5 flex flex-col gap-1 col-span-2 lg:col-span-1 min-w-0">
         <span class="text-[13px] font-semibold text-[#C9CCEB]">Ventas del mes</span>
-        <span v-if="isInitialLoading" class="gl-sk-dark h-9 w-36 my-0.5"></span>
+        <span v-if="kpisInitialLoading" class="gl-sk-dark h-9 w-36 my-0.5"></span>
         <template v-else>
-          <span class="text-[28px] sm:text-[30px] font-extrabold tracking-[-0.03em] gl-fade-in">
+          <span class="text-[22px] sm:text-[26px] xl:text-[30px] leading-tight font-extrabold tracking-[-0.03em] break-words gl-fade-in">
             {{ formatCurrency(kpiStats.monthTotal) }}
           </span>
           <span class="text-[12px] text-[#C9CCEB]">{{ kpiStats.monthCount }} {{ kpiStats.monthCount === 1 ? 'factura emitida' : 'facturas emitidas' }}</span>
         </template>
       </div>
 
-      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1">
+      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1 min-w-0">
         <span class="text-[13px] font-semibold text-[#54587A]">Por cobrar (Crédito)</span>
-        <span v-if="isInitialLoading" class="gl-sk h-9 w-28 my-0.5"></span>
+        <span v-if="kpisInitialLoading" class="gl-sk h-9 w-28 my-0.5"></span>
         <template v-else>
           <span
-            class="text-[24px] sm:text-[30px] font-extrabold tracking-[-0.03em] gl-fade-in"
+            class="text-[22px] sm:text-[26px] xl:text-[30px] leading-tight font-extrabold tracking-[-0.03em] break-words gl-fade-in"
             :class="kpiStats.creditTotal > 0 ? 'text-[#8A4B00]' : 'text-[#14153A]'"
           >
             {{ formatCurrency(kpiStats.creditTotal) }}
@@ -52,23 +52,23 @@
         </template>
       </div>
 
-      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1">
+      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1 min-w-0">
         <span class="text-[13px] font-semibold text-[#54587A]">Venta promedio</span>
-        <span v-if="isInitialLoading" class="gl-sk h-9 w-28 my-0.5"></span>
+        <span v-if="kpisInitialLoading" class="gl-sk h-9 w-28 my-0.5"></span>
         <template v-else>
-          <span class="text-[24px] sm:text-[30px] font-extrabold tracking-[-0.03em] text-[#14153A] gl-fade-in">
+          <span class="text-[22px] sm:text-[26px] xl:text-[30px] leading-tight font-extrabold tracking-[-0.03em] text-[#14153A] break-words gl-fade-in">
             {{ formatCurrency(kpiStats.avgTotal) }}
           </span>
           <span class="text-[12px] text-[#54587A]">en {{ kpiStats.paidCount }} {{ kpiStats.paidCount === 1 ? 'factura pagada' : 'facturas pagadas' }}</span>
         </template>
       </div>
 
-      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1 col-span-2 lg:col-span-1">
+      <div class="bg-white border border-[#E1E4F0] rounded-[24px] p-5 flex flex-col gap-1 col-span-2 lg:col-span-1 min-w-0">
         <span class="text-[13px] font-semibold text-[#54587A]">Canceladas</span>
-        <span v-if="isInitialLoading" class="gl-sk h-9 w-20 my-0.5"></span>
+        <span v-if="kpisInitialLoading" class="gl-sk h-9 w-20 my-0.5"></span>
         <template v-else>
           <span
-            class="text-[26px] sm:text-[30px] font-extrabold tracking-[-0.03em] gl-fade-in"
+            class="text-[22px] sm:text-[26px] xl:text-[30px] leading-tight font-extrabold tracking-[-0.03em] break-words gl-fade-in"
             :class="kpiStats.cancelledCount > 0 ? 'text-[#9B2C1F]' : 'text-[#14153A]'"
           >
             {{ kpiStats.cancelledCount }}
@@ -167,6 +167,26 @@
               </span>
             </div>
           </button>
+
+          <div v-if="totalRecords > pageSize" class="flex items-center justify-between pt-2 border-t border-[#EAECF5] text-[13px] text-[#54587A]">
+            <button
+              type="button"
+              :disabled="pageOffset === 0"
+              @click="pageOffset = Math.max(0, pageOffset - pageSize)"
+              class="h-[40px] px-4 rounded-full border border-[#E1E4F0] bg-white text-[#14153A] font-bold disabled:opacity-40 cursor-pointer"
+            >
+              Anterior
+            </button>
+            <span class="font-semibold">{{ pageOffset + 1 }}–{{ Math.min(pageOffset + pageSize, totalRecords) }} de {{ totalRecords }}</span>
+            <button
+              type="button"
+              :disabled="pageOffset + pageSize >= totalRecords"
+              @click="pageOffset = pageOffset + pageSize"
+              class="h-[40px] px-4 rounded-full border border-[#E1E4F0] bg-white text-[#14153A] font-bold disabled:opacity-40 cursor-pointer"
+            >
+              Siguiente
+            </button>
+          </div>
         </div>
 
         <!-- Vista escritorio -->
@@ -174,8 +194,13 @@
           <DataTable
             :value="filteredOrders"
             :loading="false"
+            lazy
             paginator
-            :rows="15"
+            :first="pageOffset"
+            :rows="pageSize"
+            :totalRecords="totalRecords"
+            :rowsPerPageOptions="[15, 30, 50]"
+            @page="onPageChange"
             stripedRows
             @row-click="onRowClick"
             :rowClass="() => 'cursor-pointer'"
@@ -428,11 +453,19 @@
 
               <div class="flex justify-between text-[14px] text-[#43476B]">
                 <span>Subtotal</span>
-                <span class="font-bold text-[#14153A]">{{ formatCurrency(currentOrder?.subtotal || 0) }}</span>
+                <span class="font-bold text-[#14153A]">{{ formatCurrency(orderPricing.subtotal) }}</span>
               </div>
-              <div class="flex justify-between text-[14px] text-[#43476B]">
-                <span>Impuestos</span>
-                <span class="font-bold text-[#14153A]">{{ formatCurrency(currentOrder?.tax_total || 0) }}</span>
+              <div v-if="orderPricing.discount > 0" class="flex justify-between text-[14px] text-[#8A4B00]">
+                <span>Descuento{{ orderPricing.discountPercent > 0 ? ` (${orderPricing.discountPercent}%)` : '' }}</span>
+                <span class="font-bold">-{{ formatCurrency(orderPricing.discount) }}</span>
+              </div>
+              <div v-if="orderPricing.tax > 0" class="flex justify-between text-[14px] text-[#43476B]">
+                <span>IVA</span>
+                <span class="font-bold text-[#14153A]">{{ formatCurrency(orderPricing.tax) }}</span>
+              </div>
+              <div v-if="orderPricing.posFee > 0" class="flex justify-between text-[14px] text-[#23235B]">
+                <span>Comisión tarjeta POS (5.3%)</span>
+                <span class="font-bold">+{{ formatCurrency(orderPricing.posFee) }}</span>
               </div>
 
               <div class="h-px bg-[#EAECF5]"></div>
@@ -440,7 +473,7 @@
               <div class="flex justify-between items-baseline bg-[#F3F5FA] border border-[#E1E4F0] rounded-[16px] px-4 py-3">
                 <span class="text-[15px] font-bold text-[#14153A]">Total</span>
                 <span class="text-[28px] font-extrabold tracking-[-0.03em] text-[#14153A]">
-                  {{ formatCurrency(currentOrder?.total || 0) }}
+                  {{ formatCurrency(orderPricing.total) }}
                 </span>
               </div>
 
@@ -519,16 +552,17 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick } from "vue";
+import { ref, computed, watch, onMounted, nextTick } from "vue";
 import { useRouter } from "vue-router";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/vue-query";
 import { resolveQueryState } from "../composables/useQueryState";
 import QueryBanner from "../components/common/QueryBanner.vue";
 import TableSkeleton from "../components/common/TableSkeleton.vue";
-import { listOffers, getOrderItems, cancelOrder } from "../services/ventas";
-import { formatCurrency } from "../utils/calculations";
+import { listOffers, getOrderItems, cancelOrder, getSalesKPIs } from "../services/ventas";
+import { formatCurrency, buildCustomerOrderPricing } from "../utils/calculations";
 import { handleError, showSuccess } from "../utils/errorHandler";
 import { useBusinessStore } from "../stores/businessStore";
+import { useCompanyStore } from "../stores/companyStore";
 import { printInvoice } from "../utils/printInvoice";
 import { downloadInvoicePDF } from "../utils/downloadPDF";
 import { useConfirm } from "primevue/useconfirm";
@@ -561,6 +595,7 @@ const router = useRouter();
 const queryClient = useQueryClient();
 const confirm = useConfirm();
 const businessStore = useBusinessStore();
+const companyStore = useCompanyStore();
 
 // Opciones de métodos de pago
 const paymentMethodOptions = [
@@ -584,84 +619,96 @@ const getPaymentMethodIcon = (val) => {
 // Estados de la lista
 const statusFilter = ref("paid");
 const searchQuery = ref("");
+const debouncedSearch = ref("");
+const pageOffset = ref(0);
+const pageSize = ref(15);
 
-// Fetch de órdenes (solo pagadas/canceladas, sin descargar borradores)
-const ordersQuery = useQuery({
-  queryKey: ["sales-orders"],
-  placeholderData: keepPreviousData,
-  queryFn: ({ signal }) => listOffers({ limit: 500, statuses: ["paid", "cancelled"], signal }),
+let searchTimer = null;
+watch(searchQuery, (val) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    debouncedSearch.value = val.trim();
+    pageOffset.value = 0;
+  }, 250);
 });
-const { data: orders } = ordersQuery;
+
+watch(statusFilter, () => {
+  pageOffset.value = 0;
+});
+
+const onPageChange = (event) => {
+  pageOffset.value = event.first;
+  pageSize.value = event.rows;
+};
+
+const queryStatuses = computed(() => {
+  if (statusFilter.value === "cancelled") return ["cancelled"];
+  if (statusFilter.value === "all") return ["paid", "cancelled"];
+  return ["paid"];
+});
+
+const queryPaymentMethod = computed(() => (statusFilter.value === "credit" ? "credito" : null));
+
+const kpisQuery = useQuery({
+  queryKey: ["sales-kpis", computed(() => companyStore.activeCompanyId)],
+  placeholderData: keepPreviousData,
+  queryFn: ({ signal }) => getSalesKPIs(signal),
+});
+const { isInitialLoading: kpisInitialLoading } = resolveQueryState(kpisQuery);
+
+// Fetch paginado en servidor de facturas
+const ordersQuery = useQuery({
+  queryKey: [
+    "sales-orders",
+    computed(() => companyStore.activeCompanyId),
+    statusFilter,
+    debouncedSearch,
+    pageOffset,
+    pageSize,
+  ],
+  placeholderData: keepPreviousData,
+  queryFn: ({ signal }) =>
+    listOffers({
+      limit: pageSize.value,
+      offset: pageOffset.value,
+      statuses: queryStatuses.value,
+      paymentMethod: queryPaymentMethod.value,
+      search: debouncedSearch.value,
+      withCount: true,
+      signal,
+    }),
+});
+const { data: ordersRes } = ordersQuery;
 const { isInitialLoading, isRefreshing, isError } = resolveQueryState(ordersQuery);
 
-const baseOrders = computed(() => {
-  if (!orders.value || !Array.isArray(orders.value)) return [];
-  return orders.value.filter((o) => o.status === "paid" || o.status === "cancelled");
-});
+const filteredOrders = computed(() => ordersRes.value?.data || []);
+const totalRecords = computed(() => ordersRes.value?.total ?? 0);
 
 const kpiStats = computed(() => {
-  const now = new Date();
-  const curMonth = now.getMonth();
-  const curYear = now.getFullYear();
-
-  let monthTotal = 0;
-  let monthCount = 0;
-  let paidCount = 0;
-  let paidTotal = 0;
-  let creditCount = 0;
-  let creditTotal = 0;
-  let cancelledCount = 0;
-  let cancelledTotal = 0;
-
-  for (const o of baseOrders.value) {
-    const tot = Number(o.total || 0);
-    if (o.status === "paid") {
-      paidCount++;
-      paidTotal += tot;
-      const d = new Date(o.paid_at || o.created_at);
-      if (!Number.isNaN(d.getTime()) && d.getMonth() === curMonth && d.getFullYear() === curYear) {
-        monthCount++;
-        monthTotal += tot;
-      }
-      if (o.payment_method === "credito") {
-        creditCount++;
-        creditTotal += tot;
-      }
-    } else if (o.status === "cancelled") {
-      cancelledCount++;
-      cancelledTotal += tot;
-    }
-  }
-
-  const avgTotal = paidCount > 0 ? paidTotal / paidCount : 0;
-  return { monthTotal, monthCount, paidCount, paidTotal, creditCount, creditTotal, cancelledCount, cancelledTotal, avgTotal };
+  const k = kpisQuery.data.value || {};
+  const paidCount = Number(k.facturadoCount || 0);
+  const paidTotal = Number(k.facturadoTotal || 0);
+  return {
+    monthTotal: Number(k.monthTotal || 0),
+    monthCount: Number(k.monthCount || 0),
+    paidCount,
+    paidTotal,
+    creditCount: Number(k.porCobrarCount || 0),
+    creditTotal: Number(k.porCobrarTotal || 0),
+    cancelledCount: Number(k.canceladasCount || 0),
+    cancelledTotal: Number(k.canceladasTotal || 0),
+    avgTotal: paidCount > 0 ? paidTotal / paidCount : 0,
+  };
 });
 
 const statusFilterPills = computed(() => [
   { label: `Pagadas (${kpiStats.value.paidCount})`, value: "paid" },
   { label: `A crédito (${kpiStats.value.creditCount})`, value: "credit" },
   { label: `Canceladas (${kpiStats.value.cancelledCount})`, value: "cancelled" },
-  { label: `Todas (${baseOrders.value.length})`, value: "all" },
+  { label: `Todas (${kpiStats.value.paidCount + kpiStats.value.cancelledCount})`, value: "all" },
 ]);
 
-const filteredOrders = computed(() => {
-  let list = baseOrders.value;
-  if (statusFilter.value === "credit") {
-    list = list.filter((o) => o.status === "paid" && o.payment_method === "credito");
-  } else if (statusFilter.value !== "all") {
-    list = list.filter((o) => o.status === statusFilter.value);
-  }
-
-  const q = searchQuery.value.trim().toLowerCase();
-  if (q) {
-    list = list.filter(
-      (o) =>
-        String(o.invoice_number ?? o.number ?? "").toLowerCase().includes(q) ||
-        (o.customer_name || "").toLowerCase().includes(q)
-    );
-  }
-  return list;
-});
+const orderPricing = computed(() => buildCustomerOrderPricing(currentOrder.value, items.value));
 
 // Estados del detalle
 const drawerVisible = ref(false);
@@ -768,6 +815,7 @@ const confirmCancelOrder = () => {
         drawerVisible.value = false;
         queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
         queryClient.invalidateQueries({ queryKey: ["sales-offers"] });
+        queryClient.invalidateQueries({ queryKey: ["sales-kpis"] });
         queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
         queryClient.invalidateQueries({ queryKey: ["reportes-completos"] });
         queryClient.invalidateQueries({ queryKey: ["productos"] });

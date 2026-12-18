@@ -16,7 +16,7 @@
         <span>Recargo tarjeta 5.3%</span>
       </span>
       <span
-        v-else-if="applyTax"
+        v-else-if="applyTax && Number(totals?.tax_total || 0) > 0"
         class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E8EAF8] text-[#23235B] text-[12px] font-bold"
       >
         <Check class="w-3.5 h-3.5" aria-hidden="true" />
@@ -34,11 +34,11 @@
     <div class="p-5 flex flex-col gap-3">
       <!-- Base/Subtotal display -->
       <div
-        v-if="!applyTax && isGym"
+        v-if="isGym"
         class="flex justify-between items-center pb-3 border-b border-[#EAECF5] text-[14px]"
       >
         <span class="font-semibold text-[#43476B]">Precio regular</span>
-        <span class="font-bold text-[#14153A]">{{ formatCurrency(totals.subtotal * (1 + IVA_PORCENTAJE / 100)) }}</span>
+        <span class="font-bold text-[#14153A]">{{ formatCurrency(round2(totals.subtotal + round2(totals.subtotal * (IVA_PORCENTAJE / 100)))) }}</span>
       </div>
       <div
         v-else
@@ -59,14 +59,14 @@
 
       <!-- Descuento especial / IVA display -->
       <div
-        v-if="!applyTax && isGym"
+        v-if="isGym"
         class="flex justify-between items-center pb-3 border-b border-[#EAECF5] text-[14px] text-[#23235B]"
       >
         <span class="font-semibold">Descuento especial</span>
-        <span class="font-bold">-{{ formatCurrency(totals.subtotal * (IVA_PORCENTAJE / 100)) }}</span>
+        <span class="font-bold">-{{ formatCurrency(round2(totals.subtotal * (IVA_PORCENTAJE / 100))) }}</span>
       </div>
       <div
-        v-else-if="applyTax"
+        v-if="applyTax && Number(totals?.tax_total || 0) > 0"
         class="flex justify-between items-center pb-3 border-b border-[#EAECF5] text-[14px]"
       >
         <span class="font-semibold text-[#43476B]">IVA ({{ IVA_PORCENTAJE }}%)</span>
@@ -101,7 +101,7 @@
 </template>
 
 <script setup>
-import { formatCurrency } from '../../utils/calculations'
+import { formatCurrency, round2 } from '../../utils/calculations'
 import { IVA_PORCENTAJE } from '../../constants'
 import { Calculator, CreditCard, Check, Minus } from 'lucide-vue-next'
 
