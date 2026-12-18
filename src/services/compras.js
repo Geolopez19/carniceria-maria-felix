@@ -1,4 +1,5 @@
 import { getActiveSupabase } from '../lib/supabaseClient'
+import { round2 } from '../utils/calculations'
 import { registrarMovimiento } from './inventarioMovimientos'
 import { crearLote, crearPaquete } from './paquetes'
 
@@ -678,6 +679,104 @@ export async function finalizePurchase(purchaseId, memoryItems = null, customDat
   } catch (error) {
     console.error('Error finalizando compra:', error)
     throw error
+  }
+}
+
+/**
+ * Actualiza únicamente el costo unitario y total de los ítems ya registrados
+ * en una compra completada, y actualiza `productos.costo` solo para esos
+ * productos, sin tocar inventario, cantidades ni paquetes.
+ */
+export async function updateCompletedPurchaseCosts(purchaseId, editedItems = []) {
+  const supabase = getActiveSupabase()
+
+  const { data: order, error: orderErr } = await supabase
+    .from('purchase_orders')
+    .select('id, status')
+    .eq('id', purchaseId)
+    .single()
+  if (orderErr) throw orderErr
+  if (!order || order.status !== 'completed') {
+    throw new Error('Solo se pueden ajustar costos desde esta opción en compras completadas.')
+  }
+
+  const { data: existingRows, error: itemsErr } = await supabase
+    .from('purchase_order_items')
+    .select('id, product_id, qty, unit_cost, line_total, paquetes_data')
+    .eq('purchase_id', purchaseId)
+  if (itemsErr) throw itemsErr
+
+  const existingById = new Map((existingRows || []).map(r => [r.id, r]))
+  const editedById = new Map(
+    (editedItems || [])
+      .filter(i => i?.id && existingById.has(i.id))
+      .map(i => [i.id, i])
+  )
+
+  const latestCostByProduct = new Map()
+  let newPurchaseTotal = 0
+  let updatedItemsCount = 0
+
+  for (const existing of existingRows || []) {
+    const edited = editedById.get(existing.id)
+    if (!edited) {
+      newPurchaseTotal += Number(existing.line_total || 0)
+      continue
+    }
+
+    let extra = {}
+    if (existing.paquetes_data) {
+      try {
+        extra = typeof existing.paquetes_data === 'string' ? JSON.parse(existing.paquetes_data) : existing.paquetes_data
+      } catch {
+        extra = {}
+      }
+    }
+
+    const qty = Number(existing.qty) || 0
+    const unitCost = Math.max(0, Number(edited.unit_cost) || 0)
+    const taxRate = Number(edited.tax_rate ?? extra.tax_rate ?? 0) || 0
+    const lineTotal = round2(qty * unitCost * (1 + taxRate / 100))
+
+    const { error: updItemErr } = await supabase
+      .from('purchase_order_items')
+      .update({
+        unit_cost: unitCost,
+        line_total: lineTotal
+      })
+      .eq('id', existing.id)
+      .eq('purchase_id', purchaseId)
+    if (updItemErr) throw updItemErr
+
+    newPurchaseTotal += lineTotal
+    updatedItemsCount += 1
+
+    if (existing.product_id && unitCost > 0) {
+      latestCostByProduct.set(existing.product_id, unitCost)
+    }
+  }
+
+  const updatedOrder = await patchPurchase(purchaseId, {
+    total: round2(newPurchaseTotal)
+  })
+
+  // Actualizar productos.costo exclusivamente para los productos de esta compra
+  if (latestCostByProduct.size > 0) {
+    await Promise.all(
+      [...latestCostByProduct.entries()].map(async ([productId, costo]) => {
+        const { error: prodErr } = await supabase
+          .from('productos')
+          .update({ costo })
+          .eq('id', productId)
+        if (prodErr) throw prodErr
+      })
+    )
+  }
+
+  return {
+    order: updatedOrder,
+    updatedItemsCount,
+    updatedProductsCount: latestCostByProduct.size
   }
 }
 

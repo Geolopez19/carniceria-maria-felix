@@ -22,6 +22,16 @@
       </button>
     </div>
 
+    <div
+      v-if="editingCosts"
+      class="px-5 py-3 bg-[#E8EAF8] border-b border-[#D5D8F2] text-[#23235B] text-[12.5px] font-bold flex items-center gap-2"
+    >
+      <Pencil class="w-4 h-4 shrink-0" aria-hidden="true" />
+      <span>
+        Ajustando precios de compra: solo se actualizarán los costos de los productos ingresados en esta orden, sin modificar stock ni paquetes.
+      </span>
+    </div>
+
     <div class="bg-white">
       <DataTable
         v-if="items.length > 0"
@@ -31,7 +41,7 @@
         size="small"
         scrollable
       >
-        <Column field="product_name" header="Producto" style="min-width: 210px">
+        <Column field="product_name" header="Producto" style="min-width: 190px">
           <template #body="{ data }">
             <div class="flex flex-col gap-1">
               <span class="font-extrabold text-[14px] text-[#14153A]">{{ data.product_name }}</span>
@@ -116,25 +126,41 @@
 
         <Column field="unit_cost" header="Costo unit." style="min-width: 165px">
           <template #body="{ data }">
-            <InputNumber
-              v-model="data.unit_cost"
-              :disabled="readOnly"
-              mode="currency"
-              currency="NIO"
-              locale="es-NI"
-              :min="0"
-              :minFractionDigits="2"
-              :maxFractionDigits="4"
-              @update:modelValue="updateItemTotal(data)"
-              size="small"
-              fluid
-              class="w-full min-w-[145px]"
-              inputClass="p-2 w-full font-mono"
-            />
+            <div class="flex flex-col gap-1">
+              <InputNumber
+                v-model="data.unit_cost"
+                :disabled="!canEditCosts"
+                mode="currency"
+                currency="NIO"
+                locale="es-NI"
+                :min="0"
+                :minFractionDigits="2"
+                :maxFractionDigits="4"
+                @update:modelValue="updateItemTotal(data)"
+                size="small"
+                fluid
+                class="w-full min-w-[145px]"
+                inputClass="p-2 w-full font-mono"
+              />
+              <div v-if="data.catalog_cost > 0 && Number(data.unit_cost) !== Number(data.catalog_cost)" class="flex flex-wrap gap-1 text-[10.5px] font-bold">
+                <span
+                  class="px-2 py-0.5 rounded-full"
+                  :class="Number(data.unit_cost) > Number(data.catalog_cost) ? 'bg-[#FFF1E0] text-[#8A4B00]' : 'bg-[#E3F6EC] text-[#17714A]'"
+                >
+                  {{ Number(data.unit_cost) > Number(data.catalog_cost) ? 'Subió' : 'Bajó' }} · Antes {{ formatCurrency(data.catalog_cost) }}
+                </span>
+              </div>
+              <span
+                v-if="data.sale_price > 0 && Number(data.unit_cost) >= Number(data.sale_price)"
+                class="px-2 py-0.5 rounded-full bg-[#FDE9E3] text-[#9B2C1F] text-[10.5px] font-bold self-start"
+              >
+                ≥ Venta ({{ formatCurrency(data.sale_price) }})
+              </span>
+            </div>
           </template>
         </Column>
 
-        <Column field="tax_rate" header="Impuesto" style="width: 135px" headerClass="text-center">
+        <Column field="tax_rate" header="Impuesto" style="width: 130px" headerClass="text-center">
           <template #body="{ data }">
             <Select
               v-model="data.tax_rate"
@@ -149,9 +175,9 @@
           </template>
         </Column>
 
-        <Column field="line_total" header="Subtotal" headerClass="text-right" bodyClass="text-right" style="min-width: 150px">
+        <Column field="line_total" header="Subtotal" headerClass="text-right" bodyClass="text-right" style="min-width: 145px">
           <template #body="{ data }">
-            <span v-if="readOnly" class="font-extrabold text-[#14153A] font-mono">{{ formatCurrency(data.line_total) }}</span>
+            <span v-if="!canEditCosts" class="font-extrabold text-[#14153A] font-mono">{{ formatCurrency(data.line_total) }}</span>
             <InputNumber
               v-else
               v-model="data.line_total"
@@ -163,13 +189,13 @@
               :maxFractionDigits="2"
               @update:modelValue="updateFromLineTotal(data)"
               size="small"
-              class="w-full max-w-[145px] ml-auto"
+              class="w-full max-w-[140px] ml-auto"
               inputClass="p-2 w-full text-right font-mono font-extrabold text-[#14153A]"
             />
           </template>
         </Column>
 
-        <Column v-if="!readOnly" header="" style="width: 104px">
+        <Column v-if="canEditCosts" header="" :style="readOnly ? 'width: 58px' : 'width: 104px'">
           <template #body="{ data, index }">
             <div class="flex items-center justify-end gap-1">
               <button
@@ -182,6 +208,7 @@
                 <Calculator class="w-4 h-4" aria-hidden="true" />
               </button>
               <button
+                v-if="!readOnly"
                 type="button"
                 @click.prevent="removeItem(index)"
                 aria-label="Quitar producto"
@@ -244,7 +271,7 @@
         </div>
 
         <!-- 1. Cajas/Bultos × Peso/Unidades por caja -->
-        <div class="bg-white p-4 rounded-[18px] border border-[#E1E4F0] flex flex-col gap-3">
+        <div v-if="!editingCosts" class="bg-white p-4 rounded-[18px] border border-[#E1E4F0] flex flex-col gap-3">
           <div class="flex items-center justify-between gap-2">
             <h5 class="m-0 text-[14px] font-extrabold text-[#14153A]">1. Calcular cantidad por cajas / bultos</h5>
             <span v-if="!companyStore.isMotoTech && calcItem.tipo_ingreso === 'paquete'" class="px-2.5 py-0.5 rounded-full bg-[#FFF1E0] text-[#8A4B00] text-[11px] font-extrabold">
@@ -360,7 +387,7 @@ import Column from 'primevue/column'
 import Dialog from 'primevue/dialog'
 import InputNumber from 'primevue/inputnumber'
 import Select from 'primevue/select'
-import { Package, Plus, Settings, Trash2, ShoppingCart, Calculator, AlertTriangle, Check } from 'lucide-vue-next'
+import { Package, Plus, Settings, Trash2, ShoppingCart, Calculator, AlertTriangle, Check, Pencil } from 'lucide-vue-next'
 import ProductSearchModal from '../common/ProductSearchModal.vue'
 import PurchasePackageModal from './PurchasePackageModal.vue'
 
@@ -375,7 +402,13 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  editingCosts: {
+    type: Boolean,
+    default: false,
+  },
 })
+
+const canEditCosts = computed(() => !props.readOnly || props.editingCosts)
 
 const emit = defineEmits(['update:items'])
 
@@ -431,6 +464,8 @@ const addProduct = (p) => {
       product_name: p.nombre,
       qty,
       unit_cost,
+      catalog_cost: unit_cost,
+      sale_price: Number(p.precio ?? 0) || 0,
       tax_rate,
       tipo_ingreso: defaultTipo,
       peso_caja: null,
@@ -500,7 +535,8 @@ const abrirCalculadoraLinea = (item) => {
 }
 
 const hasBoxesInput = computed(() => {
-  return (companyStore.isMotoTech || calcItem.value?.tipo_ingreso !== 'paquete')
+  return !props.editingCosts
+    && (companyStore.isMotoTech || calcItem.value?.tipo_ingreso !== 'paquete')
     && Number(calcCajas.value) > 0
     && Number(calcPesoPorCaja.value) > 0
 })

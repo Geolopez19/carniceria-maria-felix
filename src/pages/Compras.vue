@@ -359,6 +359,7 @@
           <PurchaseItemsTable
             v-model:items="items"
             :readOnly="readOnly"
+            :editingCosts="editingCosts"
           />
 
           <!-- Observaciones + Resumen -->
@@ -434,6 +435,33 @@
             </div>
           </template>
 
+          <template v-else-if="editingCosts">
+            <span class="text-[13px] font-bold text-[#23235B]">
+              Editando solo costos de los productos de esta compra
+            </span>
+
+            <div class="flex flex-wrap items-center gap-2.5 ml-auto">
+              <button
+                type="button"
+                :disabled="isSaving"
+                @click.prevent="cancelEditCosts"
+                class="h-[46px] px-5 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] cursor-pointer hover:bg-[#F3F5FA] disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                :disabled="isSaving"
+                @click.prevent="saveCompletedCosts"
+                class="h-[48px] px-6 rounded-full border-0 bg-[#7FD8BE] text-[#14153A] font-extrabold text-[14px] cursor-pointer inline-flex items-center gap-2 hover:opacity-90 disabled:opacity-50"
+              >
+                <i v-if="isSaving" class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+                <Save v-else class="w-4 h-4" aria-hidden="true" />
+                <span>Guardar costos</span>
+              </button>
+            </div>
+          </template>
+
           <template v-else>
             <button
               type="button"
@@ -445,6 +473,15 @@
             </button>
 
             <div class="flex flex-wrap items-center gap-2.5 ml-auto">
+              <button
+                v-if="currentPurchase?.status === 'completed'"
+                type="button"
+                @click.prevent="startEditCosts"
+                class="h-[46px] px-5 rounded-full border border-[#E1E4F0] bg-[#E8EAF8] text-[#23235B] font-bold text-[14px] cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90"
+              >
+                <Pencil class="w-4 h-4" aria-hidden="true" />
+                <span>Editar costos</span>
+              </button>
               <button
                 type="button"
                 @click.prevent="revertToDraft"
@@ -485,7 +522,8 @@ import {
   patchPurchase, 
   finalizePurchase,
   deletePurchase,
-  revertPurchaseToDraft
+  revertPurchaseToDraft,
+  updateCompletedPurchaseCosts
 } from '../services/compras'
 import { formatCurrency, calculatePurchaseTotals } from '../utils/calculations'
 import { handleError, showSuccess, showWarning } from '../utils/errorHandler'
@@ -606,6 +644,8 @@ const purchaseDate = ref(new Date())
 const notes = ref('')
 const paidFromCash = ref(false)
 const isSaving = ref(false)
+const editingCosts = ref(false)
+const originalItemsSnapshot = ref([])
 
 const readOnly = computed(() => currentPurchase.value?.status !== 'draft')
 const totals = computed(() => calculatePurchaseTotals(items.value))
@@ -645,6 +685,8 @@ const statusPillClass = (s) => ({
 }[s] || 'bg-[#E8EAF8] text-[#23235B]')
 
 const createPurchase = () => {
+  editingCosts.value = false
+  originalItemsSnapshot.value = []
   currentPurchase.value = { status: 'draft', number: null }
   items.value = []
   supplier.value = { name: '', phone: '', email: '' }
@@ -658,6 +700,8 @@ const createPurchase = () => {
 
 const openPurchase = async (p) => {
   try {
+    editingCosts.value = false
+    originalItemsSnapshot.value = []
     currentPurchase.value = p
     supplierId.value = p.supplier_id
     supplier.value = { 
@@ -671,9 +715,25 @@ const openPurchase = async (p) => {
     paidFromCash.value = Boolean(p.paid_from_cash)
     drawerVisible.value = true
     
-    // Cargar items
+    // Cargar items y costos actuales del catálogo como referencia visual
     const its = await getPurchaseItems(p.id)
-    items.value = its
+    const prodIds = [...new Set(its.map(i => i.product_id).filter(Boolean))]
+    const prodMap = new Map()
+    if (prodIds.length > 0) {
+      const { data: prods } = await companyStore.getClient()
+        .from('productos')
+        .select('id, costo, precio')
+        .in('id', prodIds)
+      for (const prod of prods || []) prodMap.set(prod.id, prod)
+    }
+    items.value = its.map(it => {
+      const prod = prodMap.get(it.product_id)
+      return {
+        ...it,
+        catalog_cost: Number(prod?.costo ?? it.unit_cost ?? 0) || 0,
+        sale_price: Number(prod?.precio ?? 0) || 0
+      }
+    })
   } catch (err) {
     handleError(err, 'No se pudo abrir la compra')
   }
@@ -793,6 +853,46 @@ const confirmFinalize = () => {
       }
     }
   })
+}
+
+const startEditCosts = () => {
+  if (currentPurchase.value?.status !== 'completed') return
+  originalItemsSnapshot.value = items.value.map(i => ({ ...i }))
+  editingCosts.value = true
+}
+
+const cancelEditCosts = () => {
+  if (originalItemsSnapshot.value.length > 0) {
+    items.value = originalItemsSnapshot.value.map(i => ({ ...i }))
+  }
+  editingCosts.value = false
+}
+
+const saveCompletedCosts = async () => {
+  if (isSaving.value || !currentPurchase.value?.id) return
+  try {
+    isSaving.value = true
+    const result = await updateCompletedPurchaseCosts(currentPurchase.value.id, items.value)
+    if (result?.order) {
+      currentPurchase.value = result.order
+    }
+    items.value = items.value.map(i => ({
+      ...i,
+      catalog_cost: Number(i.unit_cost) > 0 ? Number(i.unit_cost) : i.catalog_cost
+    }))
+    editingCosts.value = false
+    originalItemsSnapshot.value = []
+    showSuccess('Costos actualizados solo para los productos de esta compra')
+    queryClient.invalidateQueries({ queryKey: ['purchases'] })
+    queryClient.invalidateQueries({ queryKey: ['productos'] })
+    queryClient.invalidateQueries({ queryKey: ['inventario'] })
+    queryClient.invalidateQueries({ queryKey: ['reportes-completos'] })
+    queryClient.invalidateQueries({ queryKey: ['cierre-caja'] })
+  } catch (err) {
+    handleError(err, 'No se pudieron actualizar los costos')
+  } finally {
+    isSaving.value = false
+  }
 }
 
 const revertToDraft = () => {
