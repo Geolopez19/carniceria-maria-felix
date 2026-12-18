@@ -141,7 +141,7 @@
               {{ reportState.isError.value ? '—' : formatCurrency(resumen.ganancia) }}
             </span>
             <span class="text-[13px] text-[#54587A]">
-              Costo vendido: {{ formatCurrency(resumen.costoVendido || 0) }} · Margen {{ profitMarginPct }}%
+              Costo ítems vendidos: {{ formatCurrency(resumen.costoVendido || 0) }} · Margen {{ profitMarginPct }}%
             </span>
           </template>
         </div>
@@ -197,6 +197,12 @@
                   class="h-full rounded-full bg-[#23235B] transition-all duration-300"
                   :style="{ width: topProductPct(item.ingresos) + '%' }"
                 ></div>
+              </div>
+              <div v-if="item.costo !== undefined && item.ganancia !== undefined" class="flex items-center justify-between text-[12px] text-[#54587A]">
+                <span>Costo: {{ formatCurrency(item.costo) }}</span>
+                <span class="font-bold" :class="Number(item.ganancia) >= 0 ? 'text-[#17714A]' : 'text-[#9B2C1F]'">
+                  Ganancia: {{ formatCurrency(item.ganancia) }}
+                </span>
               </div>
             </div>
           </div>

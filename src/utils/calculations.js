@@ -202,3 +202,58 @@ export function buildDailyReportRows(ventasPorDia = [], comprasPorDia = []) {
     }))
 }
 
+/**
+ * Calcula el costo total de lo vendido y el top de productos con su costo y ganancia
+ * a partir del precio de compra (costo_unitario) y venta por cada ítem vendido.
+ */
+export function summarizeSoldItemsProfit(items = [], limit = 10) {
+  let costoVendido = 0
+  const productos = {}
+
+  for (const item of items || []) {
+    const qty = Number(item?.qty || 0)
+    const unitCost = Number(item?.costo_unitario || 0)
+    const itemCost = qty * unitCost
+    costoVendido += itemCost
+
+    const isServicio = String(item?.tipo_venta || '').trim().toUpperCase() === 'SERVICIO'
+    if (isServicio) continue
+
+    const key = item?.product_id || String(item?.product_name || '').trim().toLowerCase()
+    if (!productos[key]) {
+      productos[key] = {
+        product_id: item?.product_id,
+        product_name: item?.product_name,
+        cantidad: 0,
+        ingresos: 0,
+        costo: 0
+      }
+    }
+    productos[key].cantidad += qty
+    productos[key].ingresos += Number(item?.line_total || 0)
+    productos[key].costo += itemCost
+  }
+
+  const productosMasVendidos = Object.values(productos)
+    .map((p) => {
+      const cantidad = round2(p.cantidad)
+      const ingresos = round2(p.ingresos)
+      const costo = round2(p.costo)
+      return {
+        product_id: p.product_id,
+        product_name: p.product_name,
+        cantidad,
+        ingresos,
+        costo,
+        ganancia: round2(ingresos - costo)
+      }
+    })
+    .sort((a, b) => (b.ingresos - a.ingresos) || (b.cantidad - a.cantidad))
+    .slice(0, limit)
+
+  return {
+    costoVendido: round2(costoVendido),
+    productosMasVendidos
+  }
+}
+

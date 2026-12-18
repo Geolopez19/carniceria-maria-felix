@@ -1,7 +1,7 @@
 import { supabase } from '../lib/supabaseClient'
 import { useCompanyStore } from '../stores/companyStore'
 import { getLocalDateString } from '../utils/dateUtils'
-import { round2 } from '../utils/calculations'
+import { round2, summarizeSoldItemsProfit } from '../utils/calculations'
 
 const getClient = () => {
   const store = useCompanyStore()
@@ -49,24 +49,42 @@ const isDeliveredApartadoSale = (venta) => {
   return /\(Apartado [^)]+\)\s*$/i.test(String(venta.customer_name || ''))
 }
 
-async function fetchPaidSalesOrders(client, fechaInicio, fechaFin, isMotoTech, baseCols) {
+async function fetchAllPaged(buildQuery, pageSize = 1000) {
+  const all = []
+  let from = 0
+  while (true) {
+    const { data, error } = await buildQuery().range(from, from + pageSize - 1)
+    if (error) return { data: null, error }
+    const rows = data || []
+    all.push(...rows)
+    if (rows.length < pageSize) break
+    from += pageSize
+  }
+  return { data: all, error: null }
+}
+
+async function fetchPaidSalesOrders(client, fechaInicio, fechaFin, isMotoTech, baseCols, signal = null) {
   const selectWithApt = isMotoTech ? `${baseCols}, notes, apartado_id` : baseCols
-  let { data, error } = await client
-    .from('sales_orders')
-    .select(selectWithApt)
-    .eq('status', 'paid')
-    .or(buildPaidDateFilter(fechaInicio, fechaFin))
-    .order('created_at', { ascending: false })
+  const runPaged = (cols) =>
+    fetchAllPaged(() => {
+      let q = client
+        .from('sales_orders')
+        .select(cols)
+        .eq('status', 'paid')
+        .or(buildPaidDateFilter(fechaInicio, fechaFin))
+        .order('created_at', { ascending: false })
+      if (signal && typeof q.abortSignal === 'function') {
+        q = q.abortSignal(signal)
+      }
+      return q
+    })
+
+  let { data, error } = await runPaged(selectWithApt)
 
   if (error && isMotoTech && (error.code === 'PGRST204' || error.code === '42703')) {
     const msg = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`
     if (/apartado_id/i.test(msg)) {
-      ;({ data, error } = await client
-        .from('sales_orders')
-        .select(`${baseCols}, notes`)
-        .eq('status', 'paid')
-        .or(buildPaidDateFilter(fechaInicio, fechaFin))
-        .order('created_at', { ascending: false }))
+      ;({ data, error } = await runPaged(`${baseCols}, notes`))
     }
   }
 
@@ -149,8 +167,7 @@ export async function getComprasPorFecha(fechaInicio, fechaFin) {
   return data || []
 }
 
-export async function getItemsVentasPorFecha(fechaInicio, fechaFin) {
-  const store = useCompanyStore()
+export async function getItemsVentasPorFecha(fechaInicio, fechaFin, signal = null) {
   const client = getClient()
 
   const { data: orders, error: ordersError } = await fetchPaidSalesOrders(
@@ -158,36 +175,53 @@ export async function getItemsVentasPorFecha(fechaInicio, fechaFin) {
     fechaInicio,
     fechaFin,
     false,
-    'id'
+    'id',
+    signal
   )
   if (ordersError) throw ordersError
 
   const orderIds = (orders || []).map(o => o.id)
   if (orderIds.length === 0) return []
 
-  // Resiliencia si costo_unitario aún no existe en sales_order_items
-  let { data: items, error } = await client
-    .from('sales_order_items')
-    .select('product_id, product_name, qty, unit_price, line_total, costo_unitario')
-    .in('order_id', orderIds)
+  const CHUNK_SIZE = 150
+  const allItems = []
+  let hasCostoColumn = true
 
-  if (error && (error.code === 'PGRST204' || error.code === '42703')) {
-    ;({ data: items, error } = await client
-      .from('sales_order_items')
-      .select('product_id, product_name, qty, unit_price, line_total')
-      .in('order_id', orderIds))
+  for (let i = 0; i < orderIds.length; i += CHUNK_SIZE) {
+    const idChunk = orderIds.slice(i, i + CHUNK_SIZE)
+    const cols = hasCostoColumn
+      ? 'product_id, product_name, qty, unit_price, line_total, costo_unitario'
+      : 'product_id, product_name, qty, unit_price, line_total'
+
+    let { data: items, error } = await fetchAllPaged(() => {
+      let q = client.from('sales_order_items').select(cols).in('order_id', idChunk)
+      if (signal && typeof q.abortSignal === 'function') q = q.abortSignal(signal)
+      return q
+    })
+
+    if (error && hasCostoColumn && (error.code === 'PGRST204' || error.code === '42703')) {
+      hasCostoColumn = false
+      ;({ data: items, error } = await fetchAllPaged(() => {
+        let q = client
+          .from('sales_order_items')
+          .select('product_id, product_name, qty, unit_price, line_total')
+          .in('order_id', idChunk)
+        if (signal && typeof q.abortSignal === 'function') q = q.abortSignal(signal)
+        return q
+      }))
+    }
+    if (error) throw error
+    allItems.push(...(items || []))
   }
-  if (error) throw error
 
-  const allItems = items || []
   const productIds = [...new Set(allItems.map(i => i.product_id).filter(Boolean))]
   const prodMap = new Map()
 
-  if (productIds.length > 0) {
-    const { data: prods } = await client
-      .from('productos')
-      .select('id, costo, tipo_venta')
-      .in('id', productIds)
+  for (let i = 0; i < productIds.length; i += CHUNK_SIZE) {
+    const pChunk = productIds.slice(i, i + CHUNK_SIZE)
+    let q = client.from('productos').select('id, costo, tipo_venta').in('id', pChunk)
+    if (signal && typeof q.abortSignal === 'function') q = q.abortSignal(signal)
+    const { data: prods } = await q
     for (const p of prods || []) {
       prodMap.set(p.id, p)
     }
@@ -305,11 +339,24 @@ export async function getResumenFinanciero(fechaInicio, fechaFin) {
 
     if (!rpcError && rpcData?.resumen) {
       const resumenData = rpcData.resumen
+      const ingresos = Number(resumenData.ingresos || 0)
+      const gastos = Number(resumenData.gastos || 0)
+      const hasCostoVendido = resumenData.costoVendido !== undefined || resumenData.costo_vendido !== undefined
+
+      let costoVendido = Number(resumenData.costoVendido ?? resumenData.costo_vendido ?? 0)
+      let ganancia = Number(resumenData.ganancia || 0)
+
+      if (!hasCostoVendido) {
+        const items = await getItemsVentasPorFecha(fechaInicio, fechaFin)
+        ;({ costoVendido } = summarizeSoldItemsProfit(items))
+        ganancia = round2(ingresos - costoVendido)
+      }
+
       return {
-        ingresos: Number(resumenData.ingresos || 0),
-        gastos: Number(resumenData.gastos || 0),
-        costoVendido: Number(resumenData.costoVendido || resumenData.costo_vendido || 0),
-        ganancia: Number(resumenData.ganancia || 0),
+        ingresos,
+        gastos,
+        costoVendido,
+        ganancia,
         totalVentas: Number(resumenData.totalVentas || resumenData.total_ventas || 0),
         totalCompras: Number(resumenData.totalCompras || resumenData.total_compras || 0)
       }
@@ -326,7 +373,7 @@ export async function getResumenFinanciero(fechaInicio, fechaFin) {
 
   const ingresos = round2(ventas.reduce((sum, v) => sum + Number(v.total || 0), 0))
   const gastos = round2(compras.reduce((sum, c) => sum + Number(c.total || 0), 0))
-  const costoVendido = round2(items.reduce((sum, it) => sum + (Number(it.qty || 0) * Number(it.costo_unitario || 0)), 0))
+  const { costoVendido } = summarizeSoldItemsProfit(items)
   const ganancia = round2(ingresos - costoVendido)
 
   return {
@@ -352,19 +399,35 @@ export async function getReportesCompletos(fechaInicio, fechaFin, signal = null)
 
     if (!error && data) {
       const resumenData = data.resumen || {}
+      const ingresos = Number(resumenData.ingresos || 0)
+      const gastos = Number(resumenData.gastos || 0)
+      const hasCostoVendido = resumenData.costoVendido !== undefined || resumenData.costo_vendido !== undefined
+
+      let costoVendido = Number(resumenData.costoVendido ?? resumenData.costo_vendido ?? 0)
+      let ganancia = Number(resumenData.ganancia || 0)
+      let productosMasVendidos = (data.productos_mas_vendidos || data.productosMasVendidos || [])
+        .filter(isNotServicioProducto)
+
+      if (!hasCostoVendido) {
+        const items = await getItemsVentasPorFecha(fechaInicio, fechaFin, signal)
+        const itemSummary = summarizeSoldItemsProfit(items)
+        costoVendido = itemSummary.costoVendido
+        ganancia = round2(ingresos - costoVendido)
+        productosMasVendidos = itemSummary.productosMasVendidos
+      }
+
       return {
         resumen: {
-          ingresos: Number(resumenData.ingresos || 0),
-          gastos: Number(resumenData.gastos || 0),
-          costoVendido: Number(resumenData.costoVendido || resumenData.costo_vendido || 0),
-          ganancia: Number(resumenData.ganancia || 0),
+          ingresos,
+          gastos,
+          costoVendido,
+          ganancia,
           totalVentas: Number(resumenData.totalVentas || 0),
           totalCompras: Number(resumenData.totalCompras || 0)
         },
         ventasPorDia: data.ventas_por_dia || data.ventasPorDia || [],
         comprasPorDia: data.compras_por_dia || data.comprasPorDia || [],
-        productosMasVendidos: (data.productos_mas_vendidos || data.productosMasVendidos || [])
-          .filter(isNotServicioProducto)
+        productosMasVendidos
       }
     }
   } catch (err) {
@@ -377,12 +440,12 @@ export async function getReportesCompletos(fechaInicio, fechaFin, signal = null)
     const [ventas, compras, items] = await Promise.all([
       getVentasPorFecha(fechaInicio, fechaFin),
       getComprasPorFecha(fechaInicio, fechaFin),
-      getItemsVentasPorFecha(fechaInicio, fechaFin)
+      getItemsVentasPorFecha(fechaInicio, fechaFin, signal)
     ])
 
     const ingresos = round2(ventas.reduce((sum, v) => sum + Number(v.total || 0), 0))
     const gastos = round2(compras.reduce((sum, c) => sum + Number(c.total || 0), 0))
-    const costoVendido = round2(items.reduce((sum, it) => sum + (Number(it.qty || 0) * Number(it.costo_unitario || 0)), 0))
+    const { costoVendido, productosMasVendidos } = summarizeSoldItemsProfit(items)
 
     return {
       resumen: {
@@ -395,7 +458,7 @@ export async function getReportesCompletos(fechaInicio, fechaFin, signal = null)
       },
       ventasPorDia: aggregateVentasPorDia(ventas),
       comprasPorDia: aggregateComprasPorDia(compras),
-      productosMasVendidos: aggregateProductosMasVendidos(items)
+      productosMasVendidos
     }
   } catch (error) {
     console.error('Error generando reportes manuales:', error)
@@ -403,35 +466,9 @@ export async function getReportesCompletos(fechaInicio, fechaFin, signal = null)
   }
 }
 
-function aggregateProductosMasVendidos(items = [], limit = 10) {
-  const productos = {}
-  for (const item of items) {
-    if (!isNotServicioProducto(item)) continue
-    const key = item.product_id || String(item.product_name || '').trim().toLowerCase()
-    if (!productos[key]) {
-      productos[key] = {
-        product_id: item.product_id,
-        product_name: item.product_name,
-        cantidad: 0,
-        ingresos: 0
-      }
-    }
-    productos[key].cantidad += Number(item.qty || 0)
-    productos[key].ingresos += Number(item.line_total || 0)
-  }
-  return Object.values(productos)
-    .map(p => ({
-      ...p,
-      cantidad: round2(p.cantidad),
-      ingresos: round2(p.ingresos)
-    }))
-    .sort((a, b) => (b.ingresos - a.ingresos) || (b.cantidad - a.cantidad))
-    .slice(0, limit)
-}
-
 export async function getProductosMasVendidos(fechaInicio, fechaFin, limit = 10) {
   const items = await getItemsVentasPorFecha(fechaInicio, fechaFin)
-  return aggregateProductosMasVendidos(items, limit)
+  return summarizeSoldItemsProfit(items, limit).productosMasVendidos
 }
 
 export async function getVentasPorDia(fechaInicio, fechaFin) {

@@ -365,7 +365,9 @@ BEGIN
         SELECT i.product_id,
                MAX(i.product_name) AS product_name,
                ROUND(SUM(i.qty)::numeric, 2) AS cantidad,
-               ROUND(SUM(i.line_total)::numeric, 2) AS ingresos
+               ROUND(SUM(i.line_total)::numeric, 2) AS ingresos,
+               ROUND(SUM(i.qty * COALESCE(i.costo_unitario, pr.costo, 0))::numeric, 2) AS costo,
+               ROUND((SUM(i.line_total) - SUM(i.qty * COALESCE(i.costo_unitario, pr.costo, 0)))::numeric, 2) AS ganancia
         FROM public.sales_order_items i
         JOIN public.sales_orders o ON o.id = i.order_id
         LEFT JOIN public.productos pr ON pr.id = i.product_id
@@ -493,7 +495,9 @@ BEGIN
         SELECT i.product_id,
                MAX(i.product_name) AS product_name,
                ROUND(SUM(i.qty)::numeric, 2) AS cantidad,
-               ROUND(SUM(i.line_total)::numeric, 2) AS ingresos
+               ROUND(SUM(i.line_total)::numeric, 2) AS ingresos,
+               ROUND(SUM(i.qty * COALESCE(i.costo_unitario, pr.costo, 0))::numeric, 2) AS costo,
+               ROUND((SUM(i.line_total) - SUM(i.qty * COALESCE(i.costo_unitario, pr.costo, 0)))::numeric, 2) AS ganancia
         FROM mototech.sales_order_items i
         JOIN mototech.sales_orders o ON o.id = i.order_id
         LEFT JOIN mototech.productos pr ON pr.id = i.product_id

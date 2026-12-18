@@ -113,11 +113,27 @@
 
       <!-- Ingreso rápido de paquetes -->
       <div v-if="!readOnly" class="bg-[#F3F5FA] p-4 rounded-[18px] border border-[#E1E4F0] flex flex-col gap-3">
-        <h5 class="m-0 text-[14px] font-extrabold text-[#14153A]">Ingresar paquete por paquete</h5>
+        <div class="flex items-center justify-between gap-2">
+          <h5 class="m-0 text-[14px] font-extrabold text-[#14153A]">Ingresar paquete por paquete</h5>
+          <span class="px-2.5 py-0.5 rounded-full bg-[#E8EAF8] text-[#23235B] text-[11px] font-bold">Escáner o manual</span>
+        </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-          <div class="flex flex-col gap-1">
-            <label for="nuevo_peso_paquete" class="text-[12px] font-bold text-[#54587A]">Peso paquete (lbs)</label>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <div class="sm:col-span-4 flex flex-col gap-1">
+            <label for="nuevo_codigo_barras" class="text-[12px] font-bold text-[#54587A]">Código matadero (opcional)</label>
+            <input
+              id="nuevo_codigo_barras"
+              ref="nuevoBarcodeRef"
+              v-model="nuevoCodigoBarras"
+              type="text"
+              placeholder="Escanear o escribir..."
+              @keydown.enter.prevent="onBarcodeEnter"
+              class="h-[44px] w-full px-3 rounded-[12px] border border-[#E1E4F0] bg-white text-[13px] font-mono text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+            />
+          </div>
+
+          <div class="sm:col-span-3 flex flex-col gap-1">
+            <label for="nuevo_peso_paquete" class="text-[12px] font-bold text-[#54587A]">Peso (lbs) *</label>
             <InputNumber
               id="nuevo_peso_paquete"
               ref="nuevoPesoRef"
@@ -131,27 +147,32 @@
             />
           </div>
 
-          <div class="flex flex-col gap-1">
-            <label for="fecha_venc" class="text-[12px] font-bold text-[#54587A]">Vencimiento (opcional)</label>
+          <div class="sm:col-span-3 flex flex-col gap-1">
+            <label for="fecha_venc" class="text-[12px] font-bold text-[#54587A]">Vencimiento</label>
             <input
               id="fecha_venc"
               type="date"
               v-model="nuevaFechaVencimiento"
-              class="h-[44px] px-3 rounded-[12px] border border-[#E1E4F0] bg-white text-[13px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+              class="h-[44px] w-full px-3 rounded-[12px] border border-[#E1E4F0] bg-white text-[13px] text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
             />
           </div>
 
-          <button
-            type="button"
-            :disabled="!nuevoPaquetePeso || nuevoPaquetePeso <= 0"
-            @click.prevent="agregarPaquete"
-            class="h-[44px] px-4 rounded-full border-0 bg-[#23235B] text-white font-bold text-[13px] cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
-          >
-            <Plus class="w-4 h-4" aria-hidden="true" />
-            <span>Agregar paquete</span>
-          </button>
+          <div class="sm:col-span-2">
+            <button
+              type="button"
+              :disabled="!nuevoPaquetePeso || nuevoPaquetePeso <= 0"
+              @click.prevent="agregarPaquete"
+              class="h-[44px] w-full px-3 rounded-full border-0 bg-[#23235B] text-white font-bold text-[13px] cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              <Plus class="w-4 h-4" aria-hidden="true" />
+              <span>Agregar</span>
+            </button>
+          </div>
         </div>
-        <p class="m-0 text-[11px] text-[#54587A]">Escribe el peso del paquete y presiona Enter para añadirlo rápido.</p>
+        <p v-if="barcodeWarning" class="m-0 text-[12px] font-bold text-[#9B2C1F]">{{ barcodeWarning }}</p>
+        <p v-else class="m-0 text-[11px] text-[#54587A]">
+          Escanea el código del paquete del matadero (Enter pasa al peso) o ingresa solo el peso si no trae código.
+        </p>
       </div>
 
       <!-- Tabla de paquetes agregados -->
@@ -169,12 +190,13 @@
           </button>
         </div>
 
-        <div class="border border-[#E1E4F0] rounded-[16px] overflow-hidden max-h-52 overflow-y-auto">
+        <div class="border border-[#E1E4F0] rounded-[16px] overflow-hidden max-h-60 overflow-y-auto">
           <table class="w-full text-[12px] text-left">
             <thead class="bg-[#F3F5FA] text-[#54587A] font-bold border-b border-[#EAECF5]">
               <tr>
                 <th class="p-2.5 text-center w-10">#</th>
                 <th class="p-2.5">Identificador</th>
+                <th class="p-2.5 min-w-[165px]">Código matadero</th>
                 <th class="p-2.5 text-right">Peso (lbs)</th>
                 <th class="p-2.5 text-right">Subtotal</th>
                 <th v-if="!readOnly" class="p-2.5 text-center w-14"></th>
@@ -184,6 +206,18 @@
               <tr v-for="(p, index) in paquetes" :key="p.id" class="hover:bg-[#F3F5FA]/60">
                 <td class="p-2.5 text-center font-bold text-[#54587A]">{{ index + 1 }}</td>
                 <td class="p-2.5 font-mono font-bold text-[#23235B]">{{ p.sub_codigo }}</td>
+                <td class="p-2">
+                  <input
+                    v-if="!readOnly"
+                    v-model="p.codigo_barras"
+                    type="text"
+                    placeholder="Sin código"
+                    aria-label="Código de barras del paquete"
+                    class="h-[36px] w-full px-2.5 rounded-[10px] border text-[12px] font-mono outline-none bg-white"
+                    :class="isRowBarcodeDuplicate(p.codigo_barras) ? 'border-[#9B2C1F] text-[#9B2C1F] bg-[#FDE9E3]/40' : 'border-[#E1E4F0] text-[#14153A] focus:border-[#23235B]'"
+                  />
+                  <span v-else class="font-mono text-[#14153A]">{{ p.codigo_barras || '—' }}</span>
+                </td>
                 <td class="p-2.5 text-right font-bold text-[#14153A] font-mono">{{ p.peso.toFixed(2) }} lbs</td>
                 <td class="p-2.5 text-right font-extrabold text-[#17714A] font-mono">C$ {{ (p.peso * (item.unit_cost || 0)).toFixed(2) }}</td>
                 <td v-if="!readOnly" class="p-1.5 text-center">
@@ -198,10 +232,20 @@
                 </td>
               </tr>
               <tr v-if="paquetes.length === 0">
-                <td colspan="5" class="p-6 text-center text-[#54587A]">No se han ingresado paquetes individualmente.</td>
+                <td colspan="6" class="p-6 text-center text-[#54587A]">No se han ingresado paquetes individualmente.</td>
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <div
+          v-if="!readOnly && duplicateBarcodes.size > 0"
+          class="bg-[#FDE9E3] text-[#9B2C1F] border border-[#F3C1B3] rounded-[16px] px-4 py-3 text-[12.5px] font-bold flex items-start gap-2.5"
+        >
+          <AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            Hay códigos de matadero repetidos en esta caja ({{ [...duplicateBarcodes].join(', ') }}). Corrige los duplicados para guardar.
+          </span>
         </div>
 
         <div
@@ -258,7 +302,7 @@
           v-if="!readOnly"
           type="button"
           @click="confirmarYGuardar"
-          :disabled="paquetes.length === 0 || !pesoCaja || pesoCaja <= 0"
+          :disabled="paquetes.length === 0 || !pesoCaja || pesoCaja <= 0 || duplicateBarcodes.size > 0"
           class="h-[46px] px-6 rounded-full border-0 bg-[#23235B] text-white font-bold text-[14px] cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
         >
           <Check class="w-4 h-4" aria-hidden="true" />
@@ -301,8 +345,28 @@ const loteCantidad = ref(null)
 const lotePesoUnitario = ref(null)
 
 const nuevoPaquetePeso = ref(null)
+const nuevoCodigoBarras = ref('')
 const nuevaFechaVencimiento = ref('')
 const nuevoPesoRef = ref(null)
+const nuevoBarcodeRef = ref(null)
+const barcodeWarning = ref('')
+
+const duplicateBarcodes = computed(() => {
+  const seen = new Set()
+  const dups = new Set()
+  for (const p of paquetes.value) {
+    const code = String(p?.codigo_barras || '').trim()
+    if (!code) continue
+    if (seen.has(code)) dups.add(code)
+    seen.add(code)
+  }
+  return dups
+})
+
+const isRowBarcodeDuplicate = (raw) => {
+  const code = String(raw || '').trim()
+  return Boolean(code) && duplicateBarcodes.value.has(code)
+}
 
 const totalPesoPaquetes = computed(() => {
   return paquetes.value.reduce((acc, p) => acc + (Number(p.peso) || 0), 0)
@@ -324,10 +388,12 @@ const cargarDatos = () => {
   pesoCaja.value = props.item.peso_caja ? Number(props.item.peso_caja) : (props.item.qty || null)
   pesoCajaEditado.value = Boolean(props.item.peso_caja)
   codigoLote.value = props.item.codigo_lote || ''
-  paquetes.value = props.item.paquetes_list ? [...props.item.paquetes_list] : []
+  paquetes.value = (props.item.paquetes_list || []).map(p => ({ ...p, codigo_barras: p.codigo_barras || '' }))
   loteCantidad.value = null
   lotePesoUnitario.value = null
   nuevoPaquetePeso.value = null
+  nuevoCodigoBarras.value = ''
+  barcodeWarning.value = ''
 
   if (!codigoLote.value) {
     generarLoteAuto()
@@ -355,6 +421,26 @@ const focusInput = () => {
   }
 }
 
+const focusBarcodeInput = () => {
+  if (nuevoBarcodeRef.value) {
+    nuevoBarcodeRef.value.focus()
+  }
+}
+
+const onBarcodeEnter = () => {
+  barcodeWarning.value = ''
+  const code = String(nuevoCodigoBarras.value || '').trim()
+  if (code && paquetes.value.some(p => String(p.codigo_barras || '').trim() === code)) {
+    barcodeWarning.value = `El código ${code} ya está agregado en esta caja.`
+    return
+  }
+  if (Number(nuevoPaquetePeso.value) > 0) {
+    agregarPaquete()
+  } else {
+    focusInput()
+  }
+}
+
 const buildFechaVencimientoIso = () => {
   return nuevaFechaVencimiento.value ? new Date(nuevaFechaVencimiento.value).toISOString() : null
 }
@@ -378,6 +464,7 @@ const generarLoteRapido = () => {
     paquetes.value.push({
       id: crypto.randomUUID(),
       sub_codigo: `PAQ-${String(num).padStart(3, '0')}`,
+      codigo_barras: '',
       peso,
       fecha_vencimiento: fechaVenc
     })
@@ -389,8 +476,16 @@ const generarLoteRapido = () => {
 }
 
 const agregarPaquete = () => {
+  barcodeWarning.value = ''
   const w = Number(nuevoPaquetePeso.value)
   if (!w || w <= 0) return
+
+  const cleanBarcode = String(nuevoCodigoBarras.value || '').trim()
+  if (cleanBarcode && paquetes.value.some(p => String(p.codigo_barras || '').trim() === cleanBarcode)) {
+    barcodeWarning.value = `El código ${cleanBarcode} ya está agregado en esta caja.`
+    focusBarcodeInput()
+    return
+  }
 
   const num = paquetes.value.length + 1
   const subCode = `PAQ-${String(num).padStart(3, '0')}`
@@ -398,14 +493,17 @@ const agregarPaquete = () => {
   paquetes.value.push({
     id: crypto.randomUUID(),
     sub_codigo: subCode,
+    codigo_barras: cleanBarcode,
     peso: w,
     fecha_vencimiento: buildFechaVencimientoIso()
   })
 
   syncPesoCajaIfUnedited()
   nuevoPaquetePeso.value = null
+  nuevoCodigoBarras.value = ''
   nextTick(() => {
-    focusInput()
+    if (cleanBarcode) focusBarcodeInput()
+    else focusInput()
   })
 }
 
@@ -423,14 +521,18 @@ const limpiarPaquetes = () => {
 }
 
 const confirmarYGuardar = () => {
-  if (paquetes.value.length === 0 || !pesoCaja.value || pesoCaja.value <= 0) return
+  if (paquetes.value.length === 0 || !pesoCaja.value || pesoCaja.value <= 0 || duplicateBarcodes.value.size > 0) return
 
   const qtyFinal = Number(totalPesoPaquetes.value.toFixed(3))
+  const normalizedList = paquetes.value.map(p => ({
+    ...p,
+    codigo_barras: String(p.codigo_barras || '').trim() || null
+  }))
 
   emit('save', {
     peso_caja: Number(pesoCaja.value || 0),
     codigo_lote: codigoLote.value,
-    paquetes_list: [...paquetes.value],
+    paquetes_list: normalizedList,
     qty: qtyFinal
   })
 

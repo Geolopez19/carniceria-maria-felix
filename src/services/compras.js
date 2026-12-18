@@ -514,6 +514,32 @@ export async function finalizePurchase(purchaseId, memoryItems = null, customDat
     const bulkItems = validItems.filter(item => !isPackageItem(item))
     const productIds = [...new Set(validItems.map(i => i.product_id))]
 
+    // Validar códigos de barras del matadero antes de crear lotes o modificar stock
+    if (packageItems.length > 0) {
+      const seenBarcodes = new Set()
+      for (const item of packageItems) {
+        for (const p of item.paquetes_list || []) {
+          const code = p?.codigo_barras ? String(p.codigo_barras).trim() : ''
+          if (!code) continue
+          if (seenBarcodes.has(code)) {
+            throw new Error(`El código de paquete «${code}» está repetido dentro de esta compra.`)
+          }
+          seenBarcodes.add(code)
+        }
+      }
+      if (seenBarcodes.size > 0) {
+        const { data: existingPkgs, error: pkgCheckErr } = await supabase
+          .from('paquetes')
+          .select('codigo_barras')
+          .in('codigo_barras', [...seenBarcodes])
+        if (pkgCheckErr) throw pkgCheckErr
+        if (existingPkgs && existingPkgs.length > 0) {
+          const dupList = existingPkgs.map(p => p.codigo_barras).slice(0, 3).join(', ')
+          throw new Error(`Ya existe un paquete registrado con el código: ${dupList}.`)
+        }
+      }
+    }
+
     // Precargar productos involucrados en 1 sola consulta
     const prodMap = new Map()
     if (productIds.length > 0) {
@@ -585,7 +611,8 @@ export async function finalizePurchase(purchaseId, memoryItems = null, customDat
             precioPorUnidad: precioVenta,
             fechaEmpaque: p.fecha_empaque || new Date().toISOString(),
             fechaVencimiento: p.fecha_vencimiento || null,
-            descontarGranel: false
+            descontarGranel: false,
+            codigoBarras: p.codigo_barras ? String(p.codigo_barras).trim() : null
           })
         )
       )

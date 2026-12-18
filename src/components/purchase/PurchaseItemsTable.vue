@@ -50,6 +50,12 @@
                   <span class="bg-[#E3F6EC] text-[#17714A] font-bold px-2.5 py-0.5 rounded-full font-mono">
                     {{ data.paquetes_list.length }} paquetes
                   </span>
+                  <span
+                    v-if="data.paquetes_list.some(p => p.codigo_barras)"
+                    class="bg-[#E8EAF8] text-[#23235B] font-bold px-2.5 py-0.5 rounded-full font-mono"
+                  >
+                    {{ data.paquetes_list.filter(p => p.codigo_barras).length }} con código
+                  </span>
                 </template>
                 <button
                   type="button"
