@@ -158,3 +158,47 @@ export function buildCustomerOrderPricing(order = {}, items = []) {
   }
 }
 
+/**
+ * Combina ventasPorDia y comprasPorDia en una sola serie diaria ordenada
+ * cronológicamente (ascendente), redondeando totales y calculando ticket promedio.
+ */
+export function buildDailyReportRows(ventasPorDia = [], comprasPorDia = []) {
+  const byDate = new Map()
+  const ensureRow = (fecha) => {
+    const key = String(fecha || '').trim()
+    if (!key) return null
+    if (!byDate.has(key)) {
+      byDate.set(key, {
+        fecha: key,
+        ventasCount: 0,
+        facturado: 0,
+        comprasCount: 0,
+        comprasTotal: 0,
+        ticketPromedio: 0
+      })
+    }
+    return byDate.get(key)
+  }
+
+  for (const v of ventasPorDia || []) {
+    const row = ensureRow(v?.fecha)
+    if (!row) continue
+    row.ventasCount += Number(v?.cantidad || 0)
+    row.facturado = round2(row.facturado + Number(v?.total || 0))
+  }
+
+  for (const c of comprasPorDia || []) {
+    const row = ensureRow(c?.fecha)
+    if (!row) continue
+    row.comprasCount += Number(c?.cantidad || 0)
+    row.comprasTotal = round2(row.comprasTotal + Number(c?.total || 0))
+  }
+
+  return Array.from(byDate.values())
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))
+    .map((row) => ({
+      ...row,
+      ticketPromedio: row.ventasCount > 0 ? round2(row.facturado / row.ventasCount) : 0
+    }))
+}
+

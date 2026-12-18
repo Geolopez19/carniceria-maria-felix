@@ -511,6 +511,7 @@ import { useCompanyStore } from '../stores/companyStore'
 import { getProductos } from '../services/productos'
 import { getLotesByProducto, crearLote, crearPaquete, updatePaqueteCodigo } from '../services/paquetes'
 import { showSuccess, showWarning, handleError } from '../utils/errorHandler'
+import { loadWithChunkRetry } from '../utils/chunkReload'
 import QueryBanner from '../components/common/QueryBanner.vue'
 
 import Select from 'primevue/select'
@@ -598,7 +599,7 @@ const actualizarQrPreview = async () => {
   try {
     const text = effectiveQrText.value
     if (text) {
-      const { default: QRCode } = await import('qrcode')
+      const { default: QRCode } = await loadWithChunkRetry(() => import('qrcode'))
       qrPreviewUrl.value = await QRCode.toDataURL(text, { width: 120, margin: 1 })
     } else {
       qrPreviewUrl.value = ''
@@ -829,7 +830,7 @@ const imprimirEtiquetaLayout = async (paquete) => {
   const qrContent = paquete.codigo_qr || paquete.codigo_barras || paquete.sub_codigo
   let qrDataUrl = ''
   try {
-    const { default: QRCode } = await import('qrcode')
+    const { default: QRCode } = await loadWithChunkRetry(() => import('qrcode'))
     qrDataUrl = await QRCode.toDataURL(qrContent, { width: 140, margin: 1 })
   } catch (e) {
     console.error('Error generando QR para impresion:', e)
@@ -973,7 +974,7 @@ const formatFechaString = (fecha) => {
 const actualizarBarcodePreview = () => {
   nextTick(async () => {
     try {
-      const { default: JsBarcode } = await import('jsbarcode')
+      const { default: JsBarcode } = await loadWithChunkRetry(() => import('jsbarcode'))
       JsBarcode("#barcode-canvas-empaque", "200000000000", {
         format: "CODE128",
         lineColor: "#000",

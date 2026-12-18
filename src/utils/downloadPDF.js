@@ -1,6 +1,7 @@
 import { useToastStore } from '../stores/toastStore'
 import { getInvoicePDF } from './pdfGenerator'
 import { getLocalDateString, parseDate } from './dateUtils'
+import { loadWithChunkRetry } from './chunkReload'
 
 const MANAGUA_TZ = 'America/Managua'
 
@@ -91,7 +92,7 @@ export async function downloadCierreCajaPDF({
 } = {}) {
   const toastStore = useToastStore()
   try {
-    const { jsPDF } = await import('jspdf')
+    const { jsPDF } = await loadWithChunkRetry(() => import('jspdf'))
 
     // Paleta Noche y Menta
     const BRAND = [35, 35, 91]            // #23235B

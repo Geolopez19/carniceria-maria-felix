@@ -357,6 +357,7 @@ import { AlertTriangle, Info, Package, QrCode, RefreshCw, X } from 'lucide-vue-n
 import { addProducto, updateProducto, findDuplicateProducto, normalizeComparableText } from '../../services/productos'
 import { actualizarPreciosPaquetesProducto } from '../../services/paquetes'
 import { handleError, showSuccess } from '../../utils/errorHandler'
+import { loadWithChunkRetry } from '../../utils/chunkReload'
 
 import Dialog from 'primevue/dialog'
 import InputNumber from 'primevue/inputnumber'
@@ -551,7 +552,7 @@ watch(() => props.initialData, (val) => {
 watch(() => form.value.codigo, async (newCode) => {
   if (newCode && newCode.trim().length > 0) {
     try {
-      const { default: QRCode } = await import('qrcode')
+      const { default: QRCode } = await loadWithChunkRetry(() => import('qrcode'))
       qrDataUrl.value = await QRCode.toDataURL(newCode.trim(), { width: 120, margin: 1 })
     } catch (e) {
       qrDataUrl.value = ''

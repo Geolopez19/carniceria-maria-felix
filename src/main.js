@@ -8,9 +8,12 @@ import ToastService from 'primevue/toastservice'
 import Tooltip from 'primevue/tooltip'
 import router from './router'
 import App from './App.vue'
+import { registerPreloadErrorHandler } from './utils/chunkReload'
 
 import './index.css'
 import 'primeicons/primeicons.css'
+
+registerPreloadErrorHandler()
 
 
 

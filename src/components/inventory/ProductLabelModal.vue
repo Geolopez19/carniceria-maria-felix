@@ -148,6 +148,7 @@ import { Printer } from 'lucide-vue-next'
 import { formatCurrency } from '../../utils/calculations'
 import { handleError } from '../../utils/errorHandler'
 import { LABEL_PRESETS, computeLabelLayout, renderBarcodeIntoSvg, printProductLabel } from '../../utils/labelPrinter'
+import { loadWithChunkRetry } from '../../utils/chunkReload'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -225,7 +226,7 @@ const renderPreviewCodes = async () => {
 
   try {
     if (barcodeSvgRef.value) {
-      const { default: JsBarcode } = await import('jsbarcode')
+      const { default: JsBarcode } = await loadWithChunkRetry(() => import('jsbarcode'))
       renderBarcodeIntoSvg(JsBarcode, barcodeSvgRef.value, code, layout.value)
     }
   } catch (e) {
@@ -233,7 +234,7 @@ const renderPreviewCodes = async () => {
   }
 
   try {
-    const { default: QRCode } = await import('qrcode')
+    const { default: QRCode } = await loadWithChunkRetry(() => import('qrcode'))
     qrUrl.value = await QRCode.toDataURL(String(code), { width: 160, margin: 1 })
   } catch (e) {
     qrUrl.value = ''

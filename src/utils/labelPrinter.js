@@ -1,3 +1,5 @@
+import { loadWithChunkRetry } from './chunkReload'
+
 export const LABEL_PRESETS = [
   { id: 'auto', label: 'Auto (ajustar al papel de la impresora)', widthMm: null, heightMm: null },
   { id: '30x20', label: '30 × 20 mm (Mini)', widthMm: 30, heightMm: 20 },
@@ -229,7 +231,7 @@ export async function printProductLabel({
   if (!producto) return
   const code = producto.codigo || producto.nombre || '00000'
   const layout = computeLabelLayout(presetId === 'auto' ? null : widthMm, presetId === 'auto' ? null : heightMm)
-  const { default: JsBarcode } = await import('jsbarcode')
+  const { default: JsBarcode } = await loadWithChunkRetry(() => import('jsbarcode'))
   const barcodeSvg = generateBarcodeSvgMarkup(JsBarcode, code, layout)
 
   const printWindow = window.open('', '_blank')

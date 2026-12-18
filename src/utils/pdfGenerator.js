@@ -1,4 +1,5 @@
 import { buildCustomerOrderPricing } from './calculations'
+import { loadWithChunkRetry } from './chunkReload'
 
 /**
  * Carga una imagen de forma segura y la convierte a DataURL PNG para jsPDF.
@@ -114,7 +115,7 @@ function formatDocDate(dateValue) {
  * Returns the jsPDF object (does not save it).
  */
 export async function getInvoicePDF({ order = {}, items = [], business = {} } = {}) {
-  const { jsPDF } = await import('jspdf')
+  const { jsPDF } = await loadWithChunkRetry(() => import('jspdf'))
 
   const safeStr = (val, fallback = '') => (val === null || val === undefined ? fallback : String(val))
   const safeNum = (val, fallback = 0) => {

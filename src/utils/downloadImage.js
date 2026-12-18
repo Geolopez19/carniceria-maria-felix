@@ -1,7 +1,8 @@
 import { showSuccess, handleError } from './errorHandler'
 import { formatDateTime, formatDateOnly } from './dateUtils'
 import { extractPlazos } from '../services/apartados'
-import { buildCustomerOrderPricing } from './calculations'
+import { buildCustomerOrderPricing, buildDailyReportRows, formatCurrency, round2 } from './calculations'
+import { loadWithChunkRetry } from './chunkReload'
 
 const UNSUPPORTED_COLOR_REGEX = /(?:oklch|oklab|lab|lch|color-mix)\([^)]*(?:\([^)]*\)[^)]*)*\)/g
 
@@ -1445,7 +1446,7 @@ export async function downloadElementAsImage(element, fileName = 'comprobante.pn
     }
     await waitForImages(element)
 
-    const { default: html2canvas } = await import('html2canvas')
+    const { default: html2canvas } = await loadWithChunkRetry(() => import('html2canvas'))
     const width = element.offsetWidth || element.scrollWidth || 480
     const height = element.offsetHeight || element.scrollHeight || 760
 
@@ -1484,6 +1485,564 @@ export async function downloadElementAsImage(element, fileName = 'comprobante.pn
   } catch (err) {
     console.error('Error al capturar imagen:', err)
     handleError(err, 'No se pudo descargar la imagen del comprobante')
+    throw err
+  }
+}
+
+function fitFontSize(ctx, text, maxWidth, maxSize, minSize, weight = '800', fontFam = "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif") {
+  let size = maxSize
+  while (size > minSize) {
+    ctx.font = `${weight} ${size}px ${fontFam}`
+    if (ctx.measureText(text).width <= maxWidth) return size
+    size -= 1
+  }
+  return minSize
+}
+
+function truncateText(ctx, text, maxWidth) {
+  const str = String(text || '').trim()
+  if (!str) return ''
+  if (ctx.measureText(str).width <= maxWidth) return str
+  let out = str
+  while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) {
+    out = out.slice(0, -1)
+  }
+  return `${out.trim()}…`
+}
+
+function formatCompactAxisCurrency(val) {
+  const n = Number(val || 0)
+  if (n >= 1000000) return `C$${(n / 1000000).toFixed(1)}M`
+  if (n >= 1000) return `C$${Math.round(n / 1000)}k`
+  return `C$${Math.round(n)}`
+}
+
+function formatReportDay(fechaStr) {
+  if (!fechaStr) return '---'
+  return formatDateOnly(fechaStr, { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+function formatShortDayAxis(fechaStr) {
+  const parts = String(fechaStr || '').split('-')
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}` : String(fechaStr || '')
+}
+
+/**
+ * Genera y descarga una imagen PNG estilo Dashboard ejecutivo GL Solutions · Noche y Menta
+ * con KPIs, gráfico diario, top más vendidos, desglose de facturación diaria y alertas de stock.
+ */
+export async function downloadReportDashboardPNG({
+  business = {},
+  isMotoTech = false,
+  periodoLabel = 'Mes actual',
+  rangoLabel = '',
+  resumen = {},
+  ventasPorDia = [],
+  comprasPorDia = [],
+  productosMasVendidos = [],
+  productosStockBajo = [],
+  stockBajoUmbral = 10,
+  fileName = null
+} = {}) {
+  try {
+    if (document.fonts?.ready) {
+      await document.fonts.ready
+    }
+
+    const logoSrc = business?.logo || (isMotoTech ? '/mototech_logo.png' : '/logo.png')
+    const logoImg = await loadImage(logoSrc)
+    const businessName = business?.name || (isMotoTech ? 'JyG MotoTech' : 'Carnicería María Félix')
+    const contactLine = [
+      business?.ruc ? `RUC: ${business.ruc}` : '',
+      business?.phone ? `Tel: ${business.phone}` : ''
+    ].filter(Boolean).join(' · ')
+
+    const dailyAsc = buildDailyReportRows(ventasPorDia, comprasPorDia)
+    const dailyDescAll = [...dailyAsc].reverse()
+    const MAX_TABLE_ROWS = 31
+    const dailyRows = dailyDescAll.slice(0, MAX_TABLE_ROWS)
+    const extraDaysCount = Math.max(0, dailyDescAll.length - dailyRows.length)
+    const topProducts = (productosMasVendidos || []).slice(0, 7)
+    const lowStockList = (productosStockBajo || []).slice(0, 5)
+
+    const ingresos = round2(resumen?.ingresos || 0)
+    const gastos = round2(resumen?.gastos || 0)
+    const costoVendido = round2(resumen?.costoVendido || 0)
+    const ganancia = round2(resumen?.ganancia || 0)
+    const totalVentas = Number(resumen?.totalVentas || 0)
+    const totalCompras = Number(resumen?.totalCompras || 0)
+    const ticketPromedioGeneral = totalVentas > 0 ? round2(ingresos / totalVentas) : 0
+    const margenPct = ingresos > 0 ? Math.round((ganancia / ingresos) * 100) : 0
+
+    const W = 1080
+    const PAD = 32
+    const INNER_W = W - PAD * 2 // 1016
+    const FONT_FAM = "'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif"
+    const mCanvas = document.createElement('canvas')
+    const mCtx = mCanvas.getContext('2d')
+
+    const render = (ctx, isDraw) => {
+      let y = PAD
+
+      // 1. HEADER BANNER (#23235B)
+      const headerH = 108
+      if (isDraw) {
+        roundRectPath(ctx, PAD, y, INNER_W, headerH, 24)
+        ctx.fillStyle = '#23235B'
+        ctx.fill()
+
+        drawCircularLogo(ctx, {
+          cx: PAD + 28 + 28,
+          cy: y + headerH / 2,
+          r: 28,
+          logoImg,
+          isMotoTech,
+          fontFam: FONT_FAM
+        })
+
+        const textX = PAD + 28 + 56 + 18
+        ctx.textAlign = 'left'
+        ctx.textBaseline = 'alphabetic'
+        ctx.fillStyle = '#FFFFFF'
+        ctx.font = `800 22px ${FONT_FAM}`
+        ctx.fillText(truncateText(ctx, businessName, 450), textX, y + 46)
+
+        ctx.fillStyle = '#C9CCEB'
+        ctx.font = `500 13px ${FONT_FAM}`
+        const subHeader = contactLine ? `Reporte financiero · ${contactLine}` : 'Reporte financiero y operativo'
+        ctx.fillText(truncateText(ctx, subHeader, 450), textX, y + 70)
+
+        drawPill(ctx, periodoLabel.toUpperCase(), PAD + INNER_W - 26, y + 22, {
+          bg: '#7FD8BE',
+          color: '#14153A',
+          font: `800 11.5px ${FONT_FAM}`,
+          padX: 14,
+          height: 26,
+          align: 'right'
+        })
+
+        ctx.textAlign = 'right'
+        ctx.textBaseline = 'alphabetic'
+        ctx.fillStyle = '#FFFFFF'
+        ctx.font = `700 13.5px ${FONT_FAM}`
+        ctx.fillText(rangoLabel || periodoLabel, PAD + INNER_W - 26, y + 68)
+
+        ctx.fillStyle = '#C9CCEB'
+        ctx.font = `500 11.5px ${FONT_FAM}`
+        ctx.fillText(`Generado: ${formatDateTime(new Date())}`, PAD + INNER_W - 26, y + 88)
+      }
+      y += headerH + 18
+
+      // 2. 3 KPI CARDS
+      const kpiGap = 16
+      const kpiW = (INNER_W - kpiGap * 2) / 3
+      const kpiH = 122
+      const kpis = [
+        {
+          dark: true,
+          label: 'Ingresos (Facturado)',
+          value: formatCurrency(ingresos),
+          sub: `${totalVentas} ${totalVentas === 1 ? 'venta' : 'ventas'} · Prom. ${formatCurrency(ticketPromedioGeneral)}`,
+          valueColor: '#FFFFFF'
+        },
+        {
+          dark: false,
+          label: 'Compras del período',
+          value: formatCurrency(gastos),
+          sub: `${totalCompras} ${totalCompras === 1 ? 'orden de compra' : 'órdenes de compra'}`,
+          valueColor: '#14153A'
+        },
+        {
+          dark: false,
+          label: 'Ganancia neta',
+          value: formatCurrency(ganancia),
+          sub: `Costo vendido: ${formatCurrency(costoVendido)} · Margen ${margenPct}%`,
+          valueColor: ganancia >= 0 ? '#17714A' : '#9B2C1F'
+        }
+      ]
+
+      if (isDraw) {
+        kpis.forEach((kpi, idx) => {
+          const kx = PAD + idx * (kpiW + kpiGap)
+          roundRectPath(ctx, kx, y, kpiW, kpiH, 22)
+          ctx.fillStyle = kpi.dark ? '#23235B' : '#FFFFFF'
+          ctx.fill()
+          if (!kpi.dark) {
+            ctx.strokeStyle = '#E1E4F0'
+            ctx.lineWidth = 1
+            ctx.stroke()
+          }
+
+          ctx.textAlign = 'left'
+          ctx.textBaseline = 'alphabetic'
+          ctx.fillStyle = kpi.dark ? '#C9CCEB' : '#54587A'
+          ctx.font = `700 13px ${FONT_FAM}`
+          ctx.fillText(kpi.label, kx + 22, y + 32)
+
+          const valSize = fitFontSize(ctx, kpi.value, kpiW - 44, 30, 18, '800', FONT_FAM)
+          ctx.fillStyle = kpi.valueColor
+          ctx.font = `800 ${valSize}px ${FONT_FAM}`
+          ctx.fillText(kpi.value, kx + 22, y + 72)
+
+          ctx.fillStyle = kpi.dark ? '#C9CCEB' : '#54587A'
+          ctx.font = `500 12px ${FONT_FAM}`
+          ctx.fillText(truncateText(ctx, kpi.sub, kpiW - 44), kx + 22, y + 100)
+        })
+      }
+      y += kpiH + 18
+
+      // 3. MIDDLE ROW: DAILY BAR CHART + TOP PRODUCTS
+      const midGap = 18
+      const leftW = 582
+      const rightW = INNER_W - leftW - midGap // 416
+      const midH = Math.max(320, 92 + Math.max(topProducts.length, 3) * 38)
+
+      if (isDraw) {
+        // Left Card: Bar Chart
+        roundRectPath(ctx, PAD, y, leftW, midH, 24)
+        ctx.fillStyle = '#FFFFFF'
+        ctx.fill()
+        ctx.strokeStyle = '#E1E4F0'
+        ctx.lineWidth = 1
+        ctx.stroke()
+
+        ctx.textAlign = 'left'
+        ctx.fillStyle = '#14153A'
+        ctx.font = `800 17px ${FONT_FAM}`
+        ctx.fillText('Tendencia diaria', PAD + 24, y + 36)
+
+        // Legend on right
+        ctx.font = `600 11.5px ${FONT_FAM}`
+        ctx.textAlign = 'right'
+        ctx.fillStyle = '#54587A'
+        ctx.fillText('Compras', PAD + leftW - 24, y + 34)
+        ctx.fillStyle = '#C9CCEB'
+        roundRectPath(ctx, PAD + leftW - 86, y + 25, 10, 10, 3)
+        ctx.fill()
+
+        ctx.fillStyle = '#54587A'
+        ctx.fillText('Facturado', PAD + leftW - 102, y + 34)
+        ctx.fillStyle = '#23235B'
+        roundRectPath(ctx, PAD + leftW - 172, y + 25, 10, 10, 3)
+        ctx.fill()
+
+        const chartX = PAD + 74
+        const chartY = y + 64
+        const chartW = leftW - 98
+        const chartH = midH - 110
+
+        if (dailyAsc.length === 0) {
+          ctx.textAlign = 'center'
+          ctx.fillStyle = '#54587A'
+          ctx.font = `500 13.5px ${FONT_FAM}`
+          ctx.fillText('Sin ventas ni compras registradas en este período.', PAD + leftW / 2, y + midH / 2)
+        } else {
+          const maxVal = Math.max(
+            ...dailyAsc.map((d) => Math.max(d.facturado, d.comprasTotal)),
+            1
+          )
+          const gridSteps = 4
+          for (let s = 0; s <= gridSteps; s++) {
+            const ratio = s / gridSteps
+            const gy = chartY + chartH - ratio * chartH
+            ctx.strokeStyle = '#EAECF5'
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            ctx.moveTo(chartX, gy)
+            ctx.lineTo(chartX + chartW, gy)
+            ctx.stroke()
+
+            ctx.textAlign = 'right'
+            ctx.fillStyle = '#54587A'
+            ctx.font = `600 10.5px ${FONT_FAM}`
+            ctx.fillText(formatCompactAxisCurrency(maxVal * ratio), chartX - 10, gy + 3.5)
+          }
+
+          const n = dailyAsc.length
+          const slotW = chartW / n
+          const barGap = Math.max(2, Math.min(5, slotW * 0.08))
+          const barW = Math.max(3, Math.min(18, (slotW - barGap * 3) / 2))
+          const labelStep = Math.max(1, Math.ceil(n / 9))
+
+          dailyAsc.forEach((d, idx) => {
+            const groupCenter = chartX + idx * slotW + slotW / 2
+            const hSales = d.facturado > 0 ? Math.max(3, (d.facturado / maxVal) * chartH) : 0
+            const hPurch = d.comprasTotal > 0 ? Math.max(3, (d.comprasTotal / maxVal) * chartH) : 0
+
+            if (hSales > 0) {
+              roundRectPath(ctx, groupCenter - barW - barGap / 2, chartY + chartH - hSales, barW, hSales, { tl: 4, tr: 4, br: 0, bl: 0 })
+              ctx.fillStyle = '#23235B'
+              ctx.fill()
+            }
+            if (hPurch > 0) {
+              roundRectPath(ctx, groupCenter + barGap / 2, chartY + chartH - hPurch, barW, hPurch, { tl: 4, tr: 4, br: 0, bl: 0 })
+              ctx.fillStyle = '#C9CCEB'
+              ctx.fill()
+            }
+
+            if (idx % labelStep === 0 || idx === n - 1) {
+              ctx.textAlign = 'center'
+              ctx.fillStyle = '#54587A'
+              ctx.font = `600 10px ${FONT_FAM}`
+              ctx.fillText(formatShortDayAxis(d.fecha), groupCenter, chartY + chartH + 20)
+            }
+          })
+        }
+
+        // Right Card: Top Products
+        const rx = PAD + leftW + midGap
+        roundRectPath(ctx, rx, y, rightW, midH, 24)
+        ctx.fillStyle = '#FFFFFF'
+        ctx.fill()
+        ctx.strokeStyle = '#E1E4F0'
+        ctx.lineWidth = 1
+        ctx.stroke()
+
+        ctx.textAlign = 'left'
+        ctx.fillStyle = '#14153A'
+        ctx.font = `800 17px ${FONT_FAM}`
+        ctx.fillText('Más vendidos', rx + 24, y + 36)
+
+        drawPill(ctx, 'TOP', rx + rightW - 24, y + 18, {
+          bg: '#E8EAF8',
+          color: '#23235B',
+          font: `800 11px ${FONT_FAM}`,
+          padX: 11,
+          height: 24,
+          align: 'right'
+        })
+
+        if (topProducts.length === 0) {
+          ctx.textAlign = 'center'
+          ctx.fillStyle = '#54587A'
+          ctx.font = `500 13.5px ${FONT_FAM}`
+          ctx.fillText('Sin productos vendidos en este período.', rx + rightW / 2, y + midH / 2)
+        } else {
+          const maxIngreso = Math.max(...topProducts.map((p) => Number(p.ingresos || 0)), 1)
+          let py = y + 66
+          topProducts.forEach((item, idx) => {
+            const qtyTxt = Number(item.cantidad || 0).toLocaleString('es-NI', { maximumFractionDigits: 2 })
+            const amtTxt = formatCurrency(item.ingresos || 0)
+            const rightMetric = `${qtyTxt} · ${amtTxt}`
+
+            ctx.font = `700 12.5px ${FONT_FAM}`
+            const metricW = ctx.measureText(rightMetric).width
+            const maxNameW = rightW - 48 - metricW - 12
+
+            ctx.textAlign = 'left'
+            ctx.fillStyle = '#14153A'
+            ctx.fillText(truncateText(ctx, item.product_name || 'Producto', Math.max(80, maxNameW)), rx + 24, py)
+
+            ctx.textAlign = 'right'
+            ctx.fillStyle = '#54587A'
+            ctx.font = `600 12px ${FONT_FAM}`
+            ctx.fillText(`${qtyTxt} · `, rx + rightW - 24 - ctx.measureText(amtTxt).width - 2, py)
+            ctx.fillStyle = '#14153A'
+            ctx.font = `800 12px ${FONT_FAM}`
+            ctx.fillText(amtTxt, rx + rightW - 24, py)
+
+            const trackW = rightW - 48
+            const fillW = Math.max(12, Math.round((Number(item.ingresos || 0) / maxIngreso) * trackW))
+            roundRectPath(ctx, rx + 24, py + 7, trackW, 8, 4)
+            ctx.fillStyle = '#E4E7F2'
+            ctx.fill()
+
+            roundRectPath(ctx, rx + 24, py + 7, fillW, 8, 4)
+            ctx.fillStyle = idx === 0 ? '#7FD8BE' : '#23235B'
+            ctx.fill()
+
+            py += 36
+          })
+        }
+      }
+      y += midH + 18
+
+      // 4. FULL-WIDTH DAILY BILLING TABLE
+      const rowH = 34
+      const tableHeaderH = 62
+      const colHeaderH = 32
+      const totalRowH = 40
+      const emptyTableH = 72
+      const extraNoteH = extraDaysCount > 0 ? 28 : 0
+      const tableCardH = dailyRows.length === 0
+        ? tableHeaderH + emptyTableH + 16
+        : tableHeaderH + colHeaderH + dailyRows.length * rowH + totalRowH + extraNoteH + 18
+
+      if (isDraw) {
+        roundRectPath(ctx, PAD, y, INNER_W, tableCardH, 24)
+        ctx.fillStyle = '#FFFFFF'
+        ctx.fill()
+        ctx.strokeStyle = '#E1E4F0'
+        ctx.lineWidth = 1
+        ctx.stroke()
+
+        ctx.textAlign = 'left'
+        ctx.fillStyle = '#14153A'
+        ctx.font = `800 17px ${FONT_FAM}`
+        ctx.fillText('Facturación y ventas por día', PAD + 24, y + 36)
+
+        drawPill(ctx, `${dailyDescAll.length} ${dailyDescAll.length === 1 ? 'día' : 'días'} · ${totalVentas} ventas`, PAD + INNER_W - 24, y + 18, {
+          bg: '#E8EAF8',
+          color: '#23235B',
+          font: `700 11.5px ${FONT_FAM}`,
+          padX: 12,
+          height: 26,
+          align: 'right'
+        })
+
+        let ty = y + tableHeaderH
+        if (dailyRows.length === 0) {
+          ctx.textAlign = 'center'
+          ctx.fillStyle = '#54587A'
+          ctx.font = `500 13.5px ${FONT_FAM}`
+          ctx.fillText('Sin facturación registrada en este período.', PAD + INNER_W / 2, ty + 38)
+        } else {
+          // Column headers
+          roundRectPath(ctx, PAD + 18, ty, INNER_W - 36, colHeaderH, 10)
+          ctx.fillStyle = '#F3F5FA'
+          ctx.fill()
+
+          const colFechaX = PAD + 34
+          const colVentasX = PAD + 360
+          const colFacturadoX = PAD + 575
+          const colPromX = PAD + 775
+          const colComprasX = PAD + INNER_W - 34
+
+          ctx.fillStyle = '#54587A'
+          ctx.font = `800 11.5px ${FONT_FAM}`
+          ctx.textAlign = 'left'
+          ctx.fillText('FECHA', colFechaX, ty + 20)
+          ctx.textAlign = 'right'
+          ctx.fillText('VENTAS', colVentasX, ty + 20)
+          ctx.fillText('FACTURADO (VENDIDO)', colFacturadoX, ty + 20)
+          ctx.fillText('TICKET PROM.', colPromX, ty + 20)
+          ctx.fillText('COMPRAS', colComprasX, ty + 20)
+
+          ty += colHeaderH + 4
+
+          dailyRows.forEach((row, idx) => {
+            if (idx % 2 === 1) {
+              ctx.fillStyle = '#FAFBFD'
+              ctx.fillRect(PAD + 18, ty, INNER_W - 36, rowH)
+            }
+
+            const textY = ty + 22
+            ctx.textAlign = 'left'
+            ctx.fillStyle = '#14153A'
+            ctx.font = `700 13px ${FONT_FAM}`
+            ctx.fillText(formatReportDay(row.fecha), colFechaX, textY)
+
+            ctx.textAlign = 'right'
+            ctx.fillStyle = '#43476B'
+            ctx.font = `700 13px ${FONT_FAM}`
+            ctx.fillText(`${row.ventasCount} ${row.ventasCount === 1 ? 'venta' : 'ventas'}`, colVentasX, textY)
+
+            ctx.fillStyle = row.facturado > 0 ? '#14153A' : '#54587A'
+            ctx.font = `800 13.5px ${FONT_FAM}`
+            ctx.fillText(formatCurrency(row.facturado), colFacturadoX, textY)
+
+            ctx.fillStyle = '#54587A'
+            ctx.font = `600 13px ${FONT_FAM}`
+            ctx.fillText(formatCurrency(row.ticketPromedio), colPromX, textY)
+
+            ctx.fillStyle = row.comprasTotal > 0 ? '#43476B' : '#54587A'
+            ctx.font = `600 13px ${FONT_FAM}`
+            ctx.fillText(formatCurrency(row.comprasTotal), colComprasX, textY)
+
+            ty += rowH
+          })
+
+          // Totals row
+          roundRectPath(ctx, PAD + 18, ty + 4, INNER_W - 36, totalRowH - 4, 12)
+          ctx.fillStyle = '#E8EAF8'
+          ctx.fill()
+
+          const totY = ty + 26
+          ctx.textAlign = 'left'
+          ctx.fillStyle = '#23235B'
+          ctx.font = `800 13px ${FONT_FAM}`
+          ctx.fillText('TOTAL DEL PERÍODO', colFechaX, totY)
+
+          ctx.textAlign = 'right'
+          ctx.fillText(`${totalVentas} ${totalVentas === 1 ? 'venta' : 'ventas'}`, colVentasX, totY)
+          ctx.fillText(formatCurrency(ingresos), colFacturadoX, totY)
+          ctx.fillText(formatCurrency(ticketPromedioGeneral), colPromX, totY)
+          ctx.fillText(formatCurrency(gastos), colComprasX, totY)
+
+          if (extraDaysCount > 0) {
+            ctx.textAlign = 'center'
+            ctx.fillStyle = '#54587A'
+            ctx.font = `500 11.5px ${FONT_FAM}`
+            ctx.fillText(`Mostrando los últimos ${MAX_TABLE_ROWS} días con actividad (+${extraDaysCount} días anteriores incluidos en los totales).`, W / 2, ty + totalRowH + 18)
+          }
+        }
+      }
+      y += tableCardH + 16
+
+      // 5. COMPACT LOW STOCK ALERT STRIP (optional if items exist)
+      if (lowStockList.length > 0) {
+        const alertH = 58
+        if (isDraw) {
+          roundRectPath(ctx, PAD, y, INNER_W, alertH, 18)
+          ctx.fillStyle = '#FFFFFF'
+          ctx.fill()
+          ctx.strokeStyle = '#E1E4F0'
+          ctx.lineWidth = 1
+          ctx.stroke()
+
+          const totalLow = (productosStockBajo || []).length
+          const pillW = drawPill(ctx, `Stock bajo (≤${stockBajoUmbral}): ${totalLow}`, PAD + 16, y + 16, {
+            bg: '#FFF1E0',
+            color: '#8A4B00',
+            font: `800 12px ${FONT_FAM}`,
+            padX: 12,
+            height: 26,
+            align: 'left'
+          })
+
+          const summaryItems = lowStockList
+            .map((p) => `${p.nombre} (${Number(p.stock || 0).toLocaleString('es-NI', { maximumFractionDigits: 2 })})`)
+            .join('  ·  ')
+          ctx.textAlign = 'left'
+          ctx.fillStyle = '#43476B'
+          ctx.font = `600 12.5px ${FONT_FAM}`
+          ctx.fillText(truncateText(ctx, summaryItems, INNER_W - pillW - 48), PAD + 28 + pillW, y + 33)
+        }
+        y += alertH + 14
+      }
+
+      // 6. FOOTER
+      if (isDraw) {
+        ctx.textAlign = 'center'
+        ctx.fillStyle = '#54587A'
+        ctx.font = `600 11.5px ${FONT_FAM}`
+        ctx.fillText(`GL Solutions · ${businessName}`, W / 2, y + 14)
+      }
+      y += 26
+
+      return { totalH: y + PAD - 12 }
+    }
+
+    const { totalH } = render(mCtx, false)
+    const SCALE = 2
+    const canvas = document.createElement('canvas')
+    canvas.width = W * SCALE
+    canvas.height = totalH * SCALE
+    const ctx = canvas.getContext('2d')
+    ctx.scale(SCALE, SCALE)
+
+    ctx.fillStyle = '#F3F5FA'
+    ctx.fillRect(0, 0, W, totalH)
+
+    render(ctx, true)
+
+    const resolvedName = fileName || `reporte-dashboard-${new Date().toISOString().slice(0, 10)}.png`
+    const imageURL = triggerPngDownload(canvas, resolvedName)
+    showSuccess('Imagen del reporte descargada con éxito')
+    return imageURL
+  } catch (err) {
+    console.error('Error al generar imagen del reporte:', err)
+    handleError(err, 'No se pudo descargar la imagen del reporte')
     throw err
   }
 }

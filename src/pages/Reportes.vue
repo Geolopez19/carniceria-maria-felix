@@ -38,11 +38,16 @@
       <!-- Encabezado GL Solutions · Noche y Menta -->
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div class="flex flex-col gap-0.5">
-          <h1 class="text-[28px] md:text-[32px] font-extrabold tracking-[-0.03em] text-[#14153A] m-0">
-            Reportes
-          </h1>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h1 class="text-[28px] md:text-[32px] font-extrabold tracking-[-0.03em] text-[#14153A] m-0">
+              Reportes
+            </h1>
+            <span class="px-3 py-1 rounded-full bg-[#E8EAF8] text-[#23235B] text-[12px] font-bold">
+              {{ rangoLabel }}
+            </span>
+          </div>
           <p class="text-[15px] text-[#54587A] m-0">
-            Balance financiero, productos más vendidos y alertas de inventario.
+            Balance financiero, facturación por día, más vendidos y alertas de inventario.
           </p>
         </div>
 
@@ -68,15 +73,26 @@
             <DatePicker v-model="fechaFin" placeholder="Fin" dateFormat="yy-mm-dd" class="w-36" />
           </template>
 
-          <!-- Único botón menta de la pantalla -->
           <button
             type="button"
             @click="exportCSV"
             :disabled="reportState.isInitialLoading.value"
+            title="Descargar datos en CSV"
+            class="h-[48px] px-4 rounded-full border border-[#E1E4F0] bg-white text-[#43476B] font-bold text-[14px] inline-flex items-center justify-center gap-2 cursor-pointer transition-colors hover:bg-[#F3F5FA] disabled:opacity-50"
+          >
+            <FileSpreadsheet class="w-4 h-4" aria-hidden="true" />
+            <span>CSV</span>
+          </button>
+
+          <!-- Único botón menta de la pantalla -->
+          <button
+            type="button"
+            @click="exportDashboardImage"
+            :disabled="reportState.isInitialLoading.value || exportingImage"
             class="h-[50px] px-6 rounded-full border-0 bg-[#7FD8BE] text-[#14153A] font-extrabold text-[15px] inline-flex items-center justify-center gap-2 cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-50"
           >
-            <Download class="w-4 h-4" aria-hidden="true" />
-            <span>Exportar resumen</span>
+            <ImageDown class="w-4 h-4" aria-hidden="true" />
+            <span>{{ exportingImage ? 'Generando...' : 'Descargar imagen' }}</span>
           </button>
         </div>
       </div>
@@ -187,6 +203,122 @@
         </section>
       </div>
 
+      <!-- Facturación y ventas por día -->
+      <section class="bg-white border border-[#E1E4F0] rounded-[28px] overflow-hidden">
+        <div class="px-6 py-5 border-b border-[#EAECF5] flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-[12px] bg-[#E8EAF8] text-[#23235B] flex items-center justify-center shrink-0">
+              <CalendarDays class="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 class="m-0 text-[18px] font-extrabold tracking-[-0.02em] text-[#14153A]">Facturación y ventas por día</h2>
+              <p class="m-0 text-[13px] text-[#54587A]">Detalle diario de ventas facturadas, ticket promedio y compras del período</p>
+            </div>
+          </div>
+          <span
+            v-if="!reportState.isInitialLoading.value"
+            class="px-3.5 py-1.5 rounded-full bg-[#E8EAF8] text-[#23235B] text-[12px] font-extrabold"
+          >
+            {{ dailyRowsDesc.length }} {{ dailyRowsDesc.length === 1 ? 'día' : 'días' }} · {{ formatCurrency(resumen.ingresos) }}
+          </span>
+        </div>
+
+        <div v-if="reportState.isInitialLoading.value" class="p-4">
+          <TableSkeleton :rows="5" :columns="5" />
+        </div>
+
+        <template v-else>
+          <!-- Móvil -->
+          <div class="md:hidden p-4 flex flex-col gap-2.5 gl-fade-in">
+            <div v-if="dailyRowsDesc.length === 0" class="py-8 text-center text-[14px] text-[#54587A]">
+              Sin facturación registrada en este período.
+            </div>
+            <div
+              v-for="row in dailyRowsDesc"
+              :key="row.fecha"
+              class="border border-[#E1E4F0] rounded-[18px] p-3.5 flex flex-col gap-2"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-extrabold text-[14px] text-[#14153A] capitalize">{{ formatDailyLabel(row.fecha) }}</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-[#E8EAF8] text-[#23235B] text-[11px] font-extrabold">
+                  {{ row.ventasCount }} {{ row.ventasCount === 1 ? 'venta' : 'ventas' }}
+                </span>
+              </div>
+              <div class="flex items-baseline justify-between gap-2 text-[13px]">
+                <span class="text-[#54587A]">Facturado: <strong class="text-[#14153A] text-[15px]">{{ formatCurrency(row.facturado) }}</strong></span>
+                <span class="text-[#54587A]">Prom: {{ formatCurrency(row.ticketPromedio) }}</span>
+              </div>
+              <div v-if="row.comprasTotal > 0" class="text-[12px] text-[#54587A] pt-1 border-t border-[#EAECF5] flex items-center justify-between">
+                <span>Compras ({{ row.comprasCount }})</span>
+                <span class="font-bold text-[#43476B]">{{ formatCurrency(row.comprasTotal) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Escritorio -->
+          <div class="hidden md:block">
+            <DataTable
+              :value="dailyRowsDesc"
+              stripedRows
+              class="gl-table gl-fade-in"
+              :rows="10"
+              :paginator="dailyRowsDesc.length > 10"
+            >
+              <template #empty>
+                <div class="py-8 text-center text-[14px] text-[#54587A]">Sin facturación registrada en este período.</div>
+              </template>
+              <Column field="fecha" header="Fecha">
+                <template #body="{ data }">
+                  <span class="font-bold text-[#14153A] capitalize">{{ formatDailyLabel(data.fecha) }}</span>
+                </template>
+              </Column>
+              <Column field="ventasCount" header="Ventas / Facturas" headerClass="text-right" bodyClass="text-right" style="width: 160px">
+                <template #body="{ data }">
+                  <span class="px-2.5 py-1 rounded-full bg-[#E8EAF8] text-[#23235B] text-[12px] font-extrabold inline-block">
+                    {{ data.ventasCount }} {{ data.ventasCount === 1 ? 'venta' : 'ventas' }}
+                  </span>
+                </template>
+              </Column>
+              <Column field="facturado" header="Facturado (Vendido)" headerClass="text-right" bodyClass="text-right" style="width: 190px">
+                <template #body="{ data }">
+                  <span class="font-extrabold text-[15px] text-[#14153A]">
+                    {{ formatCurrency(data.facturado) }}
+                  </span>
+                </template>
+              </Column>
+              <Column field="ticketPromedio" header="Ticket promedio" headerClass="text-right" bodyClass="text-right" style="width: 170px">
+                <template #body="{ data }">
+                  <span class="font-semibold text-[#54587A]">
+                    {{ formatCurrency(data.ticketPromedio) }}
+                  </span>
+                </template>
+              </Column>
+              <Column field="comprasTotal" header="Compras del día" headerClass="text-right" bodyClass="text-right" style="width: 190px">
+                <template #body="{ data }">
+                  <span class="font-semibold" :class="data.comprasTotal > 0 ? 'text-[#43476B]' : 'text-[#54587A]'">
+                    {{ formatCurrency(data.comprasTotal) }}
+                  </span>
+                  <span v-if="data.comprasCount > 0" class="text-[12px] text-[#54587A] ml-1">({{ data.comprasCount }})</span>
+                </template>
+              </Column>
+            </DataTable>
+          </div>
+
+          <div
+            v-if="dailyRowsDesc.length > 0"
+            class="px-6 py-3.5 bg-[#F3F5FA] border-t border-[#EAECF5] flex flex-wrap items-center justify-between gap-3 text-[13px] font-bold text-[#23235B]"
+          >
+            <span>Total del período</span>
+            <div class="flex flex-wrap items-center gap-5">
+              <span>{{ resumen.totalVentas }} {{ resumen.totalVentas === 1 ? 'venta' : 'ventas' }}</span>
+              <span>Facturado: <strong class="text-[#14153A]">{{ formatCurrency(resumen.ingresos) }}</strong></span>
+              <span>Ticket prom: <strong class="text-[#14153A]">{{ formatCurrency(ticketPromedioGeneral) }}</strong></span>
+              <span>Compras: <strong class="text-[#14153A]">{{ formatCurrency(resumen.gastos) }}</strong></span>
+            </div>
+          </div>
+        </template>
+      </section>
+
       <!-- Alerta de Stock Bajo (carga independiente) -->
       <section class="bg-white border border-[#E1E4F0] rounded-[28px] overflow-hidden">
         <div class="px-6 py-5 border-b border-[#EAECF5] flex items-center justify-between gap-3">
@@ -295,12 +427,14 @@ import {
 } from '../services/reportes'
 import { useCompanyStore } from '../stores/companyStore'
 import { useBusinessStore } from '../stores/businessStore'
-import { formatCurrency } from '../utils/calculations'
+import { formatCurrency, buildDailyReportRows, round2 } from '../utils/calculations'
+import { formatDateOnly } from '../utils/dateUtils'
+import { downloadReportDashboardPNG } from '../utils/downloadImage'
 import { handleError } from '../utils/errorHandler'
 import { resolveQueryState, isAbortError } from '../composables/useQueryState'
 import QueryBanner from '../components/common/QueryBanner.vue'
 import TableSkeleton from '../components/common/TableSkeleton.vue'
-import { Lock, Download, AlertTriangle } from 'lucide-vue-next'
+import { Lock, ImageDown, FileSpreadsheet, CalendarDays, AlertTriangle } from 'lucide-vue-next'
 
 import DatePicker from 'primevue/datepicker'
 import DataTable from 'primevue/datatable'
@@ -316,6 +450,7 @@ const checkingAuth = ref(!companyStore.userProfile)
 const periodo = ref('mes-actual')
 const fechaInicio = ref(null)
 const fechaFin = ref(null)
+const exportingImage = ref(false)
 const stockBajoUmbral = computed(() => {
   const configured = Number(businessStore.settings?.stockBajoUmbral)
   if (Number.isFinite(configured) && configured > 0) return configured
@@ -376,6 +511,31 @@ const stockState = resolveQueryState(stockBajoQuery)
 const resumen = computed(() => reportData.value?.resumen || { ingresos: 0, gastos: 0, costoVendido: 0, ganancia: 0, totalVentas: 0, totalCompras: 0 })
 const productosMasVendidos = computed(() => reportData.value?.productosMasVendidos || [])
 
+const dailyRowsAsc = computed(() =>
+  buildDailyReportRows(reportData.value?.ventasPorDia || [], reportData.value?.comprasPorDia || [])
+)
+const dailyRowsDesc = computed(() => [...dailyRowsAsc.value].reverse())
+
+const ticketPromedioGeneral = computed(() => {
+  const ventas = Number(resumen.value.totalVentas || 0)
+  return ventas > 0 ? round2(Number(resumen.value.ingresos || 0) / ventas) : 0
+})
+
+const periodoLabel = computed(() => {
+  if (periodo.value === 'mes-actual') return 'Mes actual'
+  if (periodo.value === 'mes-anterior') return 'Mes anterior'
+  return 'Personalizado'
+})
+
+const rangoLabel = computed(() => {
+  const ini = formatDateOnly(dateRange.value.inicio, { day: '2-digit', month: 'short', year: 'numeric' })
+  const fin = formatDateOnly(dateRange.value.fin, { day: '2-digit', month: 'short', year: 'numeric' })
+  return `${ini} – ${fin}`
+})
+
+const formatDailyLabel = (fechaStr) =>
+  formatDateOnly(fechaStr, { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })
+
 const profitMarginPct = computed(() => {
   const ing = Number(resumen.value.ingresos || 0)
   if (ing <= 0) return 0
@@ -392,27 +552,25 @@ const topProductPct = (ing) => {
 }
 
 const chartData = computed(() => {
-  const ventas = reportData.value?.ventasPorDia || []
-  const compras = reportData.value?.comprasPorDia || []
-  const fechas = [...new Set([...ventas.map(v => v.fecha), ...compras.map(c => c.fecha)])].sort()
+  const rows = dailyRowsAsc.value
 
   return {
-    labels: fechas.map(f => {
-      const parts = f.split('-')
-      return parts.length === 3 ? `${parts[2]}/${parts[1]}` : f
+    labels: rows.map(r => {
+      const parts = r.fecha.split('-')
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}` : r.fecha
     }),
     datasets: [
       {
-        label: 'Ingresos (Ventas)',
+        label: 'Ingresos (Facturado)',
         backgroundColor: '#23235B',
         borderRadius: 6,
-        data: fechas.map(f => ventas.find(v => v.fecha === f)?.total || 0)
+        data: rows.map(r => r.facturado)
       },
       {
         label: 'Gastos (Compras)',
         backgroundColor: '#C9CCEB',
         borderRadius: 6,
-        data: fechas.map(f => compras.find(c => c.fecha === f)?.total || 0)
+        data: rows.map(r => r.comprasTotal)
       }
     ]
   }
@@ -428,12 +586,28 @@ const chartOptions = ref({
         color: '#43476B',
         font: { family: 'Plus Jakarta Sans, system-ui, sans-serif', weight: '600' }
       }
+    },
+    tooltip: {
+      callbacks: {
+        label: (ctx) => {
+          const row = dailyRowsAsc.value[ctx.dataIndex]
+          const amount = formatCurrency(ctx.parsed.y || 0)
+          if (!row) return `${ctx.dataset.label}: ${amount}`
+          if (ctx.datasetIndex === 0) {
+            return `${ctx.dataset.label}: ${amount} (${row.ventasCount} ${row.ventasCount === 1 ? 'venta' : 'ventas'})`
+          }
+          return `${ctx.dataset.label}: ${amount} (${row.comprasCount} ${row.comprasCount === 1 ? 'orden' : 'órdenes'})`
+        }
+      }
     }
   },
   scales: {
     y: {
       beginAtZero: true,
-      ticks: { color: '#54587A' },
+      ticks: {
+        color: '#54587A',
+        callback: (value) => formatCurrency(value)
+      },
       grid: { color: '#EAECF5' }
     },
     x: {
@@ -449,6 +623,34 @@ const periodoOptions = [
   { label: 'Personalizado', value: 'personalizado' }
 ]
 
+const exportDashboardImage = async () => {
+  if (exportingImage.value) return
+  exportingImage.value = true
+  try {
+    const biz = businessStore.settings || {}
+    await downloadReportDashboardPNG({
+      business: {
+        name: biz.name || (companyStore.isMotoTech ? 'JyG MotoTech' : 'Carnicería María Félix'),
+        ruc: biz.ruc || '',
+        phone: biz.phone || '',
+        logo: biz.logo || (companyStore.isMotoTech ? '/mototech_logo.png' : '/logo.png')
+      },
+      isMotoTech: companyStore.isMotoTech,
+      periodoLabel: periodoLabel.value,
+      rangoLabel: rangoLabel.value,
+      resumen: resumen.value,
+      ventasPorDia: reportData.value?.ventasPorDia || [],
+      comprasPorDia: reportData.value?.comprasPorDia || [],
+      productosMasVendidos: productosMasVendidos.value,
+      productosStockBajo: productosStockBajo.value,
+      stockBajoUmbral: stockBajoUmbral.value,
+      fileName: `reporte-dashboard-${periodo.value}-${new Date().toISOString().slice(0, 10)}.png`
+    })
+  } finally {
+    exportingImage.value = false
+  }
+}
+
 const exportCSV = () => {
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const lines = [
@@ -459,6 +661,9 @@ const exportCSV = () => {
     ['Ganancia neta', resumen.value.ganancia].map(esc).join(','),
     ['Total ventas', resumen.value.totalVentas].map(esc).join(','),
     ['Total compras', resumen.value.totalCompras].map(esc).join(','),
+    '',
+    ['Facturación por día', 'Ventas', 'Facturado', 'Ticket promedio', 'Compras'].map(esc).join(','),
+    ...dailyRowsDesc.value.map(r => [r.fecha, r.ventasCount, r.facturado, r.ticketPromedio, r.comprasTotal].map(esc).join(',')),
     '',
     ['Más vendidos', 'Cantidad', 'Ingresos'].map(esc).join(','),
     ...productosMasVendidos.value.map(p => [p.product_name, p.cantidad, p.ingresos].map(esc).join(',')),

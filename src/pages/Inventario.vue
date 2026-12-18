@@ -5,9 +5,10 @@
 <script setup>
 import { computed, defineAsyncComponent } from 'vue'
 import { useCompanyStore } from '../stores/companyStore'
+import { loadWithChunkRetry } from '../utils/chunkReload'
 
-const InventarioCarniceria = defineAsyncComponent(() => import('../apps/carniceria/pages/InventarioCarniceria.vue'))
-const InventarioMototech = defineAsyncComponent(() => import('../apps/mototech/pages/InventarioMototech.vue'))
+const InventarioCarniceria = defineAsyncComponent(() => loadWithChunkRetry(() => import('../apps/carniceria/pages/InventarioCarniceria.vue')))
+const InventarioMototech = defineAsyncComponent(() => loadWithChunkRetry(() => import('../apps/mototech/pages/InventarioMototech.vue')))
 
 const companyStore = useCompanyStore()
 

@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { supabase } from '../lib/supabaseClient'
 import { useCompanyStore, getCompanyRouteFallback } from '../stores/companyStore'
+import { isChunkLoadError, triggerChunkReload, clearChunkReloadFlag } from '../utils/chunkReload'
 
 const routes = [
   {
@@ -127,7 +128,14 @@ router.beforeEach(async (to, from, next) => {
   }
 })
 
+router.onError((error, to) => {
+  if (isChunkLoadError(error)) {
+    triggerChunkReload(to?.fullPath)
+  }
+})
+
 router.afterEach(() => {
+  clearChunkReloadFlag()
   // Limpiar posibles bloqueos de scroll residuales
   document.body.classList.remove('p-overflow-hidden', 'overflow-hidden')
   document.body.style.overflow = ''
