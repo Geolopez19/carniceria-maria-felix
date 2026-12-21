@@ -79,15 +79,266 @@ function drawCircularLogo(ctx, { cx, cy, r, logoImg, isMotoTech, fontFam }) {
   ctx.stroke()
 }
 
-function triggerPngDownload(canvas, fileName) {
-  const imageURL = canvas.toDataURL('image/png', 1.0)
+const logoCache = new Map()
+
+export function isIOSDevice(nav = typeof navigator !== 'undefined' ? navigator : null) {
+  if (!nav) return false
+  const ua = String(nav.userAgent || '')
+  return /iPad|iPhone|iPod/.test(ua) || (nav.platform === 'MacIntel' && Number(nav.maxTouchPoints || 0) > 1)
+}
+
+async function waitForFonts(timeoutMs = 350) {
+  if (typeof document === 'undefined' || !document.fonts?.ready) return
+  await Promise.race([
+    document.fonts.ready.catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, timeoutMs))
+  ])
+}
+
+function createHiDpiCanvas(width, height, preferredScale = 2) {
+  const MAX_CANVAS_PIXELS = 12_000_000
+  let scale = preferredScale
+  while (scale > 1 && width * height * scale * scale > MAX_CANVAS_PIXELS) {
+    scale = Math.max(1, Number((scale - 0.5).toFixed(2)))
+  }
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(width * scale)
+  canvas.height = Math.round(height * scale)
+  const ctx = canvas.getContext('2d')
+  ctx.scale(scale, scale)
+  return { canvas, ctx, scale }
+}
+
+function dataUrlToBlob(dataUrl) {
+  const parts = String(dataUrl || '').split(',')
+  const mimeMatch = parts[0]?.match(/:(.*?);/)
+  const mime = mimeMatch ? mimeMatch[1] : 'image/png'
+  const bstr = atob(parts[1] || '')
+  const u8 = new Uint8Array(bstr.length)
+  for (let i = 0; i < bstr.length; i += 1) {
+    u8[i] = bstr.charCodeAt(i)
+  }
+  return new Blob([u8], { type: mime })
+}
+
+function canvasToPngBlob(canvas) {
+  return new Promise((resolve) => {
+    if (typeof canvas.toBlob === 'function') {
+      canvas.toBlob((blob) => {
+        if (blob) {
+          resolve(blob)
+        } else {
+          try {
+            resolve(dataUrlToBlob(canvas.toDataURL('image/png', 1.0)))
+          } catch {
+            resolve(null)
+          }
+        }
+      }, 'image/png', 1.0)
+      return
+    }
+    try {
+      resolve(dataUrlToBlob(canvas.toDataURL('image/png', 1.0)))
+    } catch {
+      resolve(null)
+    }
+  })
+}
+
+function openIosImagePreviewModal({ blob, blobUrl, previewUrl, fileName }) {
+  const existing = document.getElementById('gl-ios-image-preview')
+  if (existing) existing.remove()
+
+  const overlay = document.createElement('div')
+  overlay.id = 'gl-ios-image-preview'
+  overlay.setAttribute('role', 'dialog')
+  overlay.setAttribute('aria-modal', 'true')
+  overlay.style.cssText = [
+    'position:fixed',
+    'inset:0',
+    'z-index:99999',
+    'background:rgba(20,21,58,0.72)',
+    'display:flex',
+    'align-items:center',
+    'justify-content:center',
+    'padding:16px',
+    "font-family:'Plus Jakarta Sans',system-ui,sans-serif"
+  ].join(';')
+
+  const card = document.createElement('div')
+  card.style.cssText = [
+    'width:100%',
+    'max-width:460px',
+    'max-height:90vh',
+    'background:#FFFFFF',
+    'border:1px solid #E1E4F0',
+    'border-radius:24px',
+    'display:flex',
+    'flex-direction:column',
+    'overflow:hidden',
+    'box-shadow:0 24px 60px rgba(20,21,58,0.28)'
+  ].join(';')
+
+  const header = document.createElement('div')
+  header.style.cssText = 'padding:16px 20px;border-bottom:1px solid #EAECF5;display:flex;align-items:center;justify-content:space-between;gap:12px;'
+
+  const titleWrap = document.createElement('div')
+  titleWrap.style.cssText = 'min-width:0;'
+  const title = document.createElement('div')
+  title.textContent = 'Comprobante listo para guardar'
+  title.style.cssText = 'font-size:16px;font-weight:800;color:#14153A;'
+  const sub = document.createElement('div')
+  sub.textContent = fileName
+  sub.style.cssText = 'font-size:12px;color:#54587A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+  titleWrap.append(title, sub)
+
+  const closeIconBtn = document.createElement('button')
+  closeIconBtn.type = 'button'
+  closeIconBtn.textContent = '✕'
+  closeIconBtn.setAttribute('aria-label', 'Cerrar vista previa')
+  closeIconBtn.style.cssText = 'width:44px;height:44px;border-radius:999px;border:1px solid #E1E4F0;background:#FFFFFF;color:#43476B;font-size:16px;font-weight:700;cursor:pointer;flex-shrink:0;'
+
+  header.append(titleWrap, closeIconBtn)
+
+  const hint = document.createElement('div')
+  hint.textContent = 'Mantén presionada la imagen y toca «Guardar en Fotos», o usa «Compartir / Guardar».'
+  hint.style.cssText = 'margin:12px 16px 0;padding:10px 14px;border-radius:14px;background:#E8EAF8;color:#23235B;font-size:12.5px;font-weight:700;line-height:1.35;'
+
+  const body = document.createElement('div')
+  body.style.cssText = 'padding:12px 16px;overflow-y:auto;flex:1;min-height:0;background:#F3F5FA;margin-top:12px;'
+
+  const img = document.createElement('img')
+  img.src = previewUrl || blobUrl
+  img.alt = fileName
+  img.style.cssText = 'width:100%;height:auto;display:block;border-radius:14px;-webkit-touch-callout:default;user-select:auto;'
+  body.appendChild(img)
+
+  const footer = document.createElement('div')
+  footer.style.cssText = 'padding:14px 16px;border-top:1px solid #EAECF5;background:#FFFFFF;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;'
+
+  const shareBtn = document.createElement('button')
+  shareBtn.type = 'button'
+  shareBtn.textContent = 'Compartir / Guardar'
+  shareBtn.style.cssText = 'flex:1 1 auto;min-height:46px;padding:0 18px;border-radius:999px;border:0;background:#7FD8BE;color:#14153A;font-size:14px;font-weight:800;cursor:pointer;'
+
+  const downloadLink = document.createElement('a')
+  downloadLink.href = blobUrl || previewUrl
+  downloadLink.download = fileName
+  downloadLink.textContent = 'Descargar'
+  downloadLink.style.cssText = 'min-height:46px;padding:0 16px;border-radius:999px;border:1px solid #E1E4F0;background:#FFFFFF;color:#23235B;font-size:13.5px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;'
+
+  const closeBtn = document.createElement('button')
+  closeBtn.type = 'button'
+  closeBtn.textContent = 'Cerrar'
+  closeBtn.style.cssText = 'min-height:46px;padding:0 16px;border-radius:999px;border:1px solid #E1E4F0;background:#F3F5FA;color:#43476B;font-size:13.5px;font-weight:700;cursor:pointer;'
+
+  footer.append(shareBtn, downloadLink, closeBtn)
+  card.append(header, hint, body, footer)
+  overlay.appendChild(card)
+  document.body.appendChild(overlay)
+
+  const cleanup = () => {
+    document.removeEventListener('keydown', onKeyDown)
+    if (overlay.parentNode) overlay.parentNode.removeChild(overlay)
+    if (blobUrl) {
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
+    }
+  }
+  const onKeyDown = (e) => {
+    if (e.key === 'Escape') cleanup()
+  }
+
+  closeIconBtn.addEventListener('click', cleanup)
+  closeBtn.addEventListener('click', cleanup)
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) cleanup()
+  })
+  document.addEventListener('keydown', onKeyDown)
+
+  shareBtn.addEventListener('click', async () => {
+    try {
+      const file = blob && typeof File !== 'undefined'
+        ? new File([blob], fileName, { type: 'image/png' })
+        : null
+      if (file && typeof navigator?.share === 'function') {
+        const canShareFiles = typeof navigator.canShare !== 'function' || navigator.canShare({ files: [file] })
+        if (canShareFiles) {
+          await navigator.share({ files: [file], title: fileName })
+          cleanup()
+          return
+        }
+      }
+      window.open(blobUrl || previewUrl, '_blank', 'noopener')
+    } catch (err) {
+      if (err?.name === 'AbortError') return
+      window.open(blobUrl || previewUrl, '_blank', 'noopener')
+    }
+  })
+}
+
+async function triggerPngDownload(canvas, fileName) {
+  const resolvedName = fileName.endsWith('.png') ? fileName : `${fileName}.png`
+  const blob = await canvasToPngBlob(canvas)
+  const previewUrl = canvas.toDataURL('image/png', 1.0)
+  const blobUrl = blob ? URL.createObjectURL(blob) : previewUrl
+
+  if (isIOSDevice()) {
+    // 1. Intentar Hoja de Compartir nativa (iOS Safari/Chrome permite Guardar en Fotos o WhatsApp)
+    try {
+      const file = blob && typeof File !== 'undefined'
+        ? new File([blob], resolvedName, { type: 'image/png' })
+        : null
+      if (file && typeof navigator?.share === 'function') {
+        const canShareFiles = typeof navigator.canShare !== 'function' || navigator.canShare({ files: [file] })
+        if (canShareFiles) {
+          await navigator.share({ files: [file], title: resolvedName })
+          if (blob && blobUrl) setTimeout(() => URL.revokeObjectURL(blobUrl), 1500)
+          return { url: previewUrl, cancelled: false, method: 'share' }
+        }
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') {
+        if (blob && blobUrl) setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
+        return { url: previewUrl, cancelled: true, method: 'share' }
+      }
+      // Si WebKit bloqueó navigator.share por pérdida de gesto tras async, continuar al modal táctil
+    }
+
+    // 2. Fallback garantizado en iOS: modal en pantalla con presión larga + botón síncrono Compartir/Guardar
+    openIosImagePreviewModal({
+      blob,
+      blobUrl: blob ? blobUrl : null,
+      previewUrl,
+      fileName: resolvedName
+    })
+    return { url: previewUrl, cancelled: false, method: 'ios-preview' }
+  }
+
   const link = document.createElement('a')
-  link.download = fileName.endsWith('.png') ? fileName : `${fileName}.png`
-  link.href = imageURL
+  link.style.display = 'none'
+  link.download = resolvedName
+  link.href = blobUrl
   document.body.appendChild(link)
   link.click()
-  document.body.removeChild(link)
-  return imageURL
+  setTimeout(() => {
+    if (link.parentNode) link.parentNode.removeChild(link)
+    if (blob && blobUrl) URL.revokeObjectURL(blobUrl)
+  }, 4000)
+
+  return { url: previewUrl, cancelled: false, method: 'anchor' }
+}
+
+function notifyDownloadOutcome(result, defaultSuccessMsg) {
+  if (result?.cancelled) return
+  if (result?.method === 'share') {
+    showSuccess('Imagen lista para guardar o compartir')
+    return
+  }
+  if (result?.method === 'ios-preview') {
+    showSuccess('Imagen generada: mantén presionada o toca «Compartir / Guardar»')
+    return
+  }
+  showSuccess(defaultSuccessMsg)
 }
 
 /**
@@ -168,10 +419,23 @@ export function computeVoucherMetrics({ apartado = {}, abono = null, items = [] 
 function loadImage(src) {
   return new Promise((resolve) => {
     if (!src) { resolve(null); return }
+    if (logoCache.has(src)) {
+      resolve(logoCache.get(src))
+      return
+    }
+    let settled = false
+    const finish = (result) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      if (result) logoCache.set(src, result)
+      resolve(result)
+    }
+    const timer = setTimeout(() => finish(null), 3000)
     const img = new Image()
     img.crossOrigin = 'anonymous'
-    img.onload = () => resolve(img)
-    img.onerror = () => resolve(null)
+    img.onload = () => finish(img)
+    img.onerror = () => finish(null)
     img.src = src
   })
 }
@@ -256,9 +520,7 @@ export async function downloadApartadoVoucherPNG({
   }
 
   try {
-    if (document.fonts?.ready) {
-      await document.fonts.ready
-    }
+    await waitForFonts()
 
     const metrics = computeVoucherMetrics({ apartado, abono, items })
     const logoSrc = business?.logo || (isMotoTech ? '/mototech_logo.png' : '/logo.png')
@@ -838,12 +1100,7 @@ export async function downloadApartadoVoucherPNG({
     }
 
     const { totalH } = measureOrDraw(mCtx, false)
-    const SCALE = 2
-    const canvas = document.createElement('canvas')
-    canvas.width = W * SCALE
-    canvas.height = totalH * SCALE
-    const ctx = canvas.getContext('2d')
-    ctx.scale(SCALE, SCALE)
+    const { canvas, ctx } = createHiDpiCanvas(W, totalH, 2)
 
     // Fondo exterior #F3F5FA
     ctx.fillStyle = '#F3F5FA'
@@ -888,10 +1145,9 @@ export async function downloadApartadoVoucherPNG({
       ctx.stroke()
     }
 
-    const imageURL = triggerPngDownload(canvas, fileName)
-
-    showSuccess('Comprobante descargado como imagen con éxito')
-    return imageURL
+    const downloadResult = await triggerPngDownload(canvas, fileName)
+    notifyDownloadOutcome(downloadResult, 'Comprobante descargado como imagen con éxito')
+    return downloadResult.url
   } catch (err) {
     console.error('Error al generar imagen:', err)
     handleError(err, 'No se pudo descargar la imagen del comprobante')
@@ -916,9 +1172,7 @@ export async function downloadQuoteVoucherPNG({
   }
 
   try {
-    if (document.fonts?.ready) {
-      await document.fonts.ready
-    }
+    await waitForFonts()
 
     const statusLower = String(order?.status || '').toLowerCase()
     const isFactura = statusLower === 'paid'
@@ -1378,12 +1632,7 @@ export async function downloadQuoteVoucherPNG({
     }
 
     const { totalH } = measureOrDraw(mCtx, false)
-    const SCALE = 2
-    const canvas = document.createElement('canvas')
-    canvas.width = W * SCALE
-    canvas.height = totalH * SCALE
-    const ctx = canvas.getContext('2d')
-    ctx.scale(SCALE, SCALE)
+    const { canvas, ctx } = createHiDpiCanvas(W, totalH, 2)
 
     // Fondo exterior #F3F5FA
     ctx.fillStyle = '#F3F5FA'
@@ -1407,9 +1656,12 @@ export async function downloadQuoteVoucherPNG({
     ctx.lineWidth = 1
     ctx.stroke()
 
-    const imageURL = triggerPngDownload(canvas, resolvedFileName)
-    showSuccess(isFactura ? 'Imagen de factura descargada con éxito' : 'Imagen de cotización descargada con éxito')
-    return imageURL
+    const downloadResult = await triggerPngDownload(canvas, resolvedFileName)
+    notifyDownloadOutcome(
+      downloadResult,
+      isFactura ? 'Imagen de factura descargada con éxito' : 'Imagen de cotización descargada con éxito'
+    )
+    return downloadResult.url
   } catch (err) {
     console.error('Error al generar imagen de cotización/factura:', err)
     handleError(err, 'No se pudo descargar la imagen del documento')
@@ -1441,9 +1693,7 @@ export async function downloadElementAsImage(element, fileName = 'comprobante.pn
   }
 
   try {
-    if (document.fonts?.ready) {
-      await document.fonts.ready
-    }
+    await waitForFonts()
     await waitForImages(element)
 
     const { default: html2canvas } = await loadWithChunkRetry(() => import('html2canvas'))
@@ -1478,10 +1728,9 @@ export async function downloadElementAsImage(element, fileName = 'comprobante.pn
       },
     })
 
-    const imageURL = triggerPngDownload(canvas, fileName)
-
-    showSuccess('Comprobante descargado como imagen con éxito')
-    return imageURL
+    const downloadResult = await triggerPngDownload(canvas, fileName)
+    notifyDownloadOutcome(downloadResult, 'Comprobante descargado como imagen con éxito')
+    return downloadResult.url
   } catch (err) {
     console.error('Error al capturar imagen:', err)
     handleError(err, 'No se pudo descargar la imagen del comprobante')
@@ -1545,9 +1794,7 @@ export async function downloadReportDashboardPNG({
   fileName = null
 } = {}) {
   try {
-    if (document.fonts?.ready) {
-      await document.fonts.ready
-    }
+    await waitForFonts()
 
     const logoSrc = business?.logo || (isMotoTech ? '/mototech_logo.png' : '/logo.png')
     const logoImg = await loadImage(logoSrc)
@@ -2024,12 +2271,7 @@ export async function downloadReportDashboardPNG({
     }
 
     const { totalH } = render(mCtx, false)
-    const SCALE = 2
-    const canvas = document.createElement('canvas')
-    canvas.width = W * SCALE
-    canvas.height = totalH * SCALE
-    const ctx = canvas.getContext('2d')
-    ctx.scale(SCALE, SCALE)
+    const { canvas, ctx } = createHiDpiCanvas(W, totalH, 2)
 
     ctx.fillStyle = '#F3F5FA'
     ctx.fillRect(0, 0, W, totalH)
@@ -2037,9 +2279,9 @@ export async function downloadReportDashboardPNG({
     render(ctx, true)
 
     const resolvedName = fileName || `reporte-dashboard-${new Date().toISOString().slice(0, 10)}.png`
-    const imageURL = triggerPngDownload(canvas, resolvedName)
-    showSuccess('Imagen del reporte descargada con éxito')
-    return imageURL
+    const downloadResult = await triggerPngDownload(canvas, resolvedName)
+    notifyDownloadOutcome(downloadResult, 'Imagen del reporte descargada con éxito')
+    return downloadResult.url
   } catch (err) {
     console.error('Error al generar imagen del reporte:', err)
     handleError(err, 'No se pudo descargar la imagen del reporte')
