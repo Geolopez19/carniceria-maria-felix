@@ -708,7 +708,7 @@ const statusFilterPills = computed(() => [
   { label: `Todas (${kpiStats.value.paidCount + kpiStats.value.cancelledCount})`, value: "all" },
 ]);
 
-const orderPricing = computed(() => buildCustomerOrderPricing(currentOrder.value, items.value));
+const orderPricing = computed(() => buildCustomerOrderPricing(currentOrder.value, items.value, { hidePosFee: false }));
 
 // Estados del detalle
 const drawerVisible = ref(false);

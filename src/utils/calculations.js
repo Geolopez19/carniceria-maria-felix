@@ -84,37 +84,43 @@ export function formatCurrency(amount, currency = 'C$', locale = 'es-NI') {
 }
 
 /**
- * Calcula los precios y totales de una orden de forma homogénea para Ofertas,
- * Facturas, PDF, Ticket e Imagen PNG:
- * Subtotal − Descuento + IVA (si > 0) + Comisión tarjeta POS (si aplica) = Total.
+ * Calcula los precios y totales de una orden de forma homogénea.
+ * Con `hidePosFee = true` (default para documentos al cliente: imagen PNG, PDF y ticket),
+ * absorbe proporcionalmente la comisión de tarjeta en los ítems/subtotal para no mostrar
+ * el recargo al cliente y cuadrar al centavo con el Total.
+ * Con `hidePosFee = false` (uso interno en detalle admin), expone `posFee` por separado.
  */
-export function buildCustomerOrderPricing(order = {}, items = []) {
+export function buildCustomerOrderPricing(order = {}, items = [], { hidePosFee = true } = {}) {
   const safeOrder = order || {}
   const safeItems = Array.isArray(items) ? items : []
   const isCard = String(safeOrder.payment_method || '').toLowerCase() === 'tarjeta'
 
-  const pricedItems = safeItems.map((item) => {
+  const baseItems = safeItems.map((item) => {
     const qty = Number(item?.qty) || 0
     const rawPrice = Number(item?.unit_price ?? item?.price ?? 0) || 0
     const rawDisc = Number(item?.discount || 0) || 0
-    const displayLineTotal = round2(Math.max(0, qty * rawPrice - rawDisc))
+    const lineBase = Math.max(0, qty * rawPrice - rawDisc)
+    const displayLineTotal = round2(lineBase)
     const displayUnitPrice = qty > 0 ? displayLineTotal / qty : rawPrice
     return {
       ...item,
+      _rawLineBase: lineBase,
+      _qty: qty,
+      _rawPrice: rawPrice,
       displayUnitPrice,
       displayLineTotal
     }
   })
 
-  const itemsSubtotal = round2(pricedItems.reduce((sum, it) => sum + it.displayLineTotal, 0))
+  const itemsSubtotal = round2(baseItems.reduce((sum, it) => sum + it.displayLineTotal, 0))
   const rawOrderSubtotal = round2(safeOrder.subtotal || 0)
-  const subtotal = rawOrderSubtotal > 0 ? rawOrderSubtotal : itemsSubtotal
+  const rawSubtotal = rawOrderSubtotal > 0 ? rawOrderSubtotal : itemsSubtotal
 
   const discountPercent = Math.max(0, Number(safeOrder.discount_percent || 0))
-  const rawDiscount = Math.max(0, round2(safeOrder.discount_total ?? safeOrder.discount ?? 0))
-  const discount = rawDiscount > 0
-    ? rawDiscount
-    : (discountPercent > 0 && subtotal > 0 ? round2(subtotal * (discountPercent / 100)) : 0)
+  const rawDiscountVal = Math.max(0, round2(safeOrder.discount_total ?? safeOrder.discount ?? 0))
+  const rawDiscount = rawDiscountVal > 0
+    ? rawDiscountVal
+    : (discountPercent > 0 && rawSubtotal > 0 ? round2(rawSubtotal * (discountPercent / 100)) : 0)
 
   const itemsTax = round2(
     safeItems.reduce((sum, it) => {
@@ -127,10 +133,10 @@ export function buildCustomerOrderPricing(order = {}, items = []) {
       return sum + (lineBase * rate) / 100
     }, 0)
   )
-  const rawTax = Math.max(0, round2(safeOrder.tax_total ?? safeOrder.tax ?? 0))
-  const tax = rawTax > 0 ? rawTax : (safeItems.length > 0 ? itemsTax : 0)
+  const rawTaxVal = Math.max(0, round2(safeOrder.tax_total ?? safeOrder.tax ?? 0))
+  const rawTax = rawTaxVal > 0 ? rawTaxVal : (safeItems.length > 0 ? itemsTax : 0)
 
-  const baseWithTax = round2(Math.max(0, subtotal - discount) + tax)
+  const baseWithTax = round2(Math.max(0, rawSubtotal - rawDiscount) + rawTax)
   const rawOrderTotal = Math.max(0, round2(safeOrder.total || 0))
   const explicitPosFee = Math.max(0, round2(safeOrder.pos_fee_total ?? safeOrder.pos_fee ?? 0))
 
@@ -146,13 +152,67 @@ export function buildCustomerOrderPricing(order = {}, items = []) {
   const computedTotal = round2(Math.max(0, baseWithTax + posFee))
   const total = rawOrderTotal > 0 ? rawOrderTotal : (safeItems.length > 0 ? computedTotal : 0)
 
+  if (hidePosFee && posFee > 0 && baseWithTax > 0) {
+    const cardFactor = total / baseWithTax
+    const scaledItems = baseItems.map(({ _rawLineBase, _qty, _rawPrice, ...rest }) => {
+      const displayLineTotal = round2(_rawLineBase * cardFactor)
+      const displayUnitPrice = _qty > 0 ? displayLineTotal / _qty : round2(_rawPrice * cardFactor)
+      return {
+        ...rest,
+        displayUnitPrice,
+        displayLineTotal
+      }
+    })
+
+    let subtotal = scaledItems.length > 0
+      ? round2(scaledItems.reduce((sum, it) => sum + it.displayLineTotal, 0))
+      : round2(rawSubtotal * cardFactor)
+    const discount = rawDiscount > 0 ? round2(rawDiscount * cardFactor) : 0
+    const tax = rawTax > 0 ? round2(rawTax * cardFactor) : 0
+
+    // Reconciliar ±0.01 de redondeo para que Subtotal - Descuento + IVA = Total exacto
+    const residual = round2(total - round2(Math.max(0, subtotal - discount) + tax))
+    if (residual !== 0) {
+      if (scaledItems.length > 0) {
+        let largestIdx = 0
+        for (let i = 1; i < scaledItems.length; i++) {
+          if (scaledItems[i].displayLineTotal > scaledItems[largestIdx].displayLineTotal) {
+            largestIdx = i
+          }
+        }
+        const target = scaledItems[largestIdx]
+        const adjustedLineTotal = round2(Math.max(0, target.displayLineTotal + residual))
+        const qty = Number(target?.qty) || 0
+        scaledItems[largestIdx] = {
+          ...target,
+          displayLineTotal: adjustedLineTotal,
+          displayUnitPrice: qty > 0 ? adjustedLineTotal / qty : target.displayUnitPrice
+        }
+        subtotal = round2(scaledItems.reduce((sum, it) => sum + it.displayLineTotal, 0))
+      } else {
+        subtotal = round2(Math.max(0, subtotal + residual))
+      }
+    }
+
+    return {
+      cardFactor,
+      items: scaledItems,
+      subtotal,
+      discountPercent,
+      discount,
+      tax,
+      posFee: 0,
+      total
+    }
+  }
+
   return {
     cardFactor: 1,
-    items: pricedItems,
-    subtotal,
+    items: baseItems.map(({ _rawLineBase, _qty, _rawPrice, ...rest }) => rest),
+    subtotal: rawSubtotal,
     discountPercent,
-    discount,
-    tax,
+    discount: rawDiscount,
+    tax: rawTax,
     posFee,
     total
   }
