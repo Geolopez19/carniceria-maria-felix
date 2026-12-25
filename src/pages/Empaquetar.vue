@@ -238,19 +238,18 @@
 
             <div class="flex flex-col gap-1.5">
               <div class="flex items-center justify-between gap-2">
-                <label for="codigo_qr" class="text-[14px] font-bold text-[#14153A] flex items-center gap-1.5">
-                  <QrCode class="w-4 h-4 text-[#23235B]" aria-hidden="true" />
-                  Código QR del paquete
+                <label for="codigo_barras_paquete" class="text-[14px] font-bold text-[#14153A] flex items-center gap-1.5">
+                  <Barcode class="w-4 h-4 text-[#23235B]" aria-hidden="true" />
+                  Código de barras del paquete
                 </label>
                 <span class="text-[12px] text-[#54587A]">Opcional</span>
               </div>
               <input
-                id="codigo_qr"
+                id="codigo_barras_paquete"
                 type="text"
-                v-model="form.codigoQr"
+                v-model="form.codigoBarras"
                 placeholder="Escanear o dejar vacío para autogenerar"
                 class="h-[48px] px-3.5 rounded-[16px] border border-[#E1E4F0] bg-white text-[14px] font-mono text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
-                @input="actualizarQrPreview"
               />
             </div>
           </div>
@@ -295,51 +294,89 @@
         </section>
       </div>
 
-      <!-- Columna derecha: Previsualización de etiqueta y acciones -->
+      <!-- Columna derecha: Solo código de barras y opciones de impresión -->
       <aside class="lg:col-span-4 flex flex-col gap-5">
         <section class="bg-white border border-[#E1E4F0] rounded-[28px] p-5 sm:p-6 flex flex-col gap-4">
           <div class="flex items-center justify-between gap-2 pb-3 border-b border-[#EAECF5]">
-            <h2 class="m-0 text-[18px] font-extrabold tracking-[-0.02em] text-[#14153A]">Etiqueta térmica</h2>
+            <h2 class="m-0 text-[18px] font-extrabold tracking-[-0.02em] text-[#14153A]">Código de barras</h2>
             <span class="px-2.5 py-1 rounded-full bg-[#E8EAF8] text-[#23235B] text-[11px] font-extrabold">
-              56 × 38 mm
+              {{ sizeBadgeLabel }}
             </span>
           </div>
 
           <div class="bg-[#F3F5FA] border border-[#E1E4F0] rounded-[20px] p-4 flex flex-col items-center gap-3">
             <div
               id="etiqueta-empaquetado"
-              class="bg-white p-2.5 border border-[#E1E4F0] rounded-[14px] w-[224px] h-[152px] flex flex-col justify-center items-center text-center tracking-tight gap-1"
+              class="bg-white border border-dashed border-[#C9CCEB] rounded-[12px] flex items-center justify-center overflow-hidden shadow-xs"
+              :style="previewBoxStyle"
             >
-              <div class="w-full">
-                <p class="text-[7.5px] font-extrabold text-[#23235B] uppercase border-b border-[#E1E4F0] pb-0.5 mb-1 w-full truncate mt-0">
-                  CARNICERÍA MARÍA FÉLIX
-                </p>
-                <h3 class="font-extrabold text-[13px] text-[#14153A] uppercase tracking-wide leading-tight truncate max-w-full m-0 mb-0.5">
-                  {{ selectedProduct ? selectedProduct.nombre : 'PRODUCTO' }}
-                </h3>
-                <div class="text-[22px] font-extrabold text-[#14153A] font-mono leading-none my-0.5">
-                  {{ form.peso ? form.peso.toFixed(2) : '0.00' }} {{ selectedProduct ? selectedProduct.unidad_medida : 'LB' }}
-                </div>
-                <div class="text-[13px] font-extrabold text-[#23235B] leading-none">
-                  TOTAL: C${{ form.precioTotal ? form.precioTotal.toFixed(2) : '0.00' }}
-                </div>
-              </div>
+              <svg ref="barcodeSvgRef" class="w-full h-full block"></svg>
+            </div>
+            <span class="text-[11.5px] font-semibold text-[#54587A] text-center">
+              {{ previewBarcodeCaption }}
+            </span>
+          </div>
 
-              <div class="w-full flex flex-col items-center bg-[#F3F5FA] p-1 rounded border border-[#EAECF5] mt-1">
-                <svg id="barcode-canvas-empaque" class="max-w-full h-8"></svg>
+          <!-- Opciones de tamaño y copias para imprimir el código de barra -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+            <label class="flex flex-col gap-1.5 sm:col-span-8">
+              <span class="text-[13px] font-bold text-[#14153A]">Tamaño de etiqueta</span>
+              <Select
+                v-model="selectedPreset"
+                :options="LABEL_PRESETS"
+                optionLabel="label"
+                optionValue="id"
+                class="w-full"
+              />
+            </label>
+
+            <div class="flex flex-col gap-1.5 sm:col-span-4">
+              <span class="text-[13px] font-bold text-[#14153A]">Copias</span>
+              <div class="h-[46px] px-1.5 rounded-[14px] border border-[#E1E4F0] bg-white flex items-center justify-between">
+                <button
+                  type="button"
+                  @click="copies = Math.max(1, copies - 1)"
+                  aria-label="Menos copias"
+                  class="w-9 h-9 rounded-[10px] border-0 bg-[#F3F5FA] text-[#14153A] font-extrabold text-[16px] cursor-pointer hover:bg-[#E8EAF8]"
+                >
+                  −
+                </button>
+                <span class="font-extrabold text-[15px] text-[#14153A]">{{ copies }}</span>
+                <button
+                  type="button"
+                  @click="copies = Math.min(100, copies + 1)"
+                  aria-label="Más copias"
+                  class="w-9 h-9 rounded-[10px] border-0 bg-[#F3F5FA] text-[#14153A] font-extrabold text-[16px] cursor-pointer hover:bg-[#E8EAF8]"
+                >
+                  +
+                </button>
               </div>
             </div>
+          </div>
 
-            <div
-              v-if="qrPreviewUrl"
-              class="w-full bg-white border border-[#E1E4F0] rounded-[14px] px-3 py-2 flex items-center gap-3"
-            >
-              <img :src="qrPreviewUrl" alt="Vista previa QR" class="w-11 h-11 object-contain shrink-0" />
-              <div class="min-w-0 flex flex-col">
-                <span class="text-[11px] font-bold text-[#54587A]">Código QR asociado</span>
-                <span class="text-[12px] font-mono font-bold text-[#14153A] truncate">{{ effectiveQrText }}</span>
-              </div>
-            </div>
+          <div v-if="selectedPreset === 'custom'" class="grid grid-cols-2 gap-3 bg-[#F3F5FA] p-3.5 rounded-[16px] border border-[#E1E4F0]">
+            <label class="flex flex-col gap-1">
+              <span class="text-[12px] font-bold text-[#54587A]">Ancho (mm)</span>
+              <input
+                v-model.number="customWidth"
+                type="number"
+                min="15"
+                max="120"
+                step="1"
+                class="h-[42px] px-3 rounded-[12px] border border-[#E1E4F0] bg-white text-[14px] font-bold text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+              />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-[12px] font-bold text-[#54587A]">Alto (mm)</span>
+              <input
+                v-model.number="customHeight"
+                type="number"
+                min="12"
+                max="100"
+                step="1"
+                class="h-[42px] px-3 rounded-[12px] border border-[#E1E4F0] bg-white text-[14px] font-bold text-[#14153A] outline-none focus:border-2 focus:border-[#23235B]"
+              />
+            </label>
           </div>
 
           <div class="flex flex-col gap-2.5 pt-1">
@@ -363,6 +400,16 @@
             >
               <Save class="w-4 h-4" aria-hidden="true" />
               <span>Guardar sin imprimir</span>
+            </button>
+
+            <button
+              v-if="lastCreatedPaquete"
+              type="button"
+              @click="reimprimirUltimoCodigo"
+              class="h-[46px] px-5 rounded-full border border-[#E1E4F0] bg-[#E8EAF8] text-[#23235B] font-bold text-[13.5px] cursor-pointer inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity w-full"
+            >
+              <Printer class="w-4 h-4" aria-hidden="true" />
+              <span>Reimprimir último ({{ lastCreatedPaquete.codigo_barras }})</span>
             </button>
           </div>
         </section>
@@ -509,9 +556,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useCompanyStore } from '../stores/companyStore'
 import { getProductos } from '../services/productos'
-import { getLotesByProducto, crearLote, crearPaquete, updatePaqueteCodigo } from '../services/paquetes'
+import { getLotesByProducto, crearLote, crearPaquete } from '../services/paquetes'
 import { showSuccess, showWarning, handleError } from '../utils/errorHandler'
 import { loadWithChunkRetry } from '../utils/chunkReload'
+import { LABEL_PRESETS, computeLabelLayout, renderBarcodeIntoSvg, printProductLabel } from '../utils/labelPrinter'
 import QueryBanner from '../components/common/QueryBanner.vue'
 
 import Select from 'primevue/select'
@@ -522,7 +570,7 @@ import {
   ChevronRight,
   Package,
   Tag,
-  QrCode,
+  Barcode,
   Printer,
   Save,
   Plus,
@@ -545,7 +593,13 @@ const productsError = ref(false)
 const loadingLotes = ref(false)
 const saving = ref(false)
 const pesoInputRef = ref(null)
-const qrPreviewUrl = ref('')
+const barcodeSvgRef = ref(null)
+const lastCreatedPaquete = ref(null)
+
+const selectedPreset = ref(localStorage.getItem('gl_label_preset') || '40x25')
+const customWidth = ref(Number(localStorage.getItem('gl_label_w')) || 40)
+const customHeight = ref(Number(localStorage.getItem('gl_label_h')) || 25)
+const copies = ref(1)
 
 const form = ref({
   peso: null,
@@ -553,7 +607,7 @@ const form = ref({
   precioTotal: 0,
   fechaVencimiento: '',
   descontarGranel: true,
-  codigoQr: ''
+  codigoBarras: ''
 })
 
 const loteModal = ref({
@@ -585,29 +639,54 @@ const isValidForm = computed(() => {
          (!form.value.descontarGranel || (selectedProduct.value.stock_granel || 0) >= form.value.peso)
 })
 
-const effectiveQrText = computed(() => {
-  if (form.value.codigoQr && form.value.codigoQr.trim()) {
-    return form.value.codigoQr.trim()
+const activeDims = computed(() => {
+  if (selectedPreset.value === 'auto') return { widthMm: null, heightMm: null }
+  if (selectedPreset.value === 'custom') {
+    return {
+      widthMm: Math.max(15, Math.min(120, Number(customWidth.value) || 40)),
+      heightMm: Math.max(12, Math.min(100, Number(customHeight.value) || 25))
+    }
   }
-  if (selectedProduct.value) {
-    return `PAQ-${selectedProduct.value.codigo || '000'}-${(form.value.peso || 0).toFixed(2)}`
-  }
-  return 'PAQUETE-DEMO'
+  const found = LABEL_PRESETS.find((p) => p.id === selectedPreset.value)
+  return { widthMm: found?.widthMm || 40, heightMm: found?.heightMm || 25 }
 })
 
-const actualizarQrPreview = async () => {
-  try {
-    const text = effectiveQrText.value
-    if (text) {
-      const { default: QRCode } = await loadWithChunkRetry(() => import('qrcode'))
-      qrPreviewUrl.value = await QRCode.toDataURL(text, { width: 120, margin: 1 })
-    } else {
-      qrPreviewUrl.value = ''
-    }
-  } catch (e) {
-    qrPreviewUrl.value = ''
+const labelLayout = computed(() => computeLabelLayout(activeDims.value.widthMm, activeDims.value.heightMm, { barcodeOnly: true }))
+
+const sizeBadgeLabel = computed(() => {
+  if (selectedPreset.value === 'auto') return 'Auto (según papel)'
+  return `${labelLayout.value.widthMm} × ${labelLayout.value.heightMm} mm`
+})
+
+const previewBoxStyle = computed(() => {
+  const maxW = 280
+  const maxH = 160
+  const ratio = labelLayout.value.widthMm / labelLayout.value.heightMm
+  let w = maxW
+  let h = w / ratio
+  if (h > maxH) {
+    h = maxH
+    w = h * ratio
   }
-}
+  return {
+    width: `${Math.round(w)}px`,
+    height: `${Math.round(h)}px`,
+    padding: `${Math.max(6, Math.round(h * 0.06))}px ${Math.max(8, Math.round(w * 0.05))}px`
+  }
+})
+
+const previewBarcodeCode = computed(() => {
+  const custom = form.value.codigoBarras?.trim()
+  if (custom) return custom
+  if (lastCreatedPaquete.value?.codigo_barras) return lastCreatedPaquete.value.codigo_barras
+  return '200000000000'
+})
+
+const previewBarcodeCaption = computed(() => {
+  if (form.value.codigoBarras?.trim()) return `Código personalizado: ${form.value.codigoBarras.trim()}`
+  if (lastCreatedPaquete.value?.codigo_barras) return `Último generado: ${lastCreatedPaquete.value.codigo_barras}`
+  return 'Vista previa (el código definitivo se asigna al guardar)'
+})
 
 const formatCurrency = (val) => {
   return `C$ ${Number(val || 0).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -677,7 +756,7 @@ const onProductChange = () => {
     form.value.peso = null
     form.value.precioTotal = 0
     form.value.descontarGranel = true
-    form.value.codigoQr = ''
+    form.value.codigoBarras = ''
     
     // Asignar fecha de vencimiento por defecto (ej. 7 días después)
     const futureDate = new Date()
@@ -685,7 +764,7 @@ const onProductChange = () => {
     form.value.fechaVencimiento = futureDate.toISOString().split('T')[0]
     
     fetchLotes()
-    actualizarQrPreview()
+    actualizarBarcodePreview()
     
     nextTick(() => {
       if (pesoInputRef.value && pesoInputRef.value.$el) {
@@ -773,6 +852,7 @@ const guardarPaquete = async (printAfterSave = false) => {
 
   try {
     saving.value = true
+    const customBarcode = form.value.codigoBarras?.trim() || null
     const result = await crearPaquete({
       productoId: selectedProduct.value.id,
       loteId: selectedLote.value?.id || null,
@@ -780,21 +860,12 @@ const guardarPaquete = async (printAfterSave = false) => {
       precioPorUnidad: form.value.precioPorUnidad,
       fechaEmpaque: new Date().toISOString(),
       fechaVencimiento: form.value.fechaVencimiento ? new Date(form.value.fechaVencimiento).toISOString() : null,
-      descontarGranel: form.value.descontarGranel
+      descontarGranel: form.value.descontarGranel,
+      codigoBarras: customBarcode
     })
 
-    const customQr = form.value.codigoQr?.trim()
-    if (customQr) {
-      result.codigo_qr = customQr
-      const updated = await updatePaqueteCodigo(result.id, customQr)
-      if (updated) {
-        result.codigo_barras = updated.codigo_barras
-      }
-    } else {
-      result.codigo_qr = result.codigo_barras || result.sub_codigo
-    }
-
-    showSuccess(`Paquete ${result.sub_codigo} registrado exitosamente.`)
+    lastCreatedPaquete.value = result
+    showSuccess(`Paquete ${result.sub_codigo} registrado exitosamente (${result.codigo_barras}).`)
 
     if (printAfterSave) {
       await nextTick()
@@ -810,8 +881,8 @@ const guardarPaquete = async (printAfterSave = false) => {
     ])
     form.value.peso = null
     form.value.precioTotal = 0
-    form.value.codigoQr = ''
-    actualizarQrPreview()
+    form.value.codigoBarras = ''
+    actualizarBarcodePreview()
 
   } catch (err) {
     if (err.message && err.message.includes('INSUFFICIENT_BULK_STOCK')) {
@@ -826,162 +897,35 @@ const guardarPaquete = async (printAfterSave = false) => {
 }
 
 const imprimirEtiquetaLayout = async (paquete) => {
-  const printWindow = window.open('', '_blank')
-  const qrContent = paquete.codigo_qr || paquete.codigo_barras || paquete.sub_codigo
-  let qrDataUrl = ''
+  const code = paquete?.codigo_barras || paquete?.sub_codigo
+  if (!code) return
+  await printProductLabel({
+    producto: selectedProduct.value,
+    presetId: selectedPreset.value,
+    widthMm: activeDims.value.widthMm,
+    heightMm: activeDims.value.heightMm,
+    copies: copies.value,
+    barcodeOnly: true,
+    customCode: code
+  })
+}
+
+const reimprimirUltimoCodigo = async () => {
+  if (!lastCreatedPaquete.value) return
   try {
-    const { default: QRCode } = await loadWithChunkRetry(() => import('qrcode'))
-    qrDataUrl = await QRCode.toDataURL(qrContent, { width: 140, margin: 1 })
-  } catch (e) {
-    console.error('Error generando QR para impresion:', e)
+    await imprimirEtiquetaLayout(lastCreatedPaquete.value)
+  } catch (err) {
+    handleError(err, 'No se pudo imprimir el código de barras')
   }
-
-  const html = `
-    <html>
-      <head>
-        <title>Etiqueta Paquete ${paquete.sub_codigo}</title>
-        <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"><\/script>
-        <style>
-          @page {
-            size: 56.0mm 38.0mm;
-            margin: 0;
-          }
-          * {
-            -webkit-font-smoothing: none;
-            -moz-osx-font-smoothing: grayscale;
-            box-sizing: border-box;
-          }
-          body {
-            margin: 0;
-            padding: 0;
-            background: #fff;
-            color: #000;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-            image-rendering: pixelated;
-            image-rendering: crisp-edges;
-          }
-          .label-container {
-            width: 56.0mm;
-            height: 38.0mm;
-            box-sizing: border-box;
-            padding: 1.2mm 2mm;
-            text-align: center;
-            font-family: Arial, Helvetica, sans-serif;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            gap: 1mm;
-          }
-          .business-name {
-            font-size: 7.5px;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: normal;
-            white-space: nowrap;
-            border-bottom: 1px solid #000;
-            padding-bottom: 1px;
-            margin-bottom: 1px;
-            width: 100%;
-          }
-          .title {
-            font-size: 13px;
-            font-weight: 900;
-            margin: 1px 0 2px 0;
-            text-transform: uppercase;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            width: 100%;
-            color: #000;
-            line-height: 1.1;
-          }
-          .peso {
-            font-size: 23px;
-            font-weight: 900;
-            margin: 1px 0 0 0;
-            font-family: Arial, Helvetica, sans-serif;
-            color: #000;
-            line-height: 1;
-          }
-          .precio {
-            font-size: 14px;
-            font-weight: 900;
-            margin: 1px 0 0 0;
-            color: #000;
-          }
-          .barcode-wrapper {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            width: 100%;
-            overflow: hidden;
-          }
-          .barcode-svg {
-            height: 24px;
-            max-width: 95%;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="label-container">
-          <div style="width:100%">
-            <div class="business-name">CARNICERÍA MARÍA FÉLIX</div>
-            <h2 class="title">${selectedProduct.value.nombre}</h2>
-            <div class="peso">${Number(paquete.peso).toFixed(2)} ${selectedProduct.value.unidad_medida || 'lbs'}</div>
-            <div class="precio">TOTAL: C$${Number(paquete.precio_total).toFixed(2)}</div>
-          </div>
-          <div class="barcode-wrapper">
-            <svg id="barcode-svg"></svg>
-          </div>
-        </div>
-        <script>
-          window.onload = function() {
-            JsBarcode("#barcode-svg", "${paquete.codigo_barras}", {
-              format: "CODE128",
-              lineColor: "#000",
-              width: 1.3,
-              height: 22,
-              displayValue: true,
-              fontSize: 8.5,
-              fontOptions: "bold",
-              font: "Arial",
-              margin: 0
-            });
-            setTimeout(function() {
-              window.print();
-              setTimeout(function() { window.close(); }, 500);
-            }, 300);
-          }
-        <\/script>
-      </body>
-    </html>
-  `
-  printWindow.document.open()
-  printWindow.document.write(html)
-  printWindow.document.close()
 }
 
-// Helpers
-const formatFechaString = (fecha) => {
-  if (!fecha) return ''
-  return new Date(fecha).toLocaleDateString('es-NI')
-}
-
-// Dibujar código de barras ficticio en previsualización
+// Dibujar código de barras en previsualización con proporción real de la etiqueta
 const actualizarBarcodePreview = () => {
   nextTick(async () => {
     try {
+      if (!barcodeSvgRef.value) return
       const { default: JsBarcode } = await loadWithChunkRetry(() => import('jsbarcode'))
-      JsBarcode("#barcode-canvas-empaque", "200000000000", {
-        format: "CODE128",
-        lineColor: "#000",
-        width: 1.5,
-        height: 35,
-        displayValue: true
-      })
+      renderBarcodeIntoSvg(JsBarcode, barcodeSvgRef.value, previewBarcodeCode.value, labelLayout.value)
     } catch (e) {
       // Ignorar errores iniciales
     }
@@ -989,9 +933,15 @@ const actualizarBarcodePreview = () => {
 }
 
 // Watchers
-watch([selectedProduct, selectedLote, () => form.value.peso], () => {
+watch([selectedPreset, customWidth, customHeight], () => {
+  localStorage.setItem('gl_label_preset', selectedPreset.value)
+  localStorage.setItem('gl_label_w', String(customWidth.value || 40))
+  localStorage.setItem('gl_label_h', String(customHeight.value || 25))
   actualizarBarcodePreview()
-  actualizarQrPreview()
+})
+
+watch([selectedProduct, selectedLote, () => form.value.codigoBarras, () => lastCreatedPaquete.value?.codigo_barras], () => {
+  actualizarBarcodePreview()
 })
 
 onMounted(() => {
@@ -1001,6 +951,5 @@ onMounted(() => {
   }
   fetchAllProducts()
   actualizarBarcodePreview()
-  actualizarQrPreview()
 })
 </script>

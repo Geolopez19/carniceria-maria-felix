@@ -1,4 +1,4 @@
-import { loadWithChunkRetry } from './chunkReload'
+import { loadWithChunkRetry } from './chunkReload.js'
 
 export const LABEL_PRESETS = [
   { id: 'auto', label: 'Auto (ajustar al papel de la impresora)', widthMm: null, heightMm: null },
@@ -28,7 +28,7 @@ export function escapeHtml(str) {
  * Calcula dimensiones tipográficas y de código de barras proporcionales a cualquier tamaño de etiqueta,
  * priorizando nombre claro, precio pequeño y código de barras grande y escaneable.
  */
-export function computeLabelLayout(widthMm, heightMm) {
+export function computeLabelLayout(widthMm, heightMm, { barcodeOnly = false } = {}) {
   const isAuto = !widthMm || !heightMm
   const w = isAuto ? 40 : clamp(Number(widthMm) || 40, 15, 120)
   const h = isAuto ? 25 : clamp(Number(heightMm) || 25, 12, 100)
@@ -39,12 +39,13 @@ export function computeLabelLayout(widthMm, heightMm) {
   const priceMm = Number(clamp(h * 0.088, 1.55, 2.7).toFixed(2))
 
   const availW = Math.max(10, w - padX * 2)
-  const availH = Math.max(6, h * 0.64)
-  const barcodeHeightPx = Math.round(clamp((availH / availW) * 210, 38, 95))
-  const barcodeFontPx = Math.round(clamp(h * 0.42, 10, 14))
+  const availH = Math.max(6, h * (barcodeOnly ? 0.86 : 0.64))
+  const barcodeHeightPx = Math.round(clamp((availH / availW) * 210, barcodeOnly ? 48 : 38, barcodeOnly ? 120 : 95))
+  const barcodeFontPx = Math.round(clamp(h * (barcodeOnly ? 0.46 : 0.42), 10, 15))
 
   return {
     isAuto,
+    barcodeOnly,
     widthMm: w,
     heightMm: h,
     padX,
@@ -98,11 +99,14 @@ export function buildLabelPrintHtml({
   widthMm = 40,
   heightMm = 25,
   copies = 1,
-  barcodeSvg = ''
+  barcodeSvg = '',
+  barcodeOnly = false,
+  customCode = null
 }) {
   const isAuto = presetId === 'auto'
-  const layout = computeLabelLayout(isAuto ? null : widthMm, isAuto ? null : heightMm)
-  const safeName = escapeHtml(producto?.nombre || 'PRODUCTO')
+  const layout = computeLabelLayout(isAuto ? null : widthMm, isAuto ? null : heightMm, { barcodeOnly })
+  const safeName = escapeHtml(producto?.nombre || customCode || 'ETIQUETA')
+  const safeDocTitle = escapeHtml(barcodeOnly ? (customCode || 'Código de barras') : safeName)
   const safePrice = `C$ ${Number(producto?.precio || 0).toFixed(2)}`
   const totalCopies = Math.max(1, Math.min(100, Math.round(Number(copies) || 1)))
 
@@ -122,12 +126,16 @@ export function buildLabelPrintHtml({
     ? `font-size: clamp(5.5px, 8.8vh, 10px);`
     : `font-size: ${layout.priceMm}mm;`
 
-  const labelsHtml = Array.from({ length: totalCopies }, () => `
-    <div class="label-container">
+  const headerHtml = barcodeOnly
+    ? ''
+    : `
       <div class="label-header">
         <div class="product-title">${safeName}</div>
         <div class="product-price">${safePrice}</div>
-      </div>
+      </div>`
+
+  const labelsHtml = Array.from({ length: totalCopies }, () => `
+    <div class="label-container">${headerHtml}
       <div class="barcode-wrapper">${barcodeSvg}</div>
     </div>
   `).join('')
@@ -136,7 +144,7 @@ export function buildLabelPrintHtml({
 <html>
   <head>
     <meta charset="utf-8" />
-    <title>Etiqueta ${safeName}</title>
+    <title>Etiqueta ${safeDocTitle}</title>
     <style>
       ${pageCss}
       * {
@@ -226,11 +234,13 @@ export async function printProductLabel({
   presetId = '40x25',
   widthMm = 40,
   heightMm = 25,
-  copies = 1
+  copies = 1,
+  barcodeOnly = false,
+  customCode = null
 }) {
-  if (!producto) return
-  const code = producto.codigo || producto.nombre || '00000'
-  const layout = computeLabelLayout(presetId === 'auto' ? null : widthMm, presetId === 'auto' ? null : heightMm)
+  if (!producto && !customCode) return
+  const code = customCode || producto?.codigo || producto?.nombre || '00000'
+  const layout = computeLabelLayout(presetId === 'auto' ? null : widthMm, presetId === 'auto' ? null : heightMm, { barcodeOnly })
   const { default: JsBarcode } = await loadWithChunkRetry(() => import('jsbarcode'))
   const barcodeSvg = generateBarcodeSvgMarkup(JsBarcode, code, layout)
 
@@ -245,7 +255,9 @@ export async function printProductLabel({
     widthMm: layout.widthMm,
     heightMm: layout.heightMm,
     copies,
-    barcodeSvg
+    barcodeSvg,
+    barcodeOnly,
+    customCode: code
   })
 
   printWindow.document.open()
